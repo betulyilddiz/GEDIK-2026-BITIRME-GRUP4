@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-lab/
+.env
+.env.*
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+rootlens/data/
+
+# Yerel veritabani yedekleri (buyuk; git disi, klasorde kalir)
+deneyler/yedek/
