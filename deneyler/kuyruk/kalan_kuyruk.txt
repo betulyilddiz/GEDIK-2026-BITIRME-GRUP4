@@ -1,0 +1,7 @@
+payment 25%
+payment unreachable
+ad highcpu
+payment 100% high
+payment 25%
+payment unreachable
+ad highcpu

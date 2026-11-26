@@ -1,0 +1,27 @@
+Ödeme · %25 hata · 14.11.2026 18:46:06
+Ödeme · Erişilemez · servis çökmesi benzetimi · 14.11.2026 18:29:02
+Reklam · Yüksek CPU · kaynak darboğazı · 14.11.2026 18:12:59
+Ödeme · Erişilemez · servis çökmesi benzetimi · 14.11.2026 17:56:11
+Ödeme · %100 hata · yüksek yük · 14.11.2026 06:07:31
+Reklam · Yüksek CPU · kaynak darboğazı · 14.11.2026 05:48:57
+Ödeme · Erişilemez · servis çökmesi benzetimi · 14.11.2026 05:32:38
+Kargo · 5 saniye gecikme · 14.11.2026 05:15:53
+Kargo · 5 saniye gecikme · 14.11.2026 04:59:05
+Ödeme · Yavaşlatma · ağ gecikmesi (elle) · 14.11.2026 04:42:59
+Normal çalışma · 14.11.2026 04:26:55
+Kargo · 5 saniye gecikme · 14.11.2026 04:10:06
+Ödeme · Yavaşlatma · ağ gecikmesi (elle) · 14.11.2026 03:53:08
+Normal çalışma · 14.11.2026 03:36:02
+Sepet · %100 boşaltma hatası · 14.11.2026 03:19:57
+Ödeme · Yavaşlatma · ağ gecikmesi (elle) · 14.11.2026 03:03:06
+Normal çalışma · 14.11.2026 02:41:02
+Sepet · %100 boşaltma hatası · 14.11.2026 02:24:43
+Ödeme · %100 hata · 14.11.2026 02:07:47
+Ödeme · %100 hata · 14.11.2026 01:43:46
+Sepet · %100 boşaltma hatası · 14.11.2026 00:57:32
+Ödeme · %100 hata · 14.11.2026 00:40:31
+Reklam · Rastlantısal hata (~%10) · 13.11.2026 18:22:03
+Sepet · %100 boşaltma hatası · 13.11.2026 18:01:56
+Sepet · %100 boşaltma hatası · 13.11.2026 16:22:04
+Sepet · %100 boşaltma hatası · 13.11.2026 13:39:20
+Ödeme · %100 hata · 13.11.2026 00:08:12

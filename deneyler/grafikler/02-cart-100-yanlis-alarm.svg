@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" font-family="Segoe UI, Arial" font-size="13">
+<rect width="720" height="210" fill="#ffffff"/>
+<text x="16" y="26" font-size="15" font-weight="600" fill="#1d2733">Sepet · %100 hata · yanlış alarm</text>
+<text x="704" y="26" text-anchor="end" fill="#5b6b7b">Yanlış alarm oranı (düşük iyi)</text>
+<text x="180" y="59" text-anchor="end" fill="#1d2733">Metrik</text>
+<rect x="190" y="47" width="440" height="16" fill="#eef2f6" rx="3"/>
+<rect x="190" y="47" width="35.2" height="16" fill="#d07a2b" rx="3"/>
+<text x="638" y="59" fill="#1d2733">%8,0</text>
+<text x="180" y="89" text-anchor="end" fill="#1d2733">Log</text>
+<rect x="190" y="77" width="440" height="16" fill="#eef2f6" rx="3"/>
+<rect x="190" y="77" width="2.0" height="16" fill="#d07a2b" rx="3"/>
+<text x="638" y="89" fill="#1d2733">%0,0</text>
+<text x="180" y="119" text-anchor="end" fill="#1d2733">Trace</text>
+<rect x="190" y="107" width="440" height="16" fill="#eef2f6" rx="3"/>
+<rect x="190" y="107" width="17.6" height="16" fill="#d07a2b" rx="3"/>
+<text x="638" y="119" fill="#1d2733">%4,0</text>
+<text x="180" y="149" text-anchor="end" fill="#1d2733">Birleşik (M+L+T)</text>
+<rect x="190" y="137" width="440" height="16" fill="#eef2f6" rx="3"/>
+<rect x="190" y="137" width="2.0" height="16" fill="#d07a2b" rx="3"/>
+<text x="638" y="149" fill="#1d2733">%0,0</text>
+<text x="180" y="179" text-anchor="end" fill="#1d2733">One-Class SVM</text>
+<rect x="190" y="167" width="440" height="16" fill="#eef2f6" rx="3"/>
+<rect x="190" y="167" width="2.0" height="16" fill="#d07a2b" rx="3"/>
+<text x="638" y="179" fill="#1d2733">%0,0</text>
+</svg>

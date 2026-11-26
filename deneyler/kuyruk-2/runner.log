@@ -1,0 +1,12 @@
+2026-11-14 17:56:11 started payment unreachable normal 54653c9b22df48c89576f099e1452c17
+2026-11-14 18:04:27 fault 200 {'flag': 'paymentUnreachable', 'state': 'applied', 'last_error': ''} None
+2026-11-14 18:10:29 finished 54653c9b22df48c89576f099e1452c17 complete control {'flag': 'paymentUnreachable', 'state': 'restored', 'last_error': ''}
+2026-11-14 18:12:59 started ad highcpu normal 48ced1f6ddcb46b9962699a42bde3697
+2026-11-14 18:20:30 fault 200 {'flag': 'adHighCpu', 'state': 'applied', 'last_error': ''} None
+2026-11-14 18:26:32 finished 48ced1f6ddcb46b9962699a42bde3697 complete control {'flag': 'adHighCpu', 'state': 'restored', 'last_error': ''}
+2026-11-14 18:29:02 started payment unreachable normal 88ee2d175bdc40bbb5019152c4dbb646
+2026-11-14 18:37:34 fault 200 {'flag': 'paymentUnreachable', 'state': 'applied', 'last_error': ''} None
+2026-11-14 18:43:36 finished 88ee2d175bdc40bbb5019152c4dbb646 complete control {'flag': 'paymentUnreachable', 'state': 'restored', 'last_error': ''}
+2026-11-14 18:46:06 started payment 25% normal c6bee498055d4801a23497bfac69c962
+2026-11-14 18:54:37 fault 200 {'flag': 'paymentFailure', 'state': 'applied', 'last_error': ''} None
+2026-11-14 19:00:24 finished c6bee498055d4801a23497bfac69c962 complete control {'flag': 'paymentFailure', 'state': 'restored', 'last_error': ''}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" font-family="Segoe UI, Arial" font-size="12">
+<rect width="560" height="360" fill="#ffffff"/>
+<text x="12" y="22" font-size="14" font-weight="600" fill="#1d2733">Reklam · highcpu · ROC</text>
+<rect x="46" y="46" width="268" height="268" fill="none" stroke="#c7d0da"/>
+<line x1="46" y1="314" x2="314" y2="46" stroke="#c7d0da" stroke-dasharray="4 4"/>
+<text x="180.0" y="350" text-anchor="middle" fill="#5b6b7b">Yanlış alarm oranı</text>
+<text x="14" y="180.0" fill="#5b6b7b" transform="rotate(-90 14 180.0)" text-anchor="middle">Recall</text>
+<polyline points="46.0,314.0 46.0,269.3 46.0,224.7 46.0,180.0 46.0,135.3 90.7,135.3 90.7,90.7 90.7,46.0 135.3,46.0 180.0,46.0 224.7,46.0 269.3,46.0 314.0,46.0 314.0,46.0" fill="none" stroke="#2f6db5" stroke-width="2.2"/>
+<rect x="360" y="46" width="12" height="12" fill="#2f6db5"/>
+<text x="378" y="56" fill="#1d2733">Metrik · AUROC %94,4</text>
+<polyline points="46.0,314.0 46.0,269.3 46.0,224.7 46.0,135.3 46.0,90.7 46.0,46.0 90.7,46.0 135.3,46.0 269.3,46.0 314.0,46.0 314.0,46.0" fill="none" stroke="#d07a2b" stroke-width="2.2"/>
+<rect x="360" y="68" width="12" height="12" fill="#d07a2b"/>
+<text x="378" y="78" fill="#1d2733">Log · AUROC %100,0</text>
+<polyline points="46.0,314.0 46.0,269.3 46.0,224.7 46.0,180.0 46.0,135.3 46.0,90.7 46.0,46.0 90.7,46.0 135.3,46.0 180.0,46.0 224.7,46.0 269.3,46.0 314.0,46.0 314.0,46.0" fill="none" stroke="#7a5bd1" stroke-width="2.2"/>
+<rect x="360" y="90" width="12" height="12" fill="#7a5bd1"/>
+<text x="378" y="100" fill="#1d2733">Trace · AUROC %100,0</text>
+<polyline points="46.0,314.0 46.0,269.3 46.0,224.7 46.0,180.0 46.0,135.3 46.0,90.7 46.0,46.0 90.7,46.0 135.3,46.0 180.0,46.0 224.7,46.0 269.3,46.0 314.0,46.0 314.0,46.0" fill="none" stroke="#2b9a72" stroke-width="2.2"/>
+<rect x="360" y="112" width="12" height="12" fill="#2b9a72"/>
+<text x="378" y="122" fill="#1d2733">Birleşik (M+L+T) · AUROC %100,0</text>
+<polyline points="46.0,314.0 46.0,224.7 46.0,180.0 90.7,180.0 90.7,135.3 90.7,90.7 135.3,90.7 135.3,46.0 180.0,46.0 224.7,46.0 314.0,46.0 314.0,46.0" fill="none" stroke="#c0392b" stroke-width="2.2"/>
+<rect x="360" y="134" width="12" height="12" fill="#c0392b"/>
+<text x="378" y="144" fill="#1d2733">One-Class SVM · AUROC %88,9</text>
+</svg>

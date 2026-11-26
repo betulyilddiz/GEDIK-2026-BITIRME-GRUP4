@@ -1,0 +1,56 @@
+2026-11-14 01:43:46 started payment 100% 1c1bf616212d41749f143f93e401b9b6
+2026-11-14 01:51:34 fault 200 {'flag': 'paymentFailure', 'state': 'applied', 'last_error': ''} None
+2026-11-14 01:57:38 finished 1c1bf616212d41749f143f93e401b9b6 complete control {'flag': 'paymentFailure', 'state': 'restored', 'last_error': ''}
+2026-11-14 02:07:47 started payment 100% 48f7ff56bd8e4e7a8f0e7d7732721fa4
+2026-11-14 02:15:34 fault 200 {'flag': 'paymentFailure', 'state': 'applied', 'last_error': ''} None
+2026-11-14 02:21:36 finished 48f7ff56bd8e4e7a8f0e7d7732721fa4 complete control {'flag': 'paymentFailure', 'state': 'restored', 'last_error': ''}
+2026-11-14 02:24:43 started cart 100% normal 954659d21b4b4921b2e20f131d820a6b
+2026-11-14 02:32:30 fault 200 {'flag': 'cartFailure', 'state': 'applied', 'last_error': ''} None
+2026-11-14 02:38:32 finished 954659d21b4b4921b2e20f131d820a6b complete control {'flag': 'cartFailure', 'state': 'restored', 'last_error': ''}
+2026-11-14 02:41:02 started normal none normal bb28de12d241477d89fdc948b64261af
+2026-11-14 02:54:48 fault 200 None None
+2026-11-14 03:00:36 finished bb28de12d241477d89fdc948b64261af complete control None
+2026-11-14 03:03:06 started payment latency normal fa70896c7e9c44fd90fda9de0ad0ade8
+2026-11-14 03:11:39 netem replace 0 qdisc netem 8002: root refcnt 9 limit 1000 delay 500ms seed 16771391136809416730 
+2026-11-14 03:11:39 fault 200 None None
+2026-11-14 03:17:27 netem del 0 qdisc noqueue 0: root refcnt 2 
+2026-11-14 03:17:27 finished fa70896c7e9c44fd90fda9de0ad0ade8 complete control None
+2026-11-14 03:19:57 started cart 100% normal e1ef537a213a43fb8a627d5353c47fa3
+2026-11-14 03:27:29 fault 200 {'flag': 'cartFailure', 'state': 'applied', 'last_error': ''} None
+2026-11-14 03:33:32 finished e1ef537a213a43fb8a627d5353c47fa3 complete control {'flag': 'cartFailure', 'state': 'restored', 'last_error': ''}
+2026-11-14 03:36:02 started normal none normal bff9796ead56493fb66885ef7bc2fef2
+2026-11-14 03:44:34 fault 200 None None
+2026-11-14 03:50:38 finished bff9796ead56493fb66885ef7bc2fef2 complete control None
+2026-11-14 03:53:08 started payment latency normal 439cc33de5ac4ad9b8cfb662f32ee1cf
+2026-11-14 04:01:32 netem replace 0 qdisc netem 8003: root refcnt 9 limit 1000 delay 500ms seed 18370623729816153659 
+2026-11-14 04:01:32 fault 200 None None
+2026-11-14 04:07:36 netem del 0 qdisc noqueue 0: root refcnt 2 
+2026-11-14 04:07:36 finished 439cc33de5ac4ad9b8cfb662f32ee1cf complete control None
+2026-11-14 04:10:06 started shipping 5sec normal 6d4b329684f6423f8eee1c80620b1bd0
+2026-11-14 04:18:38 fault 200 {'flag': 'intlShippingSlowdown', 'state': 'applied', 'last_error': ''} None
+2026-11-14 04:24:25 finished 6d4b329684f6423f8eee1c80620b1bd0 complete control {'flag': 'intlShippingSlowdown', 'state': 'applied', 'last_error': ''}
+2026-11-14 04:26:55 started normal none normal d27a3b1a065b40e0a2ea17a161270f05
+2026-11-14 04:34:27 fault 200 None None
+2026-11-14 04:40:29 finished d27a3b1a065b40e0a2ea17a161270f05 complete control None
+2026-11-14 04:42:59 started payment latency normal 9a06161953c24651af35d10977f98962
+2026-11-14 04:50:31 netem replace 0 qdisc netem 8004: root refcnt 9 limit 1000 delay 500ms seed 8952582276978723598 
+2026-11-14 04:50:32 fault 200 None None
+2026-11-14 04:56:35 netem del 0 qdisc noqueue 0: root refcnt 2 
+2026-11-14 04:56:35 finished 9a06161953c24651af35d10977f98962 complete control None
+2026-11-14 04:59:05 started shipping 5sec normal ebcdc474ba3046cbb42a4783b427c9c7
+2026-11-14 05:07:36 fault 200 {'flag': 'intlShippingSlowdown', 'state': 'applied', 'last_error': ''} None
+2026-11-14 05:13:23 finished ebcdc474ba3046cbb42a4783b427c9c7 complete control {'flag': 'intlShippingSlowdown', 'state': 'applied', 'last_error': ''}
+2026-11-14 05:15:54 started shipping 5sec normal 747e36b5601a41c18cc07a801c3ffe19
+2026-11-14 05:23:25 fault 200 {'flag': 'intlShippingSlowdown', 'state': 'applied', 'last_error': ''} None
+2026-11-14 05:29:28 finished 747e36b5601a41c18cc07a801c3ffe19 complete control {'flag': 'intlShippingSlowdown', 'state': 'restored', 'last_error': ''}
+2026-11-14 05:32:38 started payment unreachable normal 0ebd086e86ba43bf8527c2d7f94af22a
+2026-11-14 05:40:25 fault 200 {'flag': 'paymentUnreachable', 'state': 'applied', 'last_error': ''} None
+2026-11-14 05:46:27 finished 0ebd086e86ba43bf8527c2d7f94af22a complete control {'flag': 'paymentUnreachable', 'state': 'restored', 'last_error': ''}
+2026-11-14 05:48:57 started ad highcpu normal 0c2c2c780dde46ef8ab7056053b9ef29
+2026-11-14 05:56:28 fault 200 {'flag': 'adHighCpu', 'state': 'applied', 'last_error': ''} None
+2026-11-14 06:02:31 finished 0c2c2c780dde46ef8ab7056053b9ef29 complete control {'flag': 'adHighCpu', 'state': 'restored', 'last_error': ''}
+2026-11-14 06:05:01 load-generator users 40 200
+2026-11-14 06:07:31 started payment 100% high cee485b4a3044d1c8b33fd3aa70dfdf2
+2026-11-14 06:15:33 fault 200 {'flag': 'paymentFailure', 'state': 'applied', 'last_error': ''} None
+2026-11-14 06:21:38 finished cee485b4a3044d1c8b33fd3aa70dfdf2 complete control {'flag': 'paymentFailure', 'state': 'restored', 'last_error': ''}
+2026-11-14 06:21:38 load-generator users 20 200
