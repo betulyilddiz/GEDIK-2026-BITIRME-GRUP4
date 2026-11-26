@@ -1,0 +1,20 @@
+# Local Order/Payment laboratory (live.py) in one container.
+# Order and payment run as separate processes with real HTTP calls between them;
+# RootLens measures them and serves the lab dashboard on port 8013.
+FROM node:22-alpine AS ui
+WORKDIR /ui
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build:live
+
+FROM python:3.12-slim
+WORKDIR /app/rootlens
+COPY services/analyzer/requirements.txt services/analyzer/requirements.txt
+RUN pip install --no-cache-dir -r services/analyzer/requirements.txt
+COPY services/ services/
+COPY --from=ui /ui/dist-lab frontend/dist-lab
+ENV ROOTLENS_DB_PATH=/data/live_lab.db
+EXPOSE 8013
+WORKDIR /app/rootlens/services/analyzer
+CMD ["python", "live.py", "--host", "0.0.0.0", "--port", "8013"]

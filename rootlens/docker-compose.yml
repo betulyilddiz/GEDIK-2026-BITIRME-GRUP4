@@ -1,0 +1,28 @@
+# Local Order/Payment laboratory without installing Python or Node.js.
+#   docker compose -f rootlens/docker-compose.yml up -d --build
+#   http://127.0.0.1:8013
+# Scenarios on the "Canlı deney" screen: payment/order x slow (3 s) / down (HTTP 503).
+# The Astronomy Shop study uses astronomy-shop/compose.rootlens.yaml instead.
+services:
+  lab:
+    build:
+      context: .
+      dockerfile: Dockerfile.lab
+    container_name: rootlens-lab
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8013:8013"
+    volumes:
+      - lab-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8013/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  lab-data:
