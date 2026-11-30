@@ -17,6 +17,8 @@ from fault_control import FaultControl
 from logbrowser import run_logs, run_samples, search_logs, service_counts
 from study import Study, create_study_tables, COLLECTION_POLICY, SCENARIO_OPTIONS, SCENARIOS, NO_FAULT, MANUAL_VARIANTS
 from diagnostics import check_system
+import telemetry
+from experiment_queue import ExperimentQueue, create_tables as create_queue_tables, supported_variants
 from report_studies import build_report, write_csv
 from week5 import create_tables, fetch_snapshot, persist_snapshot, anomaly_rule
 from week6 import create_week6_tables, preprocess, apply_labels, parse_time
@@ -89,6 +91,7 @@ def initialise():
         create_tables(db)
         create_week6_tables(db)
         create_study_tables(db)
+        create_queue_tables(db)
 
         # v4 used Jaeger's root route, although Astronomy Shop serves the UI below /jaeger/ui.
         legacy = db.execute("SELECT jaeger_url FROM connections WHERE id = 1").fetchone()
@@ -181,6 +184,7 @@ async def collect_late_traces(start, end, service):
 
 study = Study(connection, collect_study_window, late_collect=collect_late_traces)
 fault_controls = FaultControl(connection, lambda run_id: study.get(run_id))
+experiment_queue = ExperimentQueue(connection, study, fault_controls, settings, check_system)
 
 
 @asynccontextmanager
@@ -188,7 +192,7 @@ async def lifespan(app):
     initialise()
     # Finished runs follow the current analysis code; collected windows stay untouched.
     reanalysis = asyncio.create_task(asyncio.to_thread(reanalyze_then_warm))
-    tasks = [reanalysis, asyncio.create_task(watcher()), asyncio.create_task(study.watch()), asyncio.create_task(study.watch_late()), asyncio.create_task(fault_controls.watch())]
+    tasks = [reanalysis, asyncio.create_task(watcher()), asyncio.create_task(study.watch()), asyncio.create_task(study.watch_late()), asyncio.create_task(fault_controls.watch()), asyncio.create_task(experiment_queue.watch())]
     try:
         yield
     finally:
@@ -550,14 +554,20 @@ def study_sources():
 
 def _study_sources():
     """Pooled over all finished fault experiments: how well each data source works alone and combined."""
-    pooled, runs = {}, 0
+    pooled, runs, by_run = {}, 0, []
     for entry in study.list(limit=201)[:200]:
         if entry["phase"] != "complete" or entry["service"] == NO_FAULT:
             continue
-        matrix = ((study.get(entry["id"]).get("result") or {}).get("model_matrix"))
+        full = study.get(entry["id"])
+        matrix = ((full.get("result") or {}).get("model_matrix"))
         if not matrix:
             continue
         runs += 1
+        # Every pooled number can be traced back to these per-experiment counts.
+        by_run.append({"id": entry["id"], "service": entry["service"], "fault_variant": entry.get("fault_variant"),
+                       "started_at": entry.get("started_at"), "rows": matrix["rows"],
+                       "methods": {name: {k: v for k, v in item.items() if k in ("tp", "fp", "fn", "tn", "top1", "top3", "detection_seconds", "mrr")}
+                                   for name, item in ((full["result"].get("evaluation") or {}).get("methods") or {}).items() if isinstance(item, dict)}})
         for model, columns in matrix["rows"].items():
             for column, value in columns.items():
                 cell = pooled.setdefault(model, {}).setdefault(column, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
@@ -567,9 +577,11 @@ def _study_sources():
         return a / b if b else None
     rows = {model: {column: {**cell, "recall": share(cell["tp"], cell["tp"] + cell["fn"]),
                               "false_alarm_rate": share(cell["fp"], cell["fp"] + cell["tn"]),
+                              "precision": share(cell["tp"], cell["tp"] + cell["fp"]),
+                              "accuracy": share(cell["tp"] + cell["tn"], sum(cell.values())),
                               "f1": share(2 * cell["tp"], 2 * cell["tp"] + cell["fp"] + cell["fn"])}
                     for column, cell in columns.items()} for model, columns in pooled.items()}
-    return {"runs": runs, "columns": ["Metrik", "Log", "Trace", "Hepsi"], "rows": rows}
+    return {"runs": runs, "columns": ["Metrik", "Log", "Trace", "Hepsi"], "rows": rows, "by_run": by_run}
 
 
 @app.get("/study/report")
@@ -665,6 +677,60 @@ async def stop_study(run_id: str):
     return study.get(run_id)
 
 
+class QueueSpec(BaseModel):
+    service: str
+    fault_variant: str
+    repeats: int = Field(1, ge=1, le=20)
+    load_profile: Literal["normal", "high"] = "normal"
+
+
+class QueueRequest(BaseModel):
+    scope: Literal["selected", "all"] = "selected"
+    items: list[QueueSpec] = []
+    repeats: int = Field(3, ge=1, le=20)  # used when scope == "all"
+
+
+@app.get("/queue")
+def queue_status():
+    """Queue items, counters, progress and the estimated remaining time."""
+    automatic, manual = supported_variants()
+    return {**experiment_queue.summary(), "supported": [{"service": s, "fault_variant": v} for s, v in automatic],
+            "manual_only": [{"service": s, "fault_variant": v} for s, v in manual]}
+
+
+@app.post("/queue", status_code=201)
+def queue_add(request: QueueRequest):
+    if request.scope == "all":
+        automatic, _ = supported_variants()
+        specs = [{"service": s, "fault_variant": v, "repeats": request.repeats} for s, v in automatic]
+    else:
+        specs = [item.model_dump() for item in request.items]
+    if not specs:
+        raise HTTPException(422, "Kuyruğa eklenecek deney seçilmedi.")
+    try:
+        return {"batch_id": experiment_queue.add(specs)}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@app.post("/queue/pause")
+def queue_pause():
+    experiment_queue.pause()
+    return experiment_queue.summary()
+
+
+@app.post("/queue/resume")
+def queue_resume():
+    experiment_queue.resume()
+    return experiment_queue.summary()
+
+
+@app.post("/queue/stop")
+async def queue_stop():
+    await experiment_queue.stop()
+    return experiment_queue.summary()
+
+
 @app.get("/study/runs/{run_id}/logs")
 async def study_logs(run_id: str, service: str = "", group: Literal["all", "healthy", "fault"] = "all",
                      minute: str = "", problems: bool = False, limit: int = Query(200, ge=1, le=1000)):
@@ -699,6 +765,36 @@ async def logs_search(service: str = "", level: Literal["all", "problems", "erro
         raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
 
 
+@app.get("/telemetry/overview")
+async def telemetry_overview():
+    """Real services, real dependency edges and live request/error rates; unreachable sources are reported."""
+    cfg = settings()
+
+    async def log_counts():
+        end = datetime.now(timezone.utc)
+        counts = await service_counts(cfg, start=end - timedelta(minutes=15), end=end)
+        return {name: value["total"] for name, value in counts["services"].items()}
+
+    return await telemetry.overview(cfg, log_counts)
+
+
+@app.get("/telemetry/service/{service}/metrics")
+async def telemetry_metrics(service: str, minutes: int = Query(30, ge=5, le=360)):
+    try:
+        return await telemetry.service_metrics(settings(), service, minutes)
+    except httpx.HTTPError as error:
+        raise HTTPException(502, f"Prometheus'a ulaşılamadı: {error}") from error
+
+
+@app.get("/telemetry/service/{service}/traces")
+async def telemetry_traces(service: str, minutes: int = Query(15, ge=1, le=120), limit: int = Query(15, ge=1, le=50),
+                           only_failed: bool = False):
+    try:
+        return await telemetry.service_traces(settings(), service, minutes, limit, only_failed)
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, f"Jaeger'a ulaşılamadı: {error}") from error
+
+
 @app.get("/logs/services")
 async def logs_services(start: str = "", end: str = "", minutes: int = Query(15, ge=1, le=44640)):
     """How many log lines (and warnings/errors) each service wrote in the range."""
@@ -707,6 +803,31 @@ async def logs_services(start: str = "", end: str = "", minutes: int = Query(15,
         return await service_counts(settings(), start=begin, end=stop)
     except (httpx.HTTPError, ValueError, KeyError) as error:
         raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
+
+
+@app.get("/study/runs/{run_id}/fault-stats")
+def study_fault_stats(run_id: str):
+    """Configured vs observed fault rate: target-operation spans and their errors per minute, from the stored audit."""
+    run = study.get(run_id)
+    if run is None:
+        raise HTTPException(404, "Deney bulunamadı.")
+    configured = {"1%": .01, "5%": .05, "10%": .10, "25%": .25, "50%": .50, "75%": .75, "90%": .90, "100%": 1.0}.get((run.get("configuration") or {}).get("fault_variant"))
+    minutes, totals = [], {"fault": [0, 0], "control": [0, 0]}
+    for window in run["windows"]:
+        audit = (window.get("collection") or {}).get("operation_audit") or {}
+        if window.get("stage") not in totals or audit.get("state") != "observed":
+            continue
+        calls, errors = audit["observed_server_spans"], audit["error_server_spans"]
+        totals[window["stage"]][0] += calls
+        totals[window["stage"]][1] += errors
+        minutes.append({"start": window.get("start"), "stage": window["stage"], "requests": calls, "failed": errors,
+                        "success": calls - errors, "observed_rate": errors / calls if calls else None})
+    def rate(pair):
+        return pair[1] / pair[0] if pair[0] else None
+    return {"service": run["service"], "operation": next((((w.get("collection") or {}).get("operation_audit") or {}).get("expected_operation") for w in run["windows"] if (w.get("collection") or {}).get("operation_audit")), None),
+            "configured_rate": configured, "observed_rate": rate(totals["fault"]), "control_rate": rate(totals["control"]),
+            "requests": totals["fault"][0], "failed": totals["fault"][1], "success": totals["fault"][0] - totals["fault"][1],
+            "minutes": minutes, "note": "Gözlenen oran, Jaeger'a ulaşan hedef işlem izlerinden hesaplanır; örnekleme yüzünden toplam istek sayısından küçük olabilir."}
 
 
 @app.get("/study/runs/{run_id}/samples")

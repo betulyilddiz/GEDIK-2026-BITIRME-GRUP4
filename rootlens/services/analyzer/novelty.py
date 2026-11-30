@@ -106,7 +106,27 @@ class ExtraModel:
         return float(np.clip(1 + (self.cutoff - normality) / self.spread, 0, 4))
 
     def describe(self):
-        return {"training_windows": self.training_windows, "sources": self.sources, "features": self.names}
+        return {"training_windows": self.training_windows, "sources": self.sources, "features": self.names,
+                "typical": [float(value) for value in self.center], "scale": [float(value) for value in self.scale],
+                "cutoff": self.cutoff, "spread": self.spread}
+
+    def explain(self, signals):
+        """Why a window got its score: reconstruction error per feature (Autoencoder) and the score arithmetic."""
+        if not all(name in signals for name in self.names):
+            return None
+        values = np.asarray([signals[name][1] for name in self.names])
+        scaled = ((values - self.center) / self.scale)[None, :]
+        normality = float(_normality(self.kind, self.detector, scaled)[0])
+        features = []
+        if self.kind == "Autoencoder":
+            error = ((self.detector.predict(scaled) - scaled) ** 2)[0]
+            total = float(error.sum())
+            features = sorted(({"name": name, "source": signals[name][0], "value": float(value), "typical": float(typical),
+                                "scaled": float(z), "error": float(e), "share": float(e / total) if total else 0.0}
+                               for name, value, typical, z, e in zip(self.names, values, self.center, scaled[0], error)),
+                              key=lambda item: -item["share"])
+        return {"model": self.kind, "normality": normality, "cutoff": self.cutoff, "spread": self.spread,
+                "score": float(np.clip(1 + (self.cutoff - normality) / self.spread, 0, 4)), "features": features}
 
 
 def _build(kind, rows, features):

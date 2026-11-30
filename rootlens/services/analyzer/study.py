@@ -142,7 +142,9 @@ def window_rows(snapshot, start):
                 if isinstance(status, dict):
                     payload["status"] = {"code": status.get("code")}
             else:
-                payload = {"sample_timestamp": stamp.timestamp()}
+                # The query and series labels explain where a number came from (shown on the raw-data pages).
+                payload = {"sample_timestamp": stamp.timestamp(), "promql": payload.get("promql"),
+                           "labels": {key: value for key, value in (payload.get("labels") or {}).items() if isinstance(value, (str, int, float))}}
             rows.append({**row, "payload": json.dumps(payload, ensure_ascii=False)})
     return rows
 

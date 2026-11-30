@@ -22,7 +22,7 @@ PAIRS = {
 ABLATION_METHODS = (*SOURCES, *PAIRS, "Fused")
 ALL_METHODS = (*RANKING_METHODS, *PAIRS)
 GRAPH_METHODS = {"Jaeger", "Fused", MODEL_NAME, *EXTRA_MODELS, "Prometheus+Jaeger", "OpenSearch+Jaeger"}
-ANALYSIS_VERSION = "v17.1-three-models"
+ANALYSIS_VERSION = "v18.0-explainable"
 MIN_REFERENCE_WINDOWS = 3
 MIN_FUSED_SOURCES = 2
 PAYMENT_SUCCESS_SIGNAL = "Başarılı ödeme hızı"
@@ -48,6 +48,8 @@ LOWER_BOUND_MIN_SHARE = 0.25
 INBOUND_SPAN_KINDS = {2, 5, "2", "5", "SPAN_KIND_SERVER", "SPAN_KIND_CONSUMER"}
 CLIENT_SPAN_KINDS = {3, "3", "SPAN_KIND_CLIENT"}
 WILDCARD_SERVICE = "*"
+DEPENDENCY_WEIGHT = 0.75
+EXPLAINED_MODEL = "Autoencoder"
 
 
 def log_is_error(document, *, include_warning=False):
@@ -267,7 +269,11 @@ def rank_services(windows, method, edges):
         {
             "service": service,
             "score": score,
-            "rank_score": score + (0.75 if downstream[service] else 0) - (0.75 if upstream[service] else 0),
+            # Root-cause score = anomaly score + 0.75 if an anomalous service calls it (it is further down the chain)
+            #                    - 0.75 if it calls an anomalous service (it may only be passing the failure up).
+            "dependency_bonus": DEPENDENCY_WEIGHT if downstream[service] else 0.0,
+            "dependency_penalty": DEPENDENCY_WEIGHT if upstream[service] else 0.0,
+            "rank_score": score + (DEPENDENCY_WEIGHT if downstream[service] else 0) - (DEPENDENCY_WEIGHT if upstream[service] else 0),
             "downstream_trace_count": len(downstream[service]),
             "upstream_trace_count": len(upstream[service]),
             "caller_services": sorted(callers[service]),
@@ -376,6 +382,7 @@ def evaluate(windows, time_buckets, *, methods=None):
             "recall": ratio(tp, tp + fn),
             "f1": ratio(2 * tp, 2 * tp + fp + fn),
             "false_alarm_rate": ratio(fp, fp + tn),
+            "accuracy": ratio(tp + tn, tp + tn + fp + fn),
             "top1": ratio(sum(p is not None and p <= 1 for p in positions), len(positions)),
             "top3": ratio(sum(p is not None and p <= 3 for p in positions), len(positions)),
             "mrr": ratio(sum(1 / p for p in positions if p), len(positions)),
@@ -404,7 +411,8 @@ def detection_summary(windows, scores):
     tn = sum((not a) and s <= 1 for a, s in pairs)
     return {"windows": len(pairs), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
             "precision": ratio(tp, tp + fp), "recall": ratio(tp, tp + fn),
-            "f1": ratio(2 * tp, 2 * tp + fp + fn), "false_alarm_rate": ratio(fp, fp + tn)}
+            "f1": ratio(2 * tp, 2 * tp + fp + fn), "false_alarm_rate": ratio(fp, fp + tn),
+            "accuracy": ratio(tp + tn, tp + tn + fp + fn)}
 
 
 def model_matrix(references, observed):
@@ -479,6 +487,10 @@ def analyze(rows, labels, normal, target, bucket_seconds, *, timing=None):
                                                for source, item in result["evidence"].items()):
                 value = 4.0
             result["scores"][kind] = value
+            if kind == EXPLAINED_MODEL and other:
+                explanation = other.explain(model_signals(window))
+                if explanation:
+                    result.setdefault("explain", {})[kind] = explanation
         svm_ms += clock() - step
         result["expected"], result["expected_root"] = label_window(window, indexed_labels)
         by_bucket[int(parse_time(result["window_start"]).timestamp())].append(result)
