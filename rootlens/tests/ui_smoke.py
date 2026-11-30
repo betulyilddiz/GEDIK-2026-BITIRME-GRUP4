@@ -88,7 +88,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / "1_sistem.png"), full_page=True)
 
     # 2) A service: healthy | broken, with the log text
-    page.locator(".sys-table tbody tr", has_text="payment").first.click()
+    page.locator(".sys-table tbody tr", has_text="Ödeme").first.click()
     page.wait_for_selector(".logline", timeout=30000)
     check("servis · solda servis listesi", page.locator(".svc-list button").count() >= 10)
     check("servis · sağlıklı ve bozuk olmak üzere iki liste", page.locator(".two-up .logpanel").count() == 2)

@@ -82,7 +82,7 @@ export default function Analiz({ go, runId }) {
   const head = (
     <header className="page-head-plain">
       <h1 className="page-title">Anomali ve Kök Neden Analizi</h1>
-      <div className="page-head-plain__right"><span className="chip-lite">{methods[PRIMARY_MODEL]}</span>
+      <div className="page-head-plain__right"><span className="chip-lite" title="Normal düzeni öğrenen, bozulunca fark eden yapay zeka">{methods[PRIMARY_MODEL]}</span>
         {options.length > 0 && <RunPicker value={chosen?.id} onPick={setPicked} />}</div>
     </header>
   );

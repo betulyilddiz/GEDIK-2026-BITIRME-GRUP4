@@ -94,8 +94,7 @@ export default function Home({ go }) {
         {run && valid[run.id] === false && <p className="plain-sentence">Bu deneyde hata görülmedi: arıza etkili olmadı. Başka bir deney seç; bu deney başarı hesabına katılmaz.</p>}
         <div className="home-links">
           {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
-          {canBreak && <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bu parçaya test hatası ver →</button>}
-          <button type="button" className="link-btn" onClick={() => go("loglar")}>Tüm servislerin loglarını ara →</button>
+          {canBreak && <><button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bu parçaya test hatası ver →</button><small className="faint">Sadece deneme: gerçek müşteriye zarar vermez, sonra geri alınır.</small></>}
         </div>
       </div>
     </div>

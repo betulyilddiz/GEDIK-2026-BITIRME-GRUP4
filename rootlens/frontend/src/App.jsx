@@ -65,7 +65,7 @@ function Shell() {
           {menu.map((item) => (
             <button key={item.path} type="button" className="nav__item" aria-current={active === item.path ? "page" : undefined} onClick={() => go(item.path)}>
               <Icon name={item.icon} />
-              <span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span><small>{item.hint}</small></span>
+              <span className="nav__num" aria-hidden="true">{item.step}</span><span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span><small>{item.hint}</small></span>
               {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
             </button>
           ))}
@@ -78,7 +78,7 @@ function Shell() {
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
           {live && page !== "deney" && (
             <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
-              {services[live.service] || live.service} için test hatası çalışıyor.
+              Şu an “{services[live.service] || live.service}” bilerek bozuluyor (deneme, gerçek müşteri yok). Bittiğinde “Kökü bul” adımına geç.
             </Banner>
           )}
           <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>

@@ -10,7 +10,7 @@ const metricNames = {
   payment_success_rate: ["Başarılı ödeme oranı", "/sn"],
 };
 const JAEGER = "http://localhost:8080/jaeger/ui/trace/";
-const SHOWN = 40;
+const SHOWN = 8;
 
 /**
  * Traces or metrics saved with the experiment, for one service and one period (healthy or fault).
@@ -18,6 +18,7 @@ const SHOWN = 40;
  */
 export default function SamplePanel({ title, hint, tone, source, runId, service, group, onlyProblems, empty }) {
   const [state, setState] = useState({ loading: true });
+  const [more, setMore] = useState(false);
   useEffect(() => {
     if (!runId) return undefined;
     let alive = true;
@@ -49,7 +50,7 @@ export default function SamplePanel({ title, hint, tone, source, runId, service,
       {data && (!data.available || stats.total === 0) && <div className="logpanel__empty">{empty}</div>}
       {data?.available && stats.total > 0 && source === "Jaeger" && (
         <ul className="loglines">
-          {items.slice(0, SHOWN).map((item, index) => (
+          {items.slice(0, more ? items.length : SHOWN).map((item, index) => (
             <li key={index}>
               <div className={`logline logline--${item.failed ? "error" : "info"}`}>
                 <span className="logline__time num">{formatTime(item.time)}</span>
@@ -66,7 +67,9 @@ export default function SamplePanel({ title, hint, tone, source, runId, service,
         </ul>
       )}
       {data?.available && stats.total > 0 && source === "Prometheus" && <MetricAverages items={data.items} />}
-      {data?.available && source === "Jaeger" && items.length > SHOWN && <p className="logpanel__note">İlk {SHOWN} çağrı gösteriliyor; toplam {integer(items.length)}.</p>}
+      {data?.available && source === "Jaeger" && items.length > SHOWN && !more && (
+        <button type="button" className="logpanel__more" onClick={() => setMore(true)}>Hepsini göster ({integer(items.length)})</button>
+      )}
     </section>
   );
 }

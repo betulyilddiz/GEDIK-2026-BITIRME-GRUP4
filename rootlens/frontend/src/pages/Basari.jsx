@@ -10,13 +10,15 @@ const div = (a, b) => (b ? a / b : null);
 
 // Every success number: its name, how it is counted, and which counts it uses.
 const measures = [
-  { key: "precision", name: "Precision", sentence: "Alarm verdiğinde ne kadar haklı?", formula: (c) => ["TP / (TP + FP)", `${c.tp} / (${c.tp} + ${c.fp})`], value: (c) => div(c.tp, c.tp + c.fp) },
-  { key: "recall", name: "Recall", sentence: "Gerçek arızaların ne kadarını yakaladı?", formula: (c) => ["TP / (TP + FN)", `${c.tp} / (${c.tp} + ${c.fn})`], value: (c) => div(c.tp, c.tp + c.fn) },
-  { key: "f1", name: "F1", sentence: "Precision ve Recall'un dengesi. Genel doğruluk değildir.", formula: (c) => ["2·TP / (2·TP + FP + FN)", `2·${c.tp} / (2·${c.tp} + ${c.fp} + ${c.fn})`], value: (c) => div(2 * c.tp, 2 * c.tp + c.fp + c.fn) },
-  { key: "false_alarm", name: "Yanlış alarm oranı", sentence: "Arıza yokken ne kadar sık alarm verdi?", formula: (c) => ["FP / (FP + TN)", `${c.fp} / (${c.fp} + ${c.tn})`], value: (c) => div(c.fp, c.fp + c.tn), invert: true },
-  { key: "accuracy", name: "Accuracy", sentence: "Tüm dakikaların ne kadarında doğru karar verdi?", formula: (c) => ["(TP + TN) / (TP + TN + FP + FN)", `(${c.tp} + ${c.tn}) / ${c.tp + c.tn + c.fp + c.fn}`], value: (c) => div(c.tp + c.tn, c.tp + c.tn + c.fp + c.fn) },
+  { key: "precision", name: "Alarmın haklı çıkma oranı (Precision)", sentence: "Alarm verdiğinde ne kadar haklı?", formula: (c) => ["TP / (TP + FP)", `${c.tp} / (${c.tp} + ${c.fp})`], value: (c) => div(c.tp, c.tp + c.fp) },
+  { key: "recall", name: "Yakalama oranı (Recall)", sentence: "Gerçek arızaların ne kadarını yakaladı?", formula: (c) => ["TP / (TP + FN)", `${c.tp} / (${c.tp} + ${c.fn})`], value: (c) => div(c.tp, c.tp + c.fn) },
+  { key: "f1", name: "Denge puanı (F1)", sentence: "Precision ve Recall'un dengesi. Genel doğruluk değildir.", formula: (c) => ["2·TP / (2·TP + FP + FN)", `2·${c.tp} / (2·${c.tp} + ${c.fp} + ${c.fn})`], value: (c) => div(2 * c.tp, 2 * c.tp + c.fp + c.fn) },
+  { key: "false_alarm", name: "Boşuna alarm oranı", sentence: "Arıza yokken ne kadar sık alarm verdi?", formula: (c) => ["FP / (FP + TN)", `${c.fp} / (${c.fp} + ${c.tn})`], value: (c) => div(c.fp, c.fp + c.tn), invert: true },
+  { key: "accuracy", name: "Genel doğru karar oranı (Accuracy)", sentence: "Tüm dakikaların ne kadarında doğru karar verdi?", formula: (c) => ["(TP + TN) / (TP + TN + FP + FN)", `(${c.tp} + ${c.tn}) / ${c.tp + c.tn + c.fp + c.fn}`], value: (c) => div(c.tp + c.tn, c.tp + c.tn + c.fp + c.fn) },
 ];
 
+const caughtWord = (v) => (v == null ? "" : v >= 0.75 ? "İyi: arızaların çoğunu yakaladı" : v >= 0.5 ? "Orta: yarıdan fazlasını yakaladı" : "Zayıf: yarısından azını yakaladı");
+const falseWord = (v) => (v == null ? "" : v <= 0.1 ? "Düşük: çok az boşuna alarm" : v <= 0.2 ? "Orta: arada boşuna alarm veriyor" : "Yüksek: sık boşuna alarm veriyor");
 const cells = (run, model, column) => run.rows?.[model]?.[column];
 
 /** Popup: the formula, the real counts and the experiments those counts came from. */
@@ -55,7 +57,7 @@ export default function Basari({ go }) {
   const head = (
     <header className="page-head-plain">
       <h1 className="page-title">Başarı ve Karşılaştırma</h1>
-      <div className="page-head-plain__right"><span className="chip-lite">{methods[PRIMARY_MODEL]}</span>
+      <div className="page-head-plain__right"><span className="chip-lite" title="Normal düzeni öğrenen, bozulunca fark eden yapay zeka">{methods[PRIMARY_MODEL]}</span>
         <button type="button" className="link-btn" onClick={() => go("karsilastirma")}>Diğer modellerle karşılaştır →</button></div>
     </header>
   );
@@ -82,17 +84,19 @@ export default function Basari({ go }) {
         <button type="button" className="result-big" onClick={() => open(measures[1], "Hepsi")}>
           <span className="label">Arıza varken alarm verdi</span>
           <strong className="num">{percent(measures[1].value(all))}</strong>
+          <em className="verdict-word">{caughtWord(measures[1].value(all))}</em>
           <small className="num">{all.tp} / {all.tp + all.fn} arızalı dakika</small>
         </button>
         <button type="button" className="result-big" onClick={() => open(measures[3], "Hepsi")}>
           <span className="label">Arıza yokken boşuna alarm verdi</span>
           <strong className="num">{percent(measures[3].value(all))}</strong>
+          <em className="verdict-word">{falseWord(measures[3].value(all))}</em>
           <small className="num">{all.fp} / {all.fp + all.tn} sağlam dakika</small>
         </button>
       </section>
 
       <details className="panel-plain fold">
-        <summary><h2>Teknik ölçüler (isteğe bağlı)</h2></summary>
+        <summary><h2>Gelişmiş: diğer ölçüler ve sayılar</h2></summary>
         <p className="faint">Accuracy sağlam dakikalar çok olduğu için olduğundan iyi görünebilir; asıl bakılacak olan yukarıdaki iki sayıdır.</p>
         <div className="confusion-wrap">
           <table className="confusion">

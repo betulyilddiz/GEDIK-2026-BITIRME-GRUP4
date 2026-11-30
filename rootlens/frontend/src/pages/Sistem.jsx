@@ -17,7 +17,7 @@ const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.nam
 
 /** Overview: the real services, who calls whom (from real traces), and whether each data source answers. */
 export default function Sistem({ go }) {
-  const { runs } = useStudy();
+  const { runs, liveEntry } = useStudy();
   const [state, setState] = useState({ data: null, error: null });
   const [picked, setPicked] = useState(null);
   useEffect(() => {
@@ -90,7 +90,7 @@ export default function Sistem({ go }) {
           <tbody>{data.services.map((s) => (
             <tr key={s.name} className="is-click" onClick={() => go("servis?servis=" + s.name)} tabIndex={0}
               onKeyDown={(event) => { if (event.key === "Enter") go("servis?servis=" + s.name); }}>
-              <th scope="row">{nameOf[s.name] || s.name}<small>{notes[s.name] || s.name}</small></th>
+              <th scope="row">{nameOf[s.name] || s.name}<small>{liveEntry?.service === s.name ? "şu an bilerek bozuluyor (deneme)" : notes[s.name] || s.name}</small></th>
               <td><span className={"state-word state-word--" + (s.state === "normal" ? "ok" : s.state === "hata var" ? "bad" : "none")}>{s.state}</span></td>
               <td className="num">{s.requests_per_second == null ? "—" : number(s.requests_per_second)}</td>
               <td className={"num" + (s.error_rate > 0.01 ? " is-bad" : "")}>{s.error_rate == null ? "—" : percent(s.error_rate)}</td>

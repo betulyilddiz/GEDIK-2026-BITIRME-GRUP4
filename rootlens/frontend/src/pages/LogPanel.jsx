@@ -5,7 +5,7 @@ import Icon from "../ui/Icon";
 import { explainLog, friendlyLevel } from "../lib/plain";
 import { Detail } from "./LogExplorer";
 
-const FIRST = 12;
+const FIRST = 8;
 const MORE = 50;
 const MAX = 200;
 

@@ -61,7 +61,8 @@ function Waterfall({ trace }) {
   const failing = trace.spans.find((span) => span.span_id === trace.failing_span);
   return (
     <div className="waterfall">
-      <p className="plain-sentence">{failing ? `Hata ${failing.service} servisinde başladı. ` : "Bu istek hatasız tamamlandı. "}En yavaş adım: {slowest.service} · {slowest.operation} ({time(slowest.duration_ms)}).</p>
+      <p className="plain-sentence">{failing ? `Bu yolculukta ilk hata ${failing.service} servisinde görüldü. ` : "Bu yolculuk hatasız tamamlandı. "}En yavaş adım: {slowest.service} · {slowest.operation} ({time(slowest.duration_ms)}).</p>
+      <p className="faint">Her çubuk bir adım. Kırmızı: hatalı adım, sarı: en yavaş adım, mavi: normal.</p>
       <p className="faint num">{trace.span_count} adım · toplam {time(trace.duration_ms)} · iz no {trace.trace_id}</p>
       {trace.spans.map((span) => (
         <div key={span.span_id} className={"waterfall__row" + (span.failed ? " is-failed" : "") + (span === slowest ? " is-slow" : "")} style={{ paddingLeft: span.depth * 14 }}>

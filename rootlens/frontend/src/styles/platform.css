@@ -190,3 +190,9 @@
 .panel-plain__head { flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .counters { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 .page { overflow-x: clip; }
+
+.verdict-word { font-style: normal; color: var(--text-2); font-size: var(--fs-sm); }
+.nav__num { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border-strong); color: var(--text-3); font-size: var(--fs-xs); display: grid; place-items: center; }
+.nav__item[aria-current="page"] .nav__num { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
+@media (max-width: 760px) { .nav__num { display: none; } }
+@media (min-width: 761px) { .nav__item > svg { display: none; } }
