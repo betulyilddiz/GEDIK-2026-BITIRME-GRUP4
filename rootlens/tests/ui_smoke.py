@@ -102,6 +102,12 @@ with sync_playwright() as p:
     check("analiz · kök neden sıralaması", page.locator(".rank li").count() >= 1)
     check("analiz · çağrı yolu", page.locator(".path li").count() >= 1)
     check("analiz · arıza skoru çizelgesi", page.locator(".line-chart svg").count() == 1)
+    page.locator(".rank li").first.click()
+    page.wait_for_selector(".score-detail table tbody tr", timeout=10000)
+    check("analiz · puan dökümü ve modelin gördüğü ölçümler", page.locator(".score-detail table tbody tr").count() >= 1)
+    page.screenshot(path=str(OUT / "3b_puan.png"), full_page=True)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
     page.screenshot(path=str(OUT / "3_analiz.png"), full_page=True)
 
     # 4) Success: how the numbers are counted

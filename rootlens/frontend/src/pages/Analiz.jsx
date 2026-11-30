@@ -7,6 +7,7 @@ import { PRIMARY_MODEL, methods, runLabel } from "../lib/labels";
 import { serviceCard } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
 import Icon from "../ui/Icon";
+import { useModal } from "../ui/Modal";
 import { RunPicker } from "./parts";
 
 const JAEGER = "http://localhost:8080/jaeger/ui/trace/";
@@ -26,9 +27,41 @@ function pathTo(edges, root) {
   return path;
 }
 
+const sourceName = { Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "İz" };
+
+/** Why this service got this rank: the anomaly score, the call-chain adjustment, and what the model saw. */
+function ScoreDetail({ candidate, explain }) {
+  const bonus = candidate.dependency_bonus, penalty = candidate.dependency_penalty;
+  const known = bonus !== undefined;
+  return (
+    <div className="score-detail">
+      <p className="faint">Anomali skoru ile kök neden sırası ayrı hesaplanır. Skor “bu servis tuhaf mı?” sorusunu, sıra “arızanın kaynağı mı?” sorusunu yanıtlar.</p>
+      <dl className="kv">
+        <dt>Anomali skoru (Autoencoder)</dt><dd className="num">{number(candidate.score)}</dd>
+        {known && <><dt>+ Çağıranı da tuhaf</dt><dd className="num">{number(bonus)}</dd><dt>− Tuhaf bir servisi çağırıyor</dt><dd className="num">{number(penalty)}</dd></>}
+        <dt>= Kök neden puanı</dt><dd className="num"><b>{number(candidate.rank_score)}</b></dd>
+      </dl>
+      {explain ? (
+        <>
+          <h3 className="sub-title">Modelin gördüğü ölçümler (hata payı en büyük olandan)</h3>
+          <div className="table-wrap"><table className="table">
+            <thead><tr><th>Ölçüm</th><th>Veri</th><th className="num">Şimdi</th><th className="num">Normalde</th><th className="num">Skora payı</th></tr></thead>
+            <tbody>{explain.features.slice(0, 8).map((f) => (
+              <tr key={f.name}><th scope="row">{f.name}</th><td>{sourceName[f.source] || f.source}</td>
+                <td className="num">{number(f.value)}</td><td className="num">{number(f.typical)}</td><td className="num">%{Math.round(f.share * 100)}</td></tr>
+            ))}</tbody>
+          </table></div>
+          <p className="faint">Model yalnız normal dakikalarla eğitildi. Bir dakika, normalde nasıl göründüğünü ne kadar kötü yeniden kurabildiğine göre puanlanır. Eşik: normal dakikaların kendi dalgalanmasından bulunur; sınav deneyleriyle ayarlanmaz.</p>
+        </>
+      ) : <p className="faint">Bu dakika için ölçüm dökümü yok.</p>}
+    </div>
+  );
+}
+
 /** Where did the fault start, which service is the source, who was affected. */
 export default function Analiz({ go, runId }) {
   const { runs } = useStudy();
+  const { openModal } = useModal();
   const options = useMemo(() => (runs || []).filter((r) => r.phase === "complete" && r.service !== "normal"), [runs]);
   const [picked, setPicked] = useState(runId || "");
   const chosen = options.find((r) => r.id === picked) || options[0] || null;
@@ -48,7 +81,7 @@ export default function Analiz({ go, runId }) {
 
   const head = (
     <header className="page-head-plain">
-      <h1 className="page-title">Analiz</h1>
+      <h1 className="page-title">Anomali ve Kök Neden Analizi</h1>
       <div className="page-head-plain__right"><span className="chip-lite">{methods[PRIMARY_MODEL]}</span>
         {options.length > 0 && <RunPicker value={chosen?.id} onPick={setPicked} />}</div>
     </header>
@@ -90,7 +123,10 @@ export default function Analiz({ go, runId }) {
           <header className="panel-plain__head"><h2>Kök neden sıralaması</h2><span className="faint">{bucket ? formatClock(bucket.window_start) : ""}</span></header>
           <ol className="rank">
             {ranking.map((c, i) => (
-              <li key={c.service} className={c.service === run.service ? "is-truth" : ""}>
+              <li key={c.service} className={(c.service === run.service ? "is-truth " : "") + "is-click"} tabIndex={0}
+                title="Puanın nasıl çıktığını göster"
+                onClick={() => openModal({ title: `${name(c.service)} · puan nasıl çıktı?`, icon: "target", wide: true,
+                  content: <ScoreDetail candidate={c} explain={(run.result.windows || []).find((w) => w.service === c.service && w.window_start === bucket?.window_start)?.explain?.[PRIMARY_MODEL]} /> })}>
                 <span className="rank__n num">{i + 1}</span>
                 <span className="rank__name">{name(c.service)}{c.service === run.service && <small>bozulan</small>}</span>
                 <span className="rank__bar"><i style={{ width: `${(c.rank_score / top) * 100}%` }} /></span>

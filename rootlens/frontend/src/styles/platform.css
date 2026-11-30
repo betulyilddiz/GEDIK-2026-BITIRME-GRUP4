@@ -122,3 +122,8 @@
 .queue-progress progress { flex: 1; height: 10px; accent-color: var(--accent); }
 .queue-actions { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: var(--s3) 0; }
 .sub-title { font-size: var(--fs-md); margin: var(--s4) 0 var(--s2); }
+
+.rank li.is-click { cursor: pointer; }
+.rank li.is-click:hover { background: var(--accent-soft); }
+.score-detail .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; }
+.score-detail .kv dt { color: var(--text-3); }
