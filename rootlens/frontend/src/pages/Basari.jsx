@@ -76,7 +76,7 @@ export default function Basari({ go }) {
   return (
     <>
       {head}
-      <p className="faint num">{sources.data.runs} gerçek deney · {integer(all.tp + all.fn + all.fp + all.tn)} dakika ölçüldü</p>
+      <p className="faint num">{sources.data.runs} deneme (hepsi canlı sistemde yapıldı) · {integer(all.tp + all.fn + all.fp + all.tn)} dakika ölçüldü</p>
 
       <p className="plain-sentence">RootLens {all.tp + all.fn} arızalı dakikanın {all.tp}'ini yakaladı, {all.fn}'ini kaçırdı. {all.fp + all.tn} sağlam dakikada {all.fp} kez boşuna alarm verdi.</p>
 
@@ -121,7 +121,7 @@ export default function Basari({ go }) {
       </details>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2><span className="faint">aynı dakikalar, dört yolla</span></header>
+        <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2><span className="faint">aynı dakikalar, dört yolla · yüksek = iyi, yalnız “boşuna alarm” için düşük = iyi</span></header>
         <div className="table-wrap"><table className="table compare">
           <thead><tr><th>Veri</th>{measures.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
           <tbody>{matrixColumns.map((column) => {

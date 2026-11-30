@@ -18,6 +18,10 @@ export const serviceCards = [
   { key: "kafka", name: "Sipariş kuyruğu", what: "Servisler arasında mesaj taşır", icon: "layers" },
   { key: "quote", name: "Fiyat teklifi", what: "Kargo fiyat teklifini hesaplar", icon: "gauge" },
   { key: "image-provider", name: "Ürün görselleri", what: "Ürün fotoğraflarını sunar", icon: "box" },
+  { key: "flagd", name: "Arıza anahtarı", what: "Test hatalarını açıp kapatan servis", icon: "bolt" },
+  { key: "flagd-ui", name: "Arıza anahtarı paneli", what: "Arıza anahtarının ayar sayfası", icon: "gear" },
+  { key: "load-generator", name: "Sahte müşteri üretici", what: "Siteye sürekli sahte alışveriş yaptırır", icon: "users" },
+  { key: "telemetry-docs", name: "Belge sunucusu", what: "Ölçüm belgelerini sunar", icon: "doc" },
 ];
 export const serviceCard = (key) => serviceCards.find((card) => card.key === key);
 

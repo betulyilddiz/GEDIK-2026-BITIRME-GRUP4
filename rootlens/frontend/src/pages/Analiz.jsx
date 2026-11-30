@@ -30,7 +30,10 @@ function pathTo(edges, root) {
 const sourceName = { Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "İz" };
 
 /** Why this service got this rank: the anomaly score, the call-chain adjustment, and what the model saw. */
+const plainName = (text) => text.replace(/span/gi, "adım").replace(/\(medyan\)/gi, "(ortanca)");
+
 function ScoreDetail({ candidate, explain }) {
+  const [all, setAll] = useState(false);
   const bonus = candidate.dependency_bonus, penalty = candidate.dependency_penalty;
   const known = bonus !== undefined;
   return (
@@ -43,14 +46,15 @@ function ScoreDetail({ candidate, explain }) {
       </dl>
       {explain ? (
         <>
-          <h3 className="sub-title">Modelin gördüğü ölçümler (hata payı en büyük olandan)</h3>
+          <h3 className="sub-title">En çok normalden sapan ölçümler</h3>
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Ölçüm</th><th>Veri</th><th className="num">Şimdi</th><th className="num">Normalde</th><th className="num">Skora payı</th></tr></thead>
-            <tbody>{explain.features.slice(0, 8).map((f) => (
-              <tr key={f.name}><th scope="row">{f.name}</th><td>{sourceName[f.source] || f.source}</td>
+            <thead><tr><th>Ölçüm</th><th>Veri</th><th className="num">Şimdi</th><th className="num">Normalde</th><th className="num">Puana etkisi</th></tr></thead>
+            <tbody>{explain.features.slice(0, all ? 10 : 3).map((f) => (
+              <tr key={f.name}><th scope="row">{plainName(f.name)}</th><td>{sourceName[f.source] || f.source}</td>
                 <td className="num">{signalValue(f.name, f.value)}</td><td className="num">{signalValue(f.name, f.typical)}</td><td className="num">%{Math.round(f.share * 100)}</td></tr>
             ))}</tbody>
           </table></div>
+          {!all && explain.features.length > 3 && <button type="button" className="link-btn" onClick={() => setAll(true)}>Hepsini göster</button>}
           <p className="faint">Program yalnız normal dakikaları öğrendi. Bugünün sayıları normalden ne kadar farklıysa puan o kadar yüksek.</p>
         </>
       ) : <p className="faint">Bu dakika için ölçüm dökümü yok.</p>}

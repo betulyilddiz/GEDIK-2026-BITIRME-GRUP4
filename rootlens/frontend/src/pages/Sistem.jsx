@@ -12,7 +12,7 @@ const sources = [
   { key: "OpenSearch", icon: "doc", name: "Log", tool: "OpenSearch" },
   { key: "Jaeger", icon: "route", name: "İz", tool: "Jaeger" },
 ];
-const notes = { flagd: "hata düğmesi servisi · testlerde arızayı bu açar", "load-generator": "sahte müşteri üretir", "telemetry-docs": "belge sunucusu" };
+const notes = { flagd: "testlerde arızayı bu açar", "load-generator": "siteye sahte alışveriş yaptırır" };
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
 
 /** Overview: the real services, who calls whom (from real traces), and whether each data source answers. */
