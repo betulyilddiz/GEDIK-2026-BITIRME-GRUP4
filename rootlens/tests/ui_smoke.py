@@ -123,7 +123,9 @@ with sync_playwright() as p:
 
     # 4) Success: how the numbers are counted
     page.goto(UI + "/#/basari")
-    page.wait_for_selector(".confusion", timeout=30000)
+    page.wait_for_selector(".result-big", timeout=30000)
+    page.locator(".fold > summary").click()
+    page.wait_for_selector(".confusion", timeout=10000)
     check("başarı · alarm sayımı (4 hücre)", page.locator(".confusion tbody td").count() == 4)
     check("başarı · precision, recall, F1, yanlış alarm, accuracy", page.locator(".formulas li").count() == 5)
     check("başarı · F1 genel doğruluk diye adlandırılmıyor", page.locator(".formulas", has_text="Genel başarı").count() == 0)

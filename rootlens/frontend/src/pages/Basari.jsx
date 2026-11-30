@@ -74,16 +74,29 @@ export default function Basari({ go }) {
   return (
     <>
       {head}
-      <p className="faint num">{sources.data.runs} deney · {integer(all.tp + all.fn + all.fp + all.tn)} dakika (pencere) · aynı pencereler dört veri yöntemiyle karşılaştırıldı</p>
+      <p className="faint num">{sources.data.runs} gerçek deney · {integer(all.tp + all.fn + all.fp + all.tn)} dakika ölçüldü</p>
 
-      <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Alarm sayımı</h2><span className="faint">Bir sayıya tıkla: formül ve deneyler</span></header>
+      <section className="result-pair" aria-label="Özet">
+        <button type="button" className="result-big" onClick={() => open(measures[1], "Hepsi")}>
+          <span className="label">Arıza varken alarm verdi</span>
+          <strong className="num">{percent(measures[1].value(all))}</strong>
+          <small className="num">{all.tp} / {all.tp + all.fn} arızalı dakika</small>
+        </button>
+        <button type="button" className="result-big" onClick={() => open(measures[3], "Hepsi")}>
+          <span className="label">Arıza yokken boşuna alarm verdi</span>
+          <strong className="num">{percent(measures[3].value(all))}</strong>
+          <small className="num">{all.fp} / {all.fp + all.tn} sağlam dakika</small>
+        </button>
+      </section>
+
+      <details className="panel-plain fold">
+        <summary><h2>Bütün ölçüler ve sayılar</h2></summary>
         <div className="confusion-wrap">
           <table className="confusion">
             <thead><tr><td /><th>Alarm verdi</th><th>Sessiz kaldı</th></tr></thead>
             <tbody>
               <tr><th>Arıza vardı</th><td className="is-hit"><b className="num">{integer(all.tp)}</b><small>TP · yakaladı</small></td><td><b className="num">{integer(all.fn)}</b><small>FN · kaçırdı</small></td></tr>
-              <tr><th>Arıza yoktu</th><td className="is-false"><b className="num">{integer(all.fp)}</b><small>FP · boşuna alarm</small></td><td><b className="num">{integer(all.tn)}</b><small>TN · doğru sessiz</small></td></tr>
+              <tr><th>Arıza yoktu</th><td><b className="num">{integer(all.fp)}</b><small>FP · boşuna alarm</small></td><td><b className="num">{integer(all.tn)}</b><small>TN · doğru sessiz</small></td></tr>
             </tbody>
           </table>
           <ul className="formulas">
@@ -98,10 +111,10 @@ export default function Basari({ go }) {
             ))}
           </ul>
         </div>
-      </section>
+      </details>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Hangi veriyle?</h2><span className="faint">metrik, log, iz ve üçü birlikte — aynı pencerelerde</span></header>
+        <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2><span className="faint">aynı dakikalar, dört yolla</span></header>
         <div className="table-wrap"><table className="table compare">
           <thead><tr><th>Veri</th>{measures.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
           <tbody>{matrixColumns.map((column) => {
