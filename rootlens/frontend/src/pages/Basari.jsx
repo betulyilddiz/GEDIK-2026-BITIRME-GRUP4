@@ -76,6 +76,8 @@ export default function Basari({ go }) {
       {head}
       <p className="faint num">{sources.data.runs} gerçek deney · {integer(all.tp + all.fn + all.fp + all.tn)} dakika ölçüldü</p>
 
+      <p className="plain-sentence">RootLens {all.tp + all.fn} arızalı dakikanın {all.tp}'ini yakaladı, {all.fn}'ini kaçırdı. {all.fp + all.tn} sağlam dakikada {all.fp} kez boşuna alarm verdi.</p>
+
       <section className="result-pair" aria-label="Özet">
         <button type="button" className="result-big" onClick={() => open(measures[1], "Hepsi")}>
           <span className="label">Arıza varken alarm verdi</span>
@@ -90,7 +92,8 @@ export default function Basari({ go }) {
       </section>
 
       <details className="panel-plain fold">
-        <summary><h2>Bütün ölçüler ve sayılar</h2></summary>
+        <summary><h2>Teknik ölçüler (isteğe bağlı)</h2></summary>
+        <p className="faint">Accuracy sağlam dakikalar çok olduğu için olduğundan iyi görünebilir; asıl bakılacak olan yukarıdaki iki sayıdır.</p>
         <div className="confusion-wrap">
           <table className="confusion">
             <thead><tr><td /><th>Alarm verdi</th><th>Sessiz kaldı</th></tr></thead>
@@ -119,9 +122,10 @@ export default function Basari({ go }) {
           <thead><tr><th>Veri</th>{measures.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
           <tbody>{matrixColumns.map((column) => {
             const c = row[column.key];
+            const best = matrixColumns.reduce((top, item) => ((measures[2].value(row[item.key]) ?? 0) > (measures[2].value(row[top.key]) ?? 0) ? item : top), matrixColumns[0]);
             return (
               <tr key={column.key}>
-                <th scope="row">{dataName(column)}</th>
+                <th scope="row">{dataName(column)}{best.key === column.key && <small className="best-mark">en dengeli</small>}</th>
                 {measures.map((m) => (
                   <td key={m.key}>
                     <button type="button" className="cell-btn" onClick={() => open(m, column.key)}>

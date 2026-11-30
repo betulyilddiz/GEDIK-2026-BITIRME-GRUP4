@@ -10,7 +10,7 @@ import { LiveMetrics, LiveTraces } from "./LivePanel";
 import { experimentRange } from "./LogExplorer";
 import { faultSentence } from "./parts";
 
-const kinds = [["logs", "Loglar"], ["traces", "Çağrı izleri"], ["metrics", "Metrikler"], ["live-metrics", "Canlı metrik"], ["live-traces", "Canlı iz"]];
+const kinds = [["logs", "Olay kayıtları"], ["traces", "İstek yolculukları"], ["metrics", "Ölçümler"], ["live-metrics", "Canlı ölçüm"], ["live-traces", "Canlı yolculuk"]];
 
 /** Left: services. Right: the chosen service when healthy | when broken. */
 export default function Home({ go }) {
@@ -19,10 +19,19 @@ export default function Home({ go }) {
   const [kind, setKind] = useState("logs");
   const [runId, setRunId] = useState("");
   const [detail, setDetail] = useState(null);
+  const [onlyBad, setOnlyBad] = useState(true);
 
   const info = serviceCard(service) || { key: service, name: service };
   const mine = useMemo(() => (runs || []).filter((run) => run.phase === "complete" && run.service === service), [runs, service]);
-  const run = mine.find((item) => item.id === runId) || mine[0] || null;
+  // Experiments whose fault never showed up are marked, and the newest working one is opened first.
+  const [valid, setValid] = useState({});
+  useEffect(() => {
+    let alive = true;
+    setValid({});
+    mine.slice(0, 8).forEach((item) => api.faultStats(item.id).then((d) => alive && setValid((current) => ({ ...current, [item.id]: d.effective !== false }))).catch(() => {}));
+    return () => { alive = false; };
+  }, [mine]);
+  const run = mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === true) || mine.find((item) => valid[item.id] !== false) || mine[0] || null;
   useEffect(() => { setRunId(""); }, [service]);
   useEffect(() => {
     setDetail(null);
@@ -54,7 +63,7 @@ export default function Home({ go }) {
           <h1>{info.name}</h1>
           {mine.length > 1 && (
             <select value={run?.id || ""} onChange={(event) => setRunId(event.target.value)} aria-label="Deney">
-              {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}</option>)}
+              {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === false ? " · hata görülmedi" : ""}</option>)}
             </select>
           )}
         </header>
@@ -63,25 +72,29 @@ export default function Home({ go }) {
           {kinds.map(([key, label]) => <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
         </nav>
 
+        {(kind === "logs" || kind === "traces") && (
+          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Bozuk tarafta yalnız hatalı satırları göster</label>
+        )}
         {kind === "live-metrics" ? <LiveMetrics service={service} />
           : kind === "live-traces" ? <LiveTraces service={service} />
           : kind === "logs" ? (
           <div className="two-up">
             <LogPanel title="Sağlıklı" service={service} range={healthy}
               fallback={{ minutes: 15, label: "Şu anki loglar" }} empty="Kayıt yok." />
-            <LogPanel title="Bozuk" hint={brokenHint} service={service} range={fault}
+            <LogPanel title="Bozuk" hint={brokenHint} service={service} range={fault} onlyProblems={onlyBad}
               empty={run ? "Bu deneyin logları artık yok." : never} />
           </div>
         ) : (
           <div className="two-up">
             <SamplePanel title="Sağlıklı" source={source} runId={run?.id} service={service} group="healthy" empty={run ? "Kayıt yok." : never} />
-            <SamplePanel title="Bozuk" hint={brokenHint} source={source} runId={run?.id} service={service} group="fault" empty={run ? "Kayıt yok." : never} />
+            <SamplePanel title="Bozuk" hint={brokenHint} source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty={run ? "Kayıt yok." : never} />
           </div>
         )}
 
+        {run && valid[run.id] === false && <p className="plain-sentence">Bu deneyde hata görülmedi: arıza etkili olmadı. Başka bir deney seç; bu deney başarı hesabına katılmaz.</p>}
         <div className="home-links">
           {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
-          {canBreak && <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bu servise hata ver →</button>}
+          {canBreak && <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bu parçaya test hatası ver →</button>}
           <button type="button" className="link-btn" onClick={() => go("loglar")}>Tüm servislerin loglarını ara →</button>
         </div>
       </div>

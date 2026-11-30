@@ -9,6 +9,7 @@ import { useStudy } from "../state/StudyContext";
 import { Banner, Button, Card, PageHead, Points } from "../ui";
 import { FaultExplainer } from "./parts";
 import QueuePanel from "./QueuePanel";
+import { serviceCard } from "../lib/plain";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 
@@ -31,6 +32,22 @@ export default function Experiment({ go }) {
       {view}
       <QueuePanel />
     </>
+  );
+}
+
+/** A plain vertical list: one choice, always visible, nothing hidden in a menu. */
+function ChoiceList({ label, items, value, onPick, disabled }) {
+  return (
+    <ul className="choice-list" role="radiogroup" aria-label={label}>
+      {items.map((item) => (
+        <li key={item.key}>
+          <button type="button" role="radio" aria-checked={value === item.key} disabled={disabled} onClick={() => onPick(item.key)}>
+            <span className="choice-list__dot" aria-hidden="true" />
+            <span><strong>{item.label}</strong>{item.note && <small>{item.note}</small>}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -68,35 +85,20 @@ function Setup({ stopped }) {
   return (
     <>
       {stopped && <Banner tone="mid">Son deney durduruldu. Yeni bir deney başlatabilirsin.</Banner>}
-      <Card title="1. Hangi servisi bozalım?" icon="target">
-        <div className="tiles">
-          {Object.entries(services).map(([key, label]) => (
-            <button type="button" key={key} className="tile" aria-pressed={service === key} disabled={working || s.busy} onClick={() => s.setService(key)}>
-              <Icon name={serviceIcons[key]} size={28} />{label}
-              {key === "normal" && <small>arıza yok</small>}
-            </button>
-          ))}
-        </div>
+      <Card title="1. Hangi parçaya test hatası verelim?" icon="target">
+        <ChoiceList label="Parça" value={service} disabled={working || s.busy} onPick={s.setService}
+          items={Object.entries(services).map(([key, label]) => ({ key, label, note: key === "normal" ? "Hata verme, sağlam hâli ölç" : serviceCard(key)?.what || "" }))} />
       </Card>
 
       {service !== "normal" && (
-        <Card title="2. Hata türü" icon="bolt">
-          <div className="pick-row">
-            {types.map((item) => (
-              <button type="button" key={item.key} className="pick" aria-pressed={type?.key === item.key} disabled={working || s.busy}
-                onClick={() => s.setVariant(item.variants[0][0])}>
-                <Icon name={item.icon} size={16} />{item.label}
-              </button>
-            ))}
-          </div>
+        <Card title="2. Nasıl bir hata olsun?" icon="bolt">
+          <ChoiceList label="Hata türü" value={type?.key} disabled={working || s.busy} onPick={(key) => s.setVariant(types.find((item) => item.key === key).variants[0][0])}
+            items={types.map((item) => ({ key: item.key, label: item.label, note: item.note || "" }))} />
           {type && type.variants.length > 1 && (
             <>
-              <p className="label">Şiddet</p>
-              <div className="pick-row">
-                {type.variants.map(([key, label]) => (
-                  <button type="button" key={key} className="pick" aria-pressed={variant === key} disabled={working || s.busy} onClick={() => s.setVariant(key)}>{label}</button>
-                ))}
-              </div>
+              <p className="label">Ne kadar şiddetli?</p>
+              <ChoiceList label="Şiddet" value={variant} disabled={working || s.busy} onPick={s.setVariant}
+                items={type.variants.map(([key, label]) => ({ key, label, note: "" }))} />
             </>
           )}
           <FaultExplainer service={service} variant={variant} compact />

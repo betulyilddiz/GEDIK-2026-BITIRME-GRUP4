@@ -554,13 +554,18 @@ def study_sources():
 
 def _study_sources():
     """Pooled over all finished fault experiments: how well each data source works alone and combined."""
-    pooled, runs, by_run = {}, 0, []
+    pooled, runs, by_run, excluded = {}, 0, [], []
     for entry in study.list(limit=201)[:200]:
         if entry["phase"] != "complete" or entry["service"] == NO_FAULT:
             continue
         full = study.get(entry["id"])
         matrix = ((full.get("result") or {}).get("model_matrix"))
         if not matrix:
+            continue
+        validity = fault_stats(full)
+        if validity["effective"] is False:
+            excluded.append({"id": entry["id"], "service": entry["service"], "fault_variant": entry.get("fault_variant"),
+                             "started_at": entry.get("started_at"), "reason": validity["invalid_reason"]})
             continue
         runs += 1
         # Every pooled number can be traced back to these per-experiment counts.
@@ -581,7 +586,7 @@ def _study_sources():
                               "accuracy": share(cell["tp"] + cell["tn"], sum(cell.values())),
                               "f1": share(2 * cell["tp"], 2 * cell["tp"] + cell["fp"] + cell["fn"])}
                     for column, cell in columns.items()} for model, columns in pooled.items()}
-    return {"runs": runs, "columns": ["Metrik", "Log", "Trace", "Hepsi"], "rows": rows, "by_run": by_run}
+    return {"runs": runs, "columns": ["Metrik", "Log", "Trace", "Hepsi"], "rows": rows, "by_run": by_run, "excluded_runs": excluded}
 
 
 @app.get("/study/report")
@@ -805,13 +810,18 @@ async def logs_services(start: str = "", end: str = "", minutes: int = Query(15,
         raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
 
 
-@app.get("/study/runs/{run_id}/fault-stats")
-def study_fault_stats(run_id: str):
-    """Configured vs observed fault rate: target-operation spans and their errors per minute, from the stored audit."""
-    run = study.get(run_id)
-    if run is None:
-        raise HTTPException(404, "Deney bulunamadı.")
-    configured = {"1%": .01, "5%": .05, "10%": .10, "25%": .25, "50%": .50, "75%": .75, "90%": .90, "100%": 1.0}.get((run.get("configuration") or {}).get("fault_variant"))
+RATE_VARIANTS = {"1%": .01, "5%": .05, "10%": .10, "25%": .25, "50%": .50, "75%": .75, "90%": .90, "100%": 1.0}
+MIN_REQUESTS_TO_JUDGE = 20
+
+
+def fault_stats(run):
+    """Configured vs observed fault rate (target-operation spans and their errors per minute, from the stored audit).
+
+    `effective` is a label-validity rule fixed in advance, never looked at with model scores: a rate fault of 25% or more
+    that produced no failed request at all among at least 20 observed requests was not actually active, so its fault
+    minutes are not real fault minutes. None means the audit cannot tell.
+    """
+    configured = RATE_VARIANTS.get((run.get("configuration") or {}).get("fault_variant"))
     minutes, totals = [], {"fault": [0, 0], "control": [0, 0]}
     for window in run["windows"]:
         audit = (window.get("collection") or {}).get("operation_audit") or {}
@@ -822,12 +832,27 @@ def study_fault_stats(run_id: str):
         totals[window["stage"]][1] += errors
         minutes.append({"start": window.get("start"), "stage": window["stage"], "requests": calls, "failed": errors,
                         "success": calls - errors, "observed_rate": errors / calls if calls else None})
+
     def rate(pair):
         return pair[1] / pair[0] if pair[0] else None
+    effective, reason = None, ""
+    if configured is not None and configured >= .25 and totals["fault"][0] >= MIN_REQUESTS_TO_JUDGE:
+        effective = totals["fault"][1] > 0
+        if not effective:
+            reason = f"Ayarlanan hata oranı %{round(configured * 100)} ama {totals['fault'][0]} istekte hiç hata görülmedi; arıza etkili olmadı."
     return {"service": run["service"], "operation": next((((w.get("collection") or {}).get("operation_audit") or {}).get("expected_operation") for w in run["windows"] if (w.get("collection") or {}).get("operation_audit")), None),
             "configured_rate": configured, "observed_rate": rate(totals["fault"]), "control_rate": rate(totals["control"]),
             "requests": totals["fault"][0], "failed": totals["fault"][1], "success": totals["fault"][0] - totals["fault"][1],
-            "minutes": minutes, "note": "Gözlenen oran, Jaeger'a ulaşan hedef işlem izlerinden hesaplanır; örnekleme yüzünden toplam istek sayısından küçük olabilir."}
+            "effective": effective, "invalid_reason": reason, "minutes": minutes,
+            "note": "Gözlenen oran, Jaeger'a ulaşan hedef işlem izlerinden hesaplanır; örnekleme yüzünden toplam istek sayısından küçük olabilir."}
+
+
+@app.get("/study/runs/{run_id}/fault-stats")
+def study_fault_stats(run_id: str):
+    run = study.get(run_id)
+    if run is None:
+        raise HTTPException(404, "Deney bulunamadı.")
+    return fault_stats(run)
 
 
 @app.get("/study/runs/{run_id}/samples")

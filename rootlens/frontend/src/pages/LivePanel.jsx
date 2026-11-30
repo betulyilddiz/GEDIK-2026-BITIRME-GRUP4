@@ -53,16 +53,21 @@ export function LiveMetrics({ service }) {
   );
 }
 
+const time = (ms) => (ms == null ? "—" : ms >= 1000 ? `${number(ms / 1000)} sn` : `${number(ms)} ms`);
+
 function Waterfall({ trace }) {
   const total = Math.max(trace.duration_ms, 1);
+  const slowest = trace.spans.reduce((top, span) => ((span.duration_ms || 0) > (top.duration_ms || 0) ? span : top), trace.spans[0]);
+  const failing = trace.spans.find((span) => span.span_id === trace.failing_span);
   return (
     <div className="waterfall">
-      <p className="faint num">{trace.span_count} adım · {number(trace.duration_ms)} ms · iz no {trace.trace_id}</p>
+      <p className="plain-sentence">{failing ? `Hata ${failing.service} servisinde başladı. ` : "Bu istek hatasız tamamlandı. "}En yavaş adım: {slowest.service} · {slowest.operation} ({time(slowest.duration_ms)}).</p>
+      <p className="faint num">{trace.span_count} adım · toplam {time(trace.duration_ms)} · iz no {trace.trace_id}</p>
       {trace.spans.map((span) => (
-        <div key={span.span_id} className={"waterfall__row" + (span.failed ? " is-failed" : "")} style={{ paddingLeft: span.depth * 14 }}>
+        <div key={span.span_id} className={"waterfall__row" + (span.failed ? " is-failed" : "") + (span === slowest ? " is-slow" : "")} style={{ paddingLeft: span.depth * 14 }}>
           <span className="waterfall__name" title={span.operation}>{span.service} · {span.operation}{span.span_id === trace.failing_span && <b> ← hata burada başladı</b>}</span>
           <span className="waterfall__bar"><i style={{ left: `${(span.offset_ms / total) * 100}%`, width: `${Math.max(0.6, ((span.duration_ms || 0) / total) * 100)}%` }} /></span>
-          <span className="num waterfall__ms">{number(span.duration_ms)} ms</span>
+          <span className="num waterfall__ms">{time(span.duration_ms)}</span>
           {span.message && <small className="waterfall__msg">{span.message}</small>}
         </div>
       ))}
@@ -78,18 +83,18 @@ export function LiveTraces({ service, initialFailed = false }) {
   const state = useLoad(() => api.serviceTraces(service, { minutes: 15, limit: 15, only_failed: onlyFailed }), [service, onlyFailed]);
   return (
     <div>
-      <label className="check"><input type="checkbox" checked={onlyFailed} onChange={(event) => setOnlyFailed(event.target.checked)} /> Yalnız hatalı izler</label>
+      <label className="check"><input type="checkbox" checked={onlyFailed} onChange={(event) => setOnlyFailed(event.target.checked)} /> Yalnız hatalı yolculuklar</label>
       {state.error && <p className="faint">{state.error.message}</p>}
       {!state.data && !state.error && <p className="faint">Okunuyor…</p>}
       {state.data && !state.data.traces.length && <p className="faint">Son 15 dakikada iz yok.</p>}
       {state.data && state.data.traces.length > 0 && (
         <div className="table-wrap"><table className="table">
-          <thead><tr><th>İz</th><th className="num">Adım</th><th className="num">Süre</th><th>Sonuç</th><th>Geçtiği servisler</th></tr></thead>
+          <thead><tr><th>Yolculuk</th><th className="num">Adım</th><th className="num">Süre</th><th>Sonuç</th><th>Geçtiği servisler</th></tr></thead>
           <tbody>{state.data.traces.map((trace) => (
             <tr key={trace.trace_id} className="is-click" tabIndex={0}
               onClick={() => openModal({ title: `İz ${trace.trace_id.slice(0, 8)}`, icon: "route", wide: true, content: <Waterfall trace={trace} /> })}>
               <th scope="row" className="num">{trace.trace_id.slice(0, 8)}</th>
-              <td className="num">{trace.span_count}</td><td className="num">{number(trace.duration_ms)} ms</td>
+              <td className="num">{trace.span_count}</td><td className="num">{time(trace.duration_ms)}</td>
               <td className={trace.failed ? "is-bad" : ""}>{trace.failed ? "hatalı" : "başarılı"}</td>
               <td className="faint">{trace.services.join(", ")}</td>
             </tr>

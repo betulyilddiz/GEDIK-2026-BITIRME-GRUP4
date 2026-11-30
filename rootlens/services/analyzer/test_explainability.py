@@ -50,3 +50,16 @@ def test_autoencoder_explanation_names_the_features_that_broke_the_reconstructio
     assert explained["score"] == pytest.approx(model.score(signals([0.9, 10.0, 20.0])))
     description = model.describe()
     assert description["features"] == sorted(names) and len(description["typical"]) == len(description["scale"]) == 3
+
+
+def test_a_rate_fault_without_any_failed_request_is_marked_not_effective():
+    from main import fault_stats
+
+    def run(variant, calls, failed):
+        audit = {"state": "observed", "observed_server_spans": calls, "error_server_spans": failed, "expected_operation": "Charge"}
+        return {"service": "payment", "configuration": {"fault_variant": variant},
+                "windows": [{"stage": "fault", "start": "t", "collection": {"operation_audit": audit}}]}
+    assert fault_stats(run("50%", 50, 0))["effective"] is False
+    assert fault_stats(run("50%", 50, 24))["effective"] is True
+    assert fault_stats(run("50%", 5, 0))["effective"] is None      # too few requests to judge
+    assert fault_stats(run("10%", 50, 0))["effective"] is None     # a 10% fault may legitimately show nothing

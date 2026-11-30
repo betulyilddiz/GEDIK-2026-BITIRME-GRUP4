@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import LineChart from "../charts/LineChart";
 import { answerFor, buckets, scoreOf, windowState } from "../lib/derive";
-import { formatClock, formatTime, number } from "../lib/format";
+import { formatClock, formatTime, number, signalValue } from "../lib/format";
 import { PRIMARY_MODEL, methods, runLabel } from "../lib/labels";
 import { serviceCard } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
@@ -35,10 +35,10 @@ function ScoreDetail({ candidate, explain }) {
   const known = bonus !== undefined;
   return (
     <div className="score-detail">
-      <p className="faint">Anomali skoru ile kök neden sırası ayrı hesaplanır. Skor “bu servis tuhaf mı?” sorusunu, sıra “arızanın kaynağı mı?” sorusunu yanıtlar.</p>
+      <p className="faint">İki ayrı soru var. Puan: “bu servis normalden farklı mı?”. Sıra: “arıza buradan mı başladı?”.</p>
       <dl className="kv">
-        <dt>Anomali skoru (Autoencoder)</dt><dd className="num">{number(candidate.score)}</dd>
-        {known && <><dt>+ Çağıranı da tuhaf</dt><dd className="num">{number(bonus)}</dd><dt>− Tuhaf bir servisi çağırıyor</dt><dd className="num">{number(penalty)}</dd></>}
+        <dt>Olağandışılık puanı</dt><dd className="num">{number(candidate.score)}</dd>
+        {known && <><dt>+ Bu servisi çağıran da olağandışı</dt><dd className="num">{number(bonus)}</dd><dt>− Bu servis olağandışı bir servisi çağırıyor</dt><dd className="num">{number(penalty)}</dd></>}
         <dt>= Kök neden puanı</dt><dd className="num"><b>{number(candidate.rank_score)}</b></dd>
       </dl>
       {explain ? (
@@ -48,10 +48,10 @@ function ScoreDetail({ candidate, explain }) {
             <thead><tr><th>Ölçüm</th><th>Veri</th><th className="num">Şimdi</th><th className="num">Normalde</th><th className="num">Skora payı</th></tr></thead>
             <tbody>{explain.features.slice(0, 8).map((f) => (
               <tr key={f.name}><th scope="row">{f.name}</th><td>{sourceName[f.source] || f.source}</td>
-                <td className="num">{number(f.value)}</td><td className="num">{number(f.typical)}</td><td className="num">%{Math.round(f.share * 100)}</td></tr>
+                <td className="num">{signalValue(f.name, f.value)}</td><td className="num">{signalValue(f.name, f.typical)}</td><td className="num">%{Math.round(f.share * 100)}</td></tr>
             ))}</tbody>
           </table></div>
-          <p className="faint">Model yalnız normal dakikalarla eğitildi. Bir dakika, normalde nasıl göründüğünü ne kadar kötü yeniden kurabildiğine göre puanlanır. Eşik: normal dakikaların kendi dalgalanmasından bulunur; sınav deneyleriyle ayarlanmaz.</p>
+          <p className="faint">Program yalnız normal dakikaları öğrendi. Bugünün sayıları normalden ne kadar farklıysa puan o kadar yüksek.</p>
         </>
       ) : <p className="faint">Bu dakika için ölçüm dökümü yok.</p>}
     </div>
@@ -113,6 +113,7 @@ export default function Analiz({ go, runId }) {
         <div><span className="label">Bozulan</span><strong>{name(run.service)}</strong></div>
         <Icon name="arrow-right" size={22} />
         <div><span className="label">Bulunan kaynak</span><strong>{answer.lead ? name(answer.lead.service) : "—"}</strong></div>
+        <span className="verdict-text">{right ? "Doğru buldu" : "Yanlış buldu"}</span>
         <span className={"verdict-mark" + (right ? " is-right" : " is-wrong")} title={right ? "Doğru" : "Yanlış"}>
           <Icon name={right ? "check" : "x"} size={22} strokeWidth={3} />
         </span>

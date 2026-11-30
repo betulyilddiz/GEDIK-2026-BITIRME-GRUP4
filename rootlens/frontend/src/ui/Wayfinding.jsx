@@ -81,7 +81,7 @@ export function QuickSearch({ go }) {
 /** What this page is for, in one line. */
 export function PageHelp({ page }) {
   const section = sectionOf(page);
-  return <p className="page-help"><b>{section.step}/5</b> {section.help}</p>;
+  return <p className="page-help"><b>Adım {section.step}/5 · {section.name}</b><br />{section.help}</p>;
 }
 
 /** The sensible next step, so nobody has to guess where to go. */

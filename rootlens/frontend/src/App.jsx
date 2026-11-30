@@ -78,7 +78,7 @@ function Shell() {
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
           {live && page !== "deney" && (
             <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
-              {services[live.service] || live.service} deneyi arka planda sürüyor.
+              {services[live.service] || live.service} için test hatası çalışıyor.
             </Banner>
           )}
           <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>

@@ -12,6 +12,7 @@ const sources = [
   { key: "OpenSearch", icon: "doc", name: "Log", tool: "OpenSearch" },
   { key: "Jaeger", icon: "route", name: "İz", tool: "Jaeger" },
 ];
+const notes = { flagd: "hata düğmesi servisi · testlerde arızayı bu açar", "load-generator": "sahte müşteri üretir", "telemetry-docs": "belge sunucusu" };
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
 
 /** Overview: the real services, who calls whom (from real traces), and whether each data source answers. */
@@ -85,17 +86,15 @@ export default function Sistem({ go }) {
       <section className="panel-plain">
         <header className="panel-plain__head"><h2>Servisler</h2><span className="faint">son 5 dakika, canlı</span></header>
         <div className="table-wrap"><table className="table sys-table">
-          <thead><tr><th>Servis</th><th>Durum</th><th className="num">İstek/sn</th><th className="num">Hata oranı</th><th className="num">Log (15 dk)</th><th>Hata verilebilir</th><th className="num">Deney</th><th /></tr></thead>
+          <thead><tr><th>Servis</th><th>Durum</th><th className="num">İstek/sn</th><th className="num">Hata oranı</th><th className="num">Olay kaydı (15 dk)</th><th /></tr></thead>
           <tbody>{data.services.map((s) => (
             <tr key={s.name} className="is-click" onClick={() => go("servis?servis=" + s.name)} tabIndex={0}
               onKeyDown={(event) => { if (event.key === "Enter") go("servis?servis=" + s.name); }}>
-              <th scope="row">{nameOf[s.name] || s.name}<small>{s.name}</small></th>
+              <th scope="row">{nameOf[s.name] || s.name}<small>{notes[s.name] || s.name}</small></th>
               <td><span className={"state-word state-word--" + (s.state === "normal" ? "ok" : s.state === "hata var" ? "bad" : "none")}>{s.state}</span></td>
               <td className="num">{s.requests_per_second == null ? "—" : number(s.requests_per_second)}</td>
               <td className={"num" + (s.error_rate > 0.01 ? " is-bad" : "")}>{s.error_rate == null ? "—" : percent(s.error_rate)}</td>
               <td className="num">{s.logs_15m == null ? "—" : integer(s.logs_15m)}</td>
-              <td>{injectable[s.name] ? <Icon name="bolt" size={16} title="Hata oluşturulabilir" /> : <span className="faint">—</span>}</td>
-              <td className="num">{experiments[s.name] || <span className="faint">—</span>}</td>
               <td className="sys-table__go"><Icon name="chevron-right" size={16} /></td>
             </tr>
           ))}</tbody>
