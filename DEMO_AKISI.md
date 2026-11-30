@@ -30,11 +30,11 @@ Referans 15 dakika geçerlidir. Süre dolarsa ekran "eski referans" der ve yenid
 |---|---|---|
 | 0–2 | Mimari slaytı | Astronomy Shop → OpenTelemetry → Prometheus/OpenSearch/Jaeger → Analyzer → Dashboard. Üç kaynak aynı sisteme üç açıdan bakar. |
 | 2–3 | **Deney** ekranı: "Normal ölçüm hazır" | Model 6 dakikalık normal davranışı öğrendi (SVM ve eşikler). Etiket modele verilmez. |
-| 3 | **Test arızasını uygula** → yeşil "arıza doğrulandı" | RootLens Astronomy'nin kendi arıza ayarını açtı ve geri okuyarak doğruladı. |
-| 3–9 | Beklerken: **Kaynak durumu** sayfası, ardından arşiv sonuçları (aşağıda) | 2 dk geçiş + 3 arıza dakikası + 20 sn veri bekleme. Bu bekleme Prometheus'un 2 dakikalık hız penceresinden kaynaklanır. |
-| 9–11 | **Sonuçlar**: ilk aday, rol rozetleri, anomali grafiği, çağrı grafiği | "Kök neden adayı: Ödeme. Checkout ve frontend **etkilenen**: ödeme hatasını yukarı taşıyorlar." |
-| 11–12 | **Yöntem karşılaştırması** + **Ablasyon** | Metrik / Log / Trace / Birleşik / SVM aynı aralıklarda karşılaştırılır. |
-| 12–14 | **Analiz asistanı**: "Sorun ne, kök neden hangisi, ne yapmalıyım?" | Anomaliyi SVM/eşikler bulur, kök nedeni çağrı grafiği sıralar; Gemini yalnız açıklar. Yanıtın altında kullanılan model yazar. |
+| 3 | **Arızayı aç** → "Arıza açık" bandı | RootLens Astronomy'nin kendi arıza ayarını açtı ve geri okuyarak doğruladı. |
+| 3–9 | Beklerken: **Nasıl çalışır?** şeması (verinin yolu, kutulara tıkla), ardından arşiv sonuçları (aşağıda) | 2 dk geçiş + 3 arıza dakikası + 20 sn veri bekleme. Bu bekleme Prometheus'un 2 dakikalık hız penceresinden kaynaklanır. |
+| 9–11 | **Sonuç**: hikâye şeridi, “Bu sonuç nereden geldi?”, arızanın kaynağı, servis haritası (Ödeme kutusuna tıkla: verisinin yolculuğu) | "Kök neden adayı: Ödeme. Checkout ve frontend **etkilenen**: ödeme hatasını yukarı taşıyorlar." |
+| 11–12 | **Model karneleri** → **Tüm ayrıntılar** (yöntem tablosu, ablasyon) ve **Karşılaştırma** | Metrik / Log / Trace / Birleşik / SVM aynı aralıklarda karşılaştırılır. |
+| 12–14 | **Asistan**: "Sorun ne, kök neden hangisi, ne yapmalıyım?" | Anomaliyi SVM/eşikler bulur, kök nedeni çağrı grafiği sıralar; Gemini yalnız açıklar. Yanıtın altında kullanılan model yazar. |
 | 14–15 | Arızanın otomatik kapandığı ("✓ kapalı doğrulandı") ve `deneyler/OZET.md` | Tekrarlı deney sonuçları, sınırlar. |
 
 ## Yedekler
@@ -43,10 +43,10 @@ Referans 15 dakika geçerlidir. Süre dolarsa ekran "eski referans" der ve yenid
   - Ödeme %100 hata: `55fa3864`, `1c1bf616`, `48f7ff56` (yüksek yükte: `cee485b4`)
   - Ödeme yavaşlatma: `439cc33d` (kontrol penceresi temiz)
   - Normal çalışma: `bb28de12`
-  - Sonuçlar → "İncelenen deney" listesinde tarihleriyle görünür.
+  - **Sonuç** ekranının üstündeki deney seçicide tarihleriyle görünür.
 - **Deney sürerken `BASLAT.cmd` çalıştırma.** RootLens konteynerlerini ~15 sn yeniden başlatır; deney kaldığı yerden sürer, ama sunumda gereksiz risk olur.
 - **Canlı arıza bitmeden süre dolarsa:**
-  - **Sonuçlar** → "İncelenen deney" listesinden önceden tamamlanmış bir ödeme deneyi seç.
+  - **Sonuç** ekranındaki deney seçiciden önceden tamamlanmış bir ödeme deneyi seç.
   - Arşiv olduğunu söyle.
   - Tüm ölçülmüş sonuçlar ve grafikler `deneyler/` klasöründedir (`OZET.md`, `grafikler/*.svg`).
 - **Astronomy açılmazsa (90 saniyelik yedek demo):**

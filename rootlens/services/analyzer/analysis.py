@@ -5,14 +5,14 @@ import time
 from collections import Counter, defaultdict
 from statistics import median
 
-from novelty import MODEL_NAME, MIN_MODEL_WINDOWS, fit_models
+from novelty import EXTRA_MODELS, MODEL_NAME, MIN_MODEL_WINDOWS, fit_models
 from evidence import span_is_error
 from week6 import get_event_time, normalize_service, parse_time, preprocess
 
 
 SOURCES = ("Prometheus", "OpenSearch", "Jaeger")
 METHODS = (*SOURCES, "Fused")
-RANKING_METHODS = (*METHODS, MODEL_NAME)
+RANKING_METHODS = (*METHODS, MODEL_NAME, *EXTRA_MODELS)
 # Ablation: every two-source combination, scored like Fused but only when both sources exist.
 PAIRS = {
     "Prometheus+OpenSearch": ("Prometheus", "OpenSearch"),
@@ -21,8 +21,8 @@ PAIRS = {
 }
 ABLATION_METHODS = (*SOURCES, *PAIRS, "Fused")
 ALL_METHODS = (*RANKING_METHODS, *PAIRS)
-GRAPH_METHODS = {"Jaeger", "Fused", MODEL_NAME, "Prometheus+Jaeger", "OpenSearch+Jaeger"}
-ANALYSIS_VERSION = "v16.3-telemetry-absence"
+GRAPH_METHODS = {"Jaeger", "Fused", MODEL_NAME, *EXTRA_MODELS, "Prometheus+Jaeger", "OpenSearch+Jaeger"}
+ANALYSIS_VERSION = "v17.1-three-models"
 MIN_REFERENCE_WINDOWS = 3
 MIN_FUSED_SOURCES = 2
 PAYMENT_SUCCESS_SIGNAL = "Başarılı ödeme hızı"
@@ -390,6 +390,41 @@ def evaluate(windows, time_buckets, *, methods=None):
     }
 
 
+MATRIX_COLUMNS = {"Prometheus": "Metrik", "OpenSearch": "Log", "Jaeger": "Trace", "All": "Hepsi"}
+THRESHOLD_ROW = "Eşik kuralı"
+
+
+def detection_summary(windows, scores):
+    """Alarm quality of one detector on labelled windows it could score (score > 1 = alarm)."""
+    pairs = [(window["expected"] == "anomaly", score) for window, score in zip(windows, scores)
+             if window["expected"] in ("normal", "anomaly") and score is not None]
+    tp = sum(a and s > 1 for a, s in pairs)
+    fn = sum(a and s <= 1 for a, s in pairs)
+    fp = sum((not a) and s > 1 for a, s in pairs)
+    tn = sum((not a) and s <= 1 for a, s in pairs)
+    return {"windows": len(pairs), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+            "precision": ratio(tp, tp + fp), "recall": ratio(tp, tp + fn),
+            "f1": ratio(2 * tp, 2 * tp + fp + fn), "false_alarm_rate": ratio(fp, fp + tn)}
+
+
+def model_matrix(references, observed):
+    """Model x data-source table. Every model is fitted on normal windows only, per source subset."""
+    rows = {THRESHOLD_ROW: {}}
+    for source, label in MATRIX_COLUMNS.items():
+        key = "Fused" if source == "All" else source
+        rows[THRESHOLD_ROW][label] = detection_summary(observed, [w["scores"].get(key) for w in observed])
+    for kind in (MODEL_NAME, *EXTRA_MODELS):
+        rows[kind] = {}
+        for source, label in MATRIX_COLUMNS.items():
+            if source == "All":
+                scores = [w["scores"].get(kind) for w in observed]
+            else:
+                fitted = fit_models(references, model_signals, kind=kind, sources={source}, min_sources=1)
+                scores = [fitted[w["service"]].score(model_signals(w)) if w["service"] in fitted else None for w in observed]
+            rows[kind][label] = detection_summary(observed, scores)
+    return {"columns": list(MATRIX_COLUMNS.values()), "rows": rows}
+
+
 def analyze(rows, labels, normal, target, bucket_seconds, *, timing=None):
     """Deterministic for the same input. Pass a dict as `timing` to receive stage durations (ms)."""
     clock = time.perf_counter
@@ -419,6 +454,9 @@ def analyze(rows, labels, normal, target, bucket_seconds, *, timing=None):
     step = clock()
     models = fit_models(references, model_signals)
     timing["svm_fit_ms"] = (clock() - step) * 1000
+    step = clock()
+    extra = {kind: fit_models(references, model_signals, kind=kind) for kind in EXTRA_MODELS}
+    timing["extra_fit_ms"] = (clock() - step) * 1000
     by_bucket = defaultdict(list)
     scored = []
     threshold_ms = svm_ms = 0.0
@@ -433,6 +471,14 @@ def analyze(rows, labels, normal, target, bucket_seconds, *, timing=None):
                                          for source, item in result["evidence"].items()):
             svm = 4.0  # an input source of the model vanished for a service that always had it
         result["scores"][MODEL_NAME] = svm
+        absent = any(item.get("signal") == ABSENCE_SIGNAL for item in result["evidence"].values())
+        for kind, kind_models in extra.items():
+            other = kind_models.get(window["service"])
+            value = other.score(model_signals(window)) if other else None
+            if other and value is None and any(item.get("signal") == ABSENCE_SIGNAL and source in other.sources
+                                               for source, item in result["evidence"].items()):
+                value = 4.0
+            result["scores"][kind] = value
         svm_ms += clock() - step
         result["expected"], result["expected_root"] = label_window(window, indexed_labels)
         by_bucket[int(parse_time(result["window_start"]).timestamp())].append(result)
@@ -470,6 +516,9 @@ def analyze(rows, labels, normal, target, bucket_seconds, *, timing=None):
     complete = [window for window in scored if all(window["scores"][source] is not None for source in SOURCES)]
     ablation = evaluate(complete, time_buckets, methods=ABLATION_METHODS)
     timing["evaluation_ms"] = (clock() - step) * 1000
+    step = clock()
+    matrix = model_matrix(references, scored)
+    timing["matrix_ms"] = (clock() - step) * 1000
     timing["total_ms"] = (clock() - started) * 1000
     for key in timing:
         timing[key] = round(timing[key], 2)
@@ -485,4 +534,5 @@ def analyze(rows, labels, normal, target, bucket_seconds, *, timing=None):
         "time_buckets": time_buckets,
         "evaluation": evaluation,
         "ablation": ablation,
+        "model_matrix": matrix,
     }

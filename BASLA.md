@@ -19,25 +19,32 @@ Anahtarı dosyaya, sohbete veya GitHub'a yapıştırma. Başlatıcı anahtarı s
 
 Docker verileri korunur. Eski sürümden kalan açık deney yeni deneyi engelleyebilir. V10 bunu açıkça gösterir: **Eski deneyi kapat**. Kayıt silinmez. Eski sonuçlar yeni kodla geriye dönük düzeltilmez. Normal ölçüm hazırlandıktan sonra 15 dakika içinde arıza aşamasına geç; daha eski referansla yeni arızayı karşılaştırma. Toplama aşamasında bir saatten eski açık kayıt da yeniden kullanılmaz.
 
-## Ekranda yalnız üç iş var
+## Panel: dört bölüm
 
-| Ekran | Ne yaparsın? | Ne alırsın? |
-|---|---|---|
-| Deney | Servisi seç, veriyi kontrol et, normal ölçümü ve test arızasını başlat | Güncel aşama ve tek sonraki işlem |
-| Sonuçlar | Zamanı/yöntemi seç | Kök neden adayı, servis durumları, çağrı ilişkileri ve yöntem karşılaştırması |
-| Analiz asistanı | AI bağlantısını sına, deney hakkında sor | Ölçülen kanıtların açıklaması |
+Soldaki menü, bir yazılımcının izleyeceği sırayı izler:
 
-Bağlantı ayarları kurulum içindir. Teknik tablolar açılır ayrıntılardadır. “3/3 kaynak erişilebilir” yalnız bağlantıdır; hedef serviste yeterli veri veya doğru tahmin demek değildir. “Anahtar tanımlı” da Gemini yanıtı alındığı anlamına gelmez; **AI bağlantısını sına** ile kontrol et.
+1. **Sistem:** verinin yolu (Astronomy Shop → Metrik/Prometheus, Log/OpenSearch, İz/Jaeger → RootLens) ve bütün servislerin listesi: kaç log yazdı, kaç hata var, hangisinde hata oluşturulabilir, kaç deney yapıldı. Bir servise tıklayınca o servisin **Sağlıklı** ve **Bozuk** hâli yan yana açılır (loglar, çağrı izleri, metrikler; bir log satırına tıklayınca ayrıntısı).
+2. **Deney:** servisi ve hata türünü seç, **Deneyi başlat**. Veri kontrolü kendiliğinden yapılır; yaklaşık 7 dakika normal ölçümden sonra **Arızayı aç**.
+3. **Analiz:** seçilen deneyde bozulan servis ile RootLens'in bulduğu kaynak, **kök neden sıralaması**, çağrı yolu, etkilenen servisler, arıza skorunun zaman çizelgesi, ilk hatalı çağrı ve bozuk loglara bağlantı.
+4. **Başarı:** modelin tüm deneylerdeki başarısı ve **nasıl hesaplandığı**: alarm sayımı (yakaladı, kaçırdı, **boşuna alarm**, doğru sessiz) ve kesirli formüller; log / iz / metrik tek başına ve birlikte; her arıza türünde kök nedeni ilk sırada ve ilk üçte bulma.
+
+Şimdilik tek model kullanılır: **Autoencoder** (25 deneyin toplamında en yüksek genel başarı %65,5 ve en az boşuna alarm %12,5). Üç modelin karşılaştırması Başarı sayfasındaki bağlantıdan açılır. Model `PRIMARY_MODEL` ile değişir (`rootlens/frontend/src/lib/labels.js`).
+
+Tüm servislerin log gezgini (zaman aralığı, seviye, arama) `#/loglar` adresindedir.
+
+Loglar OpenSearch'ten, çağrı izleri ve metrikler deneyle birlikte kaydedilen veriden gelir. Log mesajları yalnız bu özellikten sonra başlatılan deneylerde veritabanına da kaydedilir; OpenSearch yenilenirse eski günlerin logları silinir, bu durumda ekran bunu açıkça yazar.
+
+“3/3 kaynak erişilebilir” yalnız bağlantıdır; hedef serviste yeterli veri veya doğru tahmin demek değildir. “Anahtar tanımlı” da Gemini yanıtı alındığı anlamına gelmez; **AI bağlantısını sına** ile kontrol et.
 
 ## Yeni deneyi adım adım çalıştır
 
 1. http://localhost:8080/feature sayfasında test arızalarını kapat. Önceden arıza açıksa normal trafiğe dönmesi için en az iki dakika bekle. Yük üretecini çalışır tut.
 2. **Deney** ekranında ilk doğrulama için **Ödeme** seç.
-3. **1. Canlı veriyi kontrol et**: seçilen servis için metrik, log ve trace bulunmalı. Eksikse deneye devam etmek yerine eksik kaynak çözülür. Veri gelmeyen servis normal sayılmaz.
-4. **2. Normal ölçümü başlat**: sonraki dakika sınırından itibaren 6 referans + 1 normal kontrol aralığı toplanır. Her biri 60 saniye, veri ulaşması için 20 saniye beklenir. Yaklaşık 7–9 dakika.
-5. Referans ve ortak kontrol yeterliyse **Test arızasını uygula**. V11 yerleşik Astronomy ayarını değiştirir, API'den geri okuyarak doğrular, sonra arıza zamanını kaydeder. Deney sırasında başka bir feature ekranından ayar değiştirme.
+3. **Veri hazır mı? → Kontrol et**: seçilen servis için metrik, log ve trace bulunmalı. Eksikse deneye devam etmek yerine eksik kaynak çözülür. Veri gelmeyen servis normal sayılmaz.
+4. **Deneyi başlat**: sonraki dakika sınırından itibaren 6 referans + 1 normal kontrol aralığı toplanır. Her biri 60 saniye, veri ulaşması için 20 saniye beklenir. Yaklaşık 7–9 dakika.
+5. Referans ve ortak kontrol yeterliyse **Arızayı aç**. V11 yerleşik Astronomy ayarını değiştirir, API'den geri okuyarak doğrular, sonra arıza zamanını kaydeder. Deney sırasında başka bir feature ekranından ayar değiştirme.
 6. İki dakika geçiş + dakika hizalamasından sonra 3 arıza aralığı toplanır. Yaklaşık 5–7 dakika. Erken “sonuç yok” görmek model başarımı değildir.
-7. Bitişte **Sonuçlar**: ilk adayı, etkilenen servisleri ve gerçek gözlenen çağrıları incele. Model yanlış aday da üretebilir; bu araştırmanın ölçülen sonucudur.
+7. Bitişte **Sonucu gör**: ilk adayı, etkilenen servisleri ve gerçek gözlenen çağrıları incele. Model yanlış aday da üretebilir; bu araştırmanın ölçülen sonucudur.
 8. RootLens'in otomatik açtığı arıza bitişte/durdurmada geri alınır. Ekranda kapalı olduğunun doğrulandığını gör. API erişimi yoksa uyarıyı izle ve feature sayfasından kapat. Elle uygulanan arızayı kendin kapatmalısın.
 9. Tamamlanan deneyi JSON olarak indir. Sonraki koşulu ayrı deney olarak çalıştır. Tekrarlı deney raporu tamamlanan ve karşılaştırılabilir kayıtları birleştirir.
 

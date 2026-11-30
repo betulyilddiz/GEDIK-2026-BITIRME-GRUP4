@@ -1,0 +1,89 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { formatTime, integer, number } from "../lib/format";
+import { callName } from "../lib/plain";
+
+const metricNames = {
+  request_rate: ["İstek hızı", "istek/sn"],
+  error_rate: ["Hata hızı", "hata/sn"],
+  request_latency_ms: ["Yanıt süresi", "ms"],
+  payment_success_rate: ["Başarılı ödeme oranı", "/sn"],
+};
+const JAEGER = "http://localhost:8080/jaeger/ui/trace/";
+const SHOWN = 40;
+
+/**
+ * Traces or metrics saved with the experiment, for one service and one period (healthy or fault).
+ * Traces: a list of calls with failed ones marked. Metrics: the average of each measurement.
+ */
+export default function SamplePanel({ title, hint, tone, source, runId, service, group, onlyProblems, empty }) {
+  const [state, setState] = useState({ loading: true });
+  useEffect(() => {
+    if (!runId) return undefined;
+    let alive = true;
+    setState({ loading: true });
+    api.samples(runId, { source, service, group, limit: 500 })
+      .then((data) => alive && setState({ data }))
+      .catch((error) => alive && setState({ error }));
+    return () => { alive = false; };
+  }, [runId, source, service, group]);
+
+  const { data, error } = state;
+  const stats = data?.available ? data.summary[group] : null;
+  const items = (data?.items || []).filter((item) => !onlyProblems || item.failed);
+
+  return (
+    <section className={`logpanel${tone ? " logpanel--" + tone : ""}`} aria-busy={state.loading}>
+      <header className="logpanel__head">
+        <div><h2>{title}</h2><p className="faint">{hint}</p></div>
+        {stats && (
+          <div className="logpanel__counts">
+            <strong className="num">{integer(stats.total)}</strong><span>{source === "Jaeger" ? "çağrı" : "ölçüm"}</span>
+            {source === "Jaeger" && <>{stats.failed > 0 && <><b className="num is-bad">{integer(stats.failed)}</b><span>hata</span></>}</>}
+          </div>
+        )}
+      </header>
+      {error && <p className="logpanel__note is-bad">Veriler alınamadı: {error.message}</p>}
+      {!runId && <div className="logpanel__empty">{empty}</div>}
+      {runId && !data && !error && <p className="logpanel__note">Yükleniyor…</p>}
+      {data && (!data.available || stats.total === 0) && <div className="logpanel__empty">{empty}</div>}
+      {data?.available && stats.total > 0 && source === "Jaeger" && (
+        <ul className="loglines">
+          {items.slice(0, SHOWN).map((item, index) => (
+            <li key={index}>
+              <div className={`logline logline--${item.failed ? "error" : "info"}`}>
+                <span className="logline__time num">{formatTime(item.time)}</span>
+                <span className={`lvl lvl--${item.failed ? "error" : "info"}`}>{item.failed ? "Hata" : "Normal"}</span>
+                <span className="logline__body">
+                  {callName(item.name)} · <span className="num">{number(item.value)} ms</span>
+                  {item.trace_id && <> · <a href={JAEGER + item.trace_id} target="_blank" rel="noreferrer">iz ↗</a></>}
+                </span>
+                <span />
+              </div>
+            </li>
+          ))}
+          {!items.length && <li className="logpanel__empty">Hatalı çağrı yok.</li>}
+        </ul>
+      )}
+      {data?.available && stats.total > 0 && source === "Prometheus" && <MetricAverages items={data.items} />}
+      {data?.available && source === "Jaeger" && items.length > SHOWN && <p className="logpanel__note">İlk {SHOWN} çağrı gösteriliyor; toplam {integer(items.length)}.</p>}
+    </section>
+  );
+}
+
+function MetricAverages({ items }) {
+  const rows = Object.keys(metricNames).map((metric) => {
+    const values = items.filter((item) => item.metric === metric && item.value != null).map((item) => item.value);
+    return { metric, count: values.length, mean: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, max: values.length ? Math.max(...values) : null };
+  }).filter((row) => row.count);
+  return (
+    <table className="table metrics-table">
+      <thead><tr><th>Ölçüm</th><th className="num">Ortalama</th><th className="num">En yüksek</th></tr></thead>
+      <tbody>{rows.map((row) => (
+        <tr key={row.metric}><th scope="row">{metricNames[row.metric][0]}</th>
+          <td className="num">{number(row.mean)} <small>{metricNames[row.metric][1]}</small></td>
+          <td className="num">{number(row.max)}</td></tr>
+      ))}</tbody>
+    </table>
+  );
+}

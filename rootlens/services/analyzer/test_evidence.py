@@ -69,9 +69,11 @@ def test_all_four_scenarios_archive_operation_and_error_evidence(service, operat
     snapshot = {"collected_at": start.isoformat(), "samples": [
         {"source": "Jaeger", "service": "opentelemetry-demo/"+service, "metric": "span_duration_ms", "value": 100, "payload": span},
         {"source": "OpenSearch", "service": service, "metric": "log_event", "value": 1,
-         "payload": {"document": {"@timestamp": start.isoformat(), "severity": {"number": 17, "text": "Error"}, "body": "private message"}}}]}
+         "payload": {"document": {"@timestamp": start.isoformat(), "severity": {"number": 17, "text": "Error"}, "body": "Charge request failed."}}}]}
     rows = window_rows(snapshot, start)
+    # Span details stay private; the log text is kept so people can read it.
     assert len(rows)==2 and "private" not in json.dumps(rows)
+    assert "Charge request failed." in json.dumps(rows)
     assert operation_audit(rows, service)["error_server_spans"]==1
     samples, _=telemetry_features(rows, (start,start), (start,start.replace(minute=51)),60)
     assert next(r for r in samples if r["metric"]=="log_error")["value"]==1

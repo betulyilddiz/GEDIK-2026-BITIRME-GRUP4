@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from analysis import ALL_METHODS, ANALYSIS_VERSION, analyze
 from evidence import safe_span_metadata, operation_audit
+from logbrowser import clean_document
 import late_arrivals
 from week6 import get_event_time, normalize_service
 
@@ -28,11 +29,11 @@ MANUAL_VARIANTS = {"latency"}
 VARIANT_FLAGS = {"unreachable": ("paymentUnreachable", "on"), "highcpu": ("adHighCpu", "on")}
 NO_FAULT = "normal"
 SCENARIO_OPTIONS = {
-    "payment": {"title": "Ödeme", "variants": {"25%": "%25 hata", "50%": "%50 hata", "100%": "%100 hata", "latency": "Yavaşlatma · ağ gecikmesi (elle)", "unreachable": "Erişilemez · servis çökmesi benzetimi"}, "default": "100%", "description": "Ödeme çağrılarında kontrollü hata, yavaşlatma veya erişilemezlik.", "variant_notes": {"unreachable": "Astronomy paymentUnreachable=on: checkout ödeme servisine ulaşamaz; ödeme servisine istek gelmez (çökmüş servis gibi). Kapatmak için paymentUnreachable=off.","latency": "Ödeme konteynerinden çıkan paketlere tc netem ile 500 ms ağ gecikmesi eklenir (ODEME-YAVASLAT.cmd). Bayrak değişmez; ODEME-NORMAL.cmd gecikmeyi kaldırır."}},
-    "cart": {"title": "Sepet", "variants": {"25%": "%25 boşaltma hatası", "50%": "%50 boşaltma hatası", "100%": "%100 boşaltma hatası"}, "default": "100%", "description": "Arıza yalnız EmptyCart (sepeti boşaltma) işlemine uygulanır. Sepeti görüntüleme ve ürün ekleme aynı arıza kapsamına girmez."},
-    "ad": {"title": "Reklam", "variants": {"on": "Rastlantısal hata (~%10)", "highcpu": "Yüksek CPU · kaynak darboğazı"}, "default": "on", "description": "Reklam servisinde kontrollü hata veya CPU darboğazı.", "variant_notes": {"on": "Astronomy adFailure=on: çağrıların yaklaşık %10'u hata verir; her aralıkta hata garantisi yoktur.", "highcpu": "Astronomy adHighCpu=on: reklam servisi yoğun CPU kullanır, yanıtlar yavaşlar. Kapatmak için adHighCpu=off."}},
+    "payment": {"title": "Ödeme", "variants": {"25%": "4 ödemeden 1'i reddedilir", "50%": "Ödemelerin yarısı reddedilir", "100%": "Hiçbir ödeme yapılamaz", "latency": "Ödeme çok yavaşlar (elle)", "unreachable": "Ödeme servisi çöker"}, "default": "100%", "description": "Ödeme çağrılarında kontrollü hata, yavaşlatma veya erişilemezlik.", "variant_notes": {"unreachable": "Astronomy paymentUnreachable=on: checkout ödeme servisine ulaşamaz; ödeme servisine istek gelmez (çökmüş servis gibi). Kapatmak için paymentUnreachable=off.","latency": "Ödeme konteynerinden çıkan paketlere tc netem ile 500 ms ağ gecikmesi eklenir (ODEME-YAVASLAT.cmd). Bayrak değişmez; ODEME-NORMAL.cmd gecikmeyi kaldırır."}},
+    "cart": {"title": "Sepet", "variants": {"25%": "Sepet boşaltma 4'te 1 başarısız", "50%": "Sepet boşaltmanın yarısı başarısız", "100%": "Sepet hiç boşaltılamaz"}, "default": "100%", "description": "Arıza yalnız EmptyCart (sepeti boşaltma) işlemine uygulanır. Sepeti görüntüleme ve ürün ekleme aynı arıza kapsamına girmez."},
+    "ad": {"title": "Reklam", "variants": {"on": "Reklam arada hata verir (~%10)", "highcpu": "Reklam servisi aşırı yüklenir (CPU)"}, "default": "on", "description": "Reklam servisinde kontrollü hata veya CPU darboğazı.", "variant_notes": {"on": "Astronomy adFailure=on: çağrıların yaklaşık %10'u hata verir; her aralıkta hata garantisi yoktur.", "highcpu": "Astronomy adHighCpu=on: reklam servisi yoğun CPU kullanır, yanıtlar yavaşlar. Kapatmak için adHighCpu=off."}},
     "normal": {"title": "Normal çalışma", "variants": {"none": "Arıza uygulanmaz"}, "default": "none", "description": "Aynı ölçüm akışı arıza açılmadan izlenir. Tüm servisler normal kabul edilir; yanlış alarm oranını ölçer."},
-    "shipping": {"title": "Kargo", "variants": {"5sec": "5 saniye gecikme", "10sec": "10 saniye gecikme"}, "default": "5sec", "description": "Yalnız ABD dışı adreslere gönderimde gecikme uygulanır. Yük üretecinde bu trafik yoksa arıza gözlenmeyebilir."},
+    "shipping": {"title": "Kargo", "variants": {"5sec": "Kargo 5 saniye gecikir", "10sec": "Kargo 10 saniye gecikir"}, "default": "5sec", "description": "Yalnız ABD dışı adreslere gönderimde gecikme uygulanır. Yük üretecinde bu trafik yoksa arıza gözlenmeyebilir."},
 }
 LOGGER = logging.getLogger(__name__)
 COLLECTION_POLICY = "spanmetrics_empty_trace_aware_v6"
@@ -131,10 +132,9 @@ def window_rows(snapshot, start):
         if stamp is not None and start <= stamp < start + WINDOW:
             payload = row["payload"]
             if row["source"] == "OpenSearch":
-                document = payload["document"]
-                keys = ("@timestamp", "severityNumber", "severity_number", "severityText", "severity_text", "severity")
+                # Keep the severity (used by the analysis) plus the log text and a few safe fields (shown to people).
                 payload = {"index": payload.get("index"), "id": payload.get("id"),
-                           "document": {key: document[key] for key in keys if key in document}}
+                           "document": clean_document(payload["document"])}
             elif row["source"] == "Jaeger":
                 keys = ("trace_id", "span_id", "parent_span_id", "start_time_unix_nano")
                 status = payload.get("status")
@@ -253,6 +253,18 @@ class Study:
                 (self.clock().isoformat(), run_id),
             ).rowcount
         return self.get(run_id) if changed else None
+
+    def fingerprint(self):
+        """Cheap value that changes whenever a run, its result or its late-arrival checks change."""
+        with self.connection() as db:
+            runs = db.execute(
+                "SELECT group_concat(id || '|' || phase || '|' || ifnull(completed_at, '') || '|' || length(ifnull(result, ''))"
+                " || '|' || ifnull(substr(result, -48), ''), ';') FROM (SELECT * FROM study_runs ORDER BY id)"
+            ).fetchone()[0]
+            checks = db.execute(
+                "SELECT count(*), sum(state = 'pending'), sum(state = 'failed'), sum(added), max(checked_at) FROM study_late_checks"
+            ).fetchone()
+        return (runs, tuple(checks))
 
     def list(self, limit=30):
         with self.connection() as db:

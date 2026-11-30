@@ -20,7 +20,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 160M
+          memory: 256M
     restart: unless-stopped
     environment:
       - KAFKA_ADDR
@@ -57,7 +57,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 300M
+          memory: 400M
     restart: unless-stopped
     environment:
       - FLAGD_HOST
@@ -99,7 +99,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 620M
+          memory: 900M
     restart: unless-stopped
     environment:
       - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://${KAFKA_HOST}:9092

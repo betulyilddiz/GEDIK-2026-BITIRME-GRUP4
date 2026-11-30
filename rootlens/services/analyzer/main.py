@@ -2,7 +2,7 @@ import asyncio
 import os
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 import httpx
@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from analysis import analyze
 from assistant import selected_model, MODEL, AssistantQuestion, configured_key, generate_answer, summarize_analysis, provider_name, model_name
 from fault_control import FaultControl
+from logbrowser import run_logs, run_samples, search_logs, service_counts
 from study import Study, create_study_tables, COLLECTION_POLICY, SCENARIO_OPTIONS, SCENARIOS, NO_FAULT, MANUAL_VARIANTS
 from diagnostics import check_system
 from report_studies import build_report, write_csv
@@ -186,7 +187,7 @@ fault_controls = FaultControl(connection, lambda run_id: study.get(run_id))
 async def lifespan(app):
     initialise()
     # Finished runs follow the current analysis code; collected windows stay untouched.
-    reanalysis = asyncio.create_task(asyncio.to_thread(study.reanalyze_all))
+    reanalysis = asyncio.create_task(asyncio.to_thread(reanalyze_then_warm))
     tasks = [reanalysis, asyncio.create_task(watcher()), asyncio.create_task(study.watch()), asyncio.create_task(study.watch_late()), asyncio.create_task(fault_controls.watch())]
     try:
         yield
@@ -518,8 +519,75 @@ async def system_check(service: Literal["payment", "cart", "ad", "shipping", "no
     return await check_system(settings(), os.getenv("FEATURE_URL", "http://frontend-proxy:8080/feature"), service=service)
 
 
+_pooled_cache = {}
+
+
+def reanalyze_then_warm():
+    """Startup: bring finished runs up to the current analysis, then pre-build the pooled tables."""
+    study.reanalyze_all()
+    for name, build in (("report", _study_report), ("sources", _study_sources)):
+        try:
+            cached(name, build)
+        except HTTPException:
+            pass  # no finished runs yet
+
+
+def cached(name, build):
+    """Pooled tables re-read every run; reuse the last answer until the stored data changes."""
+    key = study.fingerprint()
+    hit = _pooled_cache.get(name)
+    if hit and hit[0] == key:
+        return hit[1]
+    value = build()
+    _pooled_cache[name] = (key, value)
+    return value
+
+
+@app.get("/study/sources")
+def study_sources():
+    return cached("sources", _study_sources)
+
+
+def _study_sources():
+    """Pooled over all finished fault experiments: how well each data source works alone and combined."""
+    pooled, runs = {}, 0
+    for entry in study.list(limit=201)[:200]:
+        if entry["phase"] != "complete" or entry["service"] == NO_FAULT:
+            continue
+        matrix = ((study.get(entry["id"]).get("result") or {}).get("model_matrix"))
+        if not matrix:
+            continue
+        runs += 1
+        for model, columns in matrix["rows"].items():
+            for column, value in columns.items():
+                cell = pooled.setdefault(model, {}).setdefault(column, {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
+                for key in cell:
+                    cell[key] += value[key]
+    def share(a, b):
+        return a / b if b else None
+    rows = {model: {column: {**cell, "recall": share(cell["tp"], cell["tp"] + cell["fn"]),
+                              "false_alarm_rate": share(cell["fp"], cell["fp"] + cell["tn"]),
+                              "f1": share(2 * cell["tp"], 2 * cell["tp"] + cell["fp"] + cell["fn"])}
+                    for column, cell in columns.items()} for model, columns in pooled.items()}
+    return {"runs": runs, "columns": ["Metrik", "Log", "Trace", "Hepsi"], "rows": rows}
+
+
 @app.get("/study/report")
 def study_report(format: Literal["json", "csv"] = "json"):
+    report = cached("report", _study_report)
+    if format == "csv":
+        import tempfile
+        from pathlib import Path
+        from fastapi.responses import Response
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.csv"
+            write_csv(path, report)
+            content = path.read_bytes()
+        return Response(content, media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="rootlens-comparison.csv"'})
+    return JSONResponse(report, headers={"Content-Disposition": 'attachment; filename="rootlens-report.json"'})
+
+
+def _study_report():
     entries = study.list(limit=201)
     included, excluded = [], []
     for entry in entries[:200]:
@@ -542,16 +610,7 @@ def study_report(format: Literal["json", "csv"] = "json"):
     report["excluded_runs"] = excluded
     report["history_limit"] = 200
     report["history_truncated"] = len(entries) > 200
-    if format == "csv":
-        import tempfile
-        from pathlib import Path
-        from fastapi.responses import Response
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "report.csv"
-            write_csv(path, report)
-            content = path.read_bytes()
-        return Response(content, media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="rootlens-comparison.csv"'})
-    return JSONResponse(report, headers={"Content-Disposition": 'attachment; filename="rootlens-report.json"'})
+    return report
 
 
 @app.get("/study/runs")
@@ -604,6 +663,60 @@ async def stop_study(run_id: str):
         raise HTTPException(409, "Durdurulabilecek açık deney bulunamadı.")
     await fault_controls.cleanup()
     return study.get(run_id)
+
+
+@app.get("/study/runs/{run_id}/logs")
+async def study_logs(run_id: str, service: str = "", group: Literal["all", "healthy", "fault"] = "all",
+                     minute: str = "", problems: bool = False, limit: int = Query(200, ge=1, le=1000)):
+    """Real log lines of one experiment: stored with it, or read live from OpenSearch for older runs."""
+    run = study.get(run_id)
+    if run is None:
+        raise HTTPException(404, "Deney bulunamadı.")
+    return await run_logs(run, connection, settings(), service=service, group=group, minute=minute,
+                          problems=problems, limit=limit)
+
+
+def _range(start, end, minutes):
+    """Time range of a log query: explicit ISO times, otherwise the last N minutes."""
+    stop = parse_time(end) if end else datetime.now(timezone.utc) + timedelta(minutes=1)
+    begin = parse_time(start) if start else stop - timedelta(minutes=minutes)
+    if stop is None or begin is None or begin >= stop:
+        raise HTTPException(422, "Başlangıç ve bitiş saatini ISO 8601 biçiminde, başlangıç bitişten önce olacak şekilde girin.")
+    if stop - begin > timedelta(days=31):
+        raise HTTPException(422, "En fazla 31 günlük aralık sorgulanabilir.")
+    return begin, stop
+
+
+@app.get("/logs")
+async def logs_search(service: str = "", level: Literal["all", "problems", "error", "warn", "info"] = "all", q: str = "",
+                      start: str = "", end: str = "", minutes: int = Query(15, ge=1, le=44640),
+                      limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=9999)):
+    """Search the log lines OpenSearch holds (all services, any time range, newest first)."""
+    begin, stop = _range(start, end, minutes)
+    try:
+        return await search_logs(settings(), start=begin, end=stop, service=service, level=level, text=q, limit=limit, offset=offset)
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
+
+
+@app.get("/logs/services")
+async def logs_services(start: str = "", end: str = "", minutes: int = Query(15, ge=1, le=44640)):
+    """How many log lines (and warnings/errors) each service wrote in the range."""
+    begin, stop = _range(start, end, minutes)
+    try:
+        return await service_counts(settings(), start=begin, end=stop)
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
+
+
+@app.get("/study/runs/{run_id}/samples")
+def study_samples(run_id: str, source: Literal["Jaeger", "Prometheus"], service: str = "",
+                  group: Literal["all", "healthy", "fault"] = "all", limit: int = Query(100, ge=1, le=500)):
+    """Traces or metrics saved with an experiment, split into healthy and fault minutes."""
+    run = study.get(run_id)
+    if run is None:
+        raise HTTPException(404, "Deney bulunamadı.")
+    return run_samples(run, connection, source=source, service=service, group=group, limit=limit)
 
 
 @app.get("/study/runs/{run_id}/export")

@@ -52,7 +52,8 @@ def test_study_collects_aligned_windows_and_exports_reproducible_comparison(monk
             hits = [
                 {"_id": lower.isoformat(), "_index": "otel-logs",
                  "_source": {"@timestamp": lower.isoformat(), "resource": {"attributes": {"service": {"name": "payment"}}},
-                             "severityText": "WARN" if lower >= fault_start else "INFO", "body": "private log body"}},
+                             "severityText": "WARN" if lower >= fault_start else "INFO", "body": "Charge request received.",
+                             "attributes": {"transactionId": "t-1", "lastFourDigits": "4242"}}},
                 {"_id": "excluded", "_index": "otel-logs", "_source": {"@timestamp": upper.isoformat(),
                                                                       "service.name": "payment", "severityText": "ERROR"}},
             ]
@@ -136,7 +137,11 @@ def test_study_collects_aligned_windows_and_exports_reproducible_comparison(monk
     response = client.get(path + "/export")
     assert response.headers["content-disposition"] == f'attachment; filename="rootlens-{run_id}.json"'
     export = response.json()
+    # Log text and a few safe fields are kept for people; span attributes and card digits are not.
     assert "private" not in response.text
+    assert "4242" not in response.text
+    assert "Charge request received." in response.text
+    assert "t-1" in response.text
     assert "excluded" not in response.text
     rows = [row for batch in export["samples_by_window"].values() for row in batch]
     assert analyze(rows, export["labels"], (BASE, BASE + 6 * WINDOW),

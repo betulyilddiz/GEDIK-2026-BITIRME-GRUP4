@@ -239,7 +239,10 @@ etiketlenir; diğer servisler yayılım nedeniyle gerçekten etkilenebileceği i
 etiketsiz kalır, aday sıralamasında ölçümleri değerlendirilir. İlk
 tespit süresi, operatör onayı ile hedef serviste ilk doğru alarmın
 hesaplanması arasında geçer. Bu süre, geçiş ve veri aktarımı beklemelerini
-içerir. Log gövdeleri ve span öznitelikleri deney arşivine yazılmaz.
+içerir. Deney arşivine log mesajı (en çok 300 karakter) ve yalnız üç zararsız log alanı
+(`transactionId`, `cardType`, `loyalty_level`) yazılır; kart son hanesi, tutar gibi diğer log alanları
+ve span öznitelikleri yazılmaz. Bu özellikten önceki deneylerde log metni arşivde yoktur; panel o loglara
+OpenSearch hâlâ saklıyorsa canlı bakar (`GET /study/runs/{id}/logs`), saklamıyorsa bunu açıkça söyler.
 Bir yöntemin değerlendirme verisi yetersizse sonuç çizgiyle gösterilir.
 
 #### Tekrarlı deneyleri karşılaştırma

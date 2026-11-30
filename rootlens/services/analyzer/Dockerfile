@@ -9,6 +9,7 @@ COPY week7.py .
 COPY analysis.py .
 COPY evidence.py .
 COPY late_arrivals.py .
+COPY logbrowser.py .
 COPY novelty.py .
 COPY assistant.py .
 COPY study.py .

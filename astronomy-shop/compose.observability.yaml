@@ -46,7 +46,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 175M
+          memory: 256M
     restart: unless-stopped
     environment:
       - "GF_INSTALL_PLUGINS=grafana-opensearch-datasource"
@@ -102,14 +102,14 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 1536M
     restart: unless-stopped
     environment:
       - cluster.name=demo-cluster
       - node.name=demo-node
       - bootstrap.memory_lock=true
       - discovery.type=single-node
-      - OPENSEARCH_JAVA_OPTS=-Xms400m -Xmx400m
+      - OPENSEARCH_JAVA_OPTS=-Xms640m -Xmx640m
       - DISABLE_INSTALL_DEMO_CONFIG=true
       - DISABLE_SECURITY_PLUGIN=true
       # Workaround on OSX for https://bugs.openjdk.org/browse/JDK-8345296

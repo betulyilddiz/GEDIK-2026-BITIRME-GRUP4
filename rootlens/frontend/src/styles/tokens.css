@@ -1,0 +1,104 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+/* Dark navy theme. Every colour, size and duration lives here; components never hard-code them. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #080d19;
+  --bg-glow-1: rgba(91, 120, 247, .16);
+  --bg-glow-2: rgba(45, 199, 179, .07);
+  --surface: #0f1a2c;
+  --surface-2: #142338;
+  --surface-3: #1b2d47;
+  --surface-sunken: #0b1424;
+  --border: #22354f;
+  --border-strong: #35537d;
+  --overlay: rgba(4, 8, 16, .72);
+
+  /* Text */
+  --text: #edf3ff;
+  --text-2: #b0c1d9;
+  --text-3: #8196b3;
+  --text-on-accent: #08101f;
+
+  /* Brand */
+  --accent: #7aa7ff;
+  --accent-strong: #5b8cf5;
+  --accent-soft: rgba(122, 167, 255, .14);
+  --accent-ring: rgba(122, 167, 255, .55);
+
+  /* Status: always paired with a word or icon, never colour alone */
+  --good: #0aac23;
+  --good-soft: rgba(10, 172, 35, .16);
+  --mid: #fbb315;
+  --mid-soft: rgba(251, 179, 21, .15);
+  --serious: #f18a59;
+  --serious-soft: rgba(241, 138, 89, .16);
+  --bad: #dc3c3d;
+  --bad-soft: rgba(220, 60, 61, .18);
+  --none: #5d6f88;
+  --none-soft: rgba(93, 111, 136, .18);
+
+  /* Categorical series (dark steps, validated on --surface; fixed order, never cycled) */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+
+  --stage-reference: #8196b3;
+  --stage-control: #338ced;
+  --stage-fault: #f18a59;
+
+  --grid: #1f3048;
+  --axis: #6f839f;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  --shadow-lift: 0 6px 18px rgba(0, 0, 0, .3);
+
+  /* Space */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+  --s8: 44px;
+
+  /* Type */
+  --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --fs-xs: .75rem;
+  --fs-sm: .85rem;
+  --fs-md: .95rem;
+  --fs-lg: 1.1rem;
+  --fs-xl: 1.4rem;
+  --fs-2xl: 1.7rem;
+  --fs-hero: 2.2rem;
+
+  /* Motion: kept minimal */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t-fast: 120ms;
+  --t: 180ms;
+  --t-bar: 300ms;
+  --t-count: 300ms;
+  --t-draw: 400ms;
+  --t-flow: 2.4s;
+  --t-pulse: 2s;
+  --stagger: 0ms;
+
+  /* Layout */
+  --sidebar: 220px;
+  --content: 1280px;
+  --tabbar: 60px;
+}

@@ -42,7 +42,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 300M
+          memory: 400M
     restart: unless-stopped
     ports:
       - "${AD_PORT}"
@@ -477,7 +477,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 140M
+          memory: 220M
     restart: unless-stopped
     ports:
       - "${PAYMENT_PORT}"
@@ -700,7 +700,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 75M
+          memory: 110M
     restart: unless-stopped
     environment:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://${OTEL_COLLECTOR_HOST}:${OTEL_COLLECTOR_PORT_HTTP}
@@ -732,7 +732,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 200M
+          memory: 300M
     restart: always
     environment:
       - FLAGD_UI_PORT
@@ -795,7 +795,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 80M
+          memory: 128M
     restart: unless-stopped
     ports:
       - ${POSTGRES_PORT}
