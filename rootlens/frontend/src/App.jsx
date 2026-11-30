@@ -4,6 +4,8 @@ import { services } from "./lib/labels";
 import { StudyProvider, useStudy } from "./state/StudyContext";
 import { Banner } from "./ui";
 import Icon from "./ui/Icon";
+import { sections, sectionOf, isMainPage } from "./lib/nav";
+import { Breadcrumb, NextStep, PageHelp, QuickSearch } from "./ui/Wayfinding";
 import { ModalProvider, useModal } from "./ui/Modal";
 import Compare from "./pages/Compare";
 import Analiz from "./pages/Analiz";
@@ -30,13 +32,7 @@ export default function App() {
 }
 
 // Four places, in the order a developer uses them: the system, a fault experiment, the analysis, the success numbers.
-const menu = [
-  { path: "", label: "Genel Bakış", icon: "layers" },
-  { path: "servis", label: "Servisler ve Telemetri", icon: "route" },
-  { path: "deney", label: "Deney Laboratuvarı", icon: "flask" },
-  { path: "analiz", label: "Anomali ve Kök Neden", icon: "target" },
-  { path: "basari", label: "Başarı ve Karşılaştırma", icon: "bars" },
-];
+const menu = sections;
 
 function Shell() {
   const { parts, page, go, hash } = useHashRoute();
@@ -59,7 +55,7 @@ function Shell() {
   else if (page === "basari") content = <Basari go={go} />;
   else content = <Sistem go={go} />;
 
-  const active = page === "servis" || page === "loglar" ? "servis" : page === "deney" ? "deney" : page === "analiz" ? "analiz" : page === "basari" || page === "karsilastirma" ? "basari" : "";
+  const active = sectionOf(page).path;
   const live = study.liveEntry;
   return (
     <div className="shell">
@@ -69,7 +65,7 @@ function Shell() {
           {menu.map((item) => (
             <button key={item.path} type="button" className="nav__item" aria-current={active === item.path ? "page" : undefined} onClick={() => go(item.path)}>
               <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span><small>{item.hint}</small></span>
               {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
             </button>
           ))}
@@ -85,7 +81,10 @@ function Shell() {
               {services[live.service] || live.service} deneyi arka planda sürüyor.
             </Banner>
           )}
+          <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>
+          {isMainPage(page) && <PageHelp page={page} />}
           <div className="page stack" key={hash || "/"}>{content}</div>
+          {isMainPage(page) && <NextStep page={page} go={go} />}
         </div>
       </main>
     </div>

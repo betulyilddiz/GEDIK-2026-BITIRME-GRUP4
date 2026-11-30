@@ -79,7 +79,11 @@ export default function Home({ go }) {
           </div>
         )}
 
-        {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
+        <div className="home-links">
+          {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
+          {canBreak && <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bu servise hata ver →</button>}
+          <button type="button" className="link-btn" onClick={() => go("loglar")}>Tüm servislerin loglarını ara →</button>
+        </div>
       </div>
     </div>
   );

@@ -69,6 +69,17 @@ with sync_playwright() as p:
         check(f"sol menüde '{label}'", page.locator(".nav__item", has_text=label).count() == 1)
     check("sol menüde yalnız 5 öğe var", page.locator(".nav__item").count() == 5)
 
+    check("üstte konum (breadcrumb) ve arama kutusu", page.locator(".crumbs").count() == 1 and page.locator(".qsearch input").count() == 1)
+    check("sayfa açıklaması ve sıradaki adım", page.locator(".page-help").count() == 1 and page.locator(".next-step button").count() == 1)
+    page.locator(".qsearch input").fill("ödeme")
+    page.wait_for_selector(".qsearch__list li", timeout=5000)
+    check("arama · servis ve deney bulunuyor", page.locator(".qsearch__list li").count() >= 2)
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".logpanel, .svc-list", timeout=20000)
+    check("arama · Enter ile ilgili sayfaya gidiyor", "servis" in page.url or "analiz" in page.url)
+    check("breadcrumb · alt sayfada konum görünüyor", page.locator(".crumbs__item").count() >= 2)
+    page.goto(UI + "/")
+    page.wait_for_selector(".sys-table tbody tr", timeout=30000)
     # 1) System: where the data comes from and every service
     page.wait_for_selector(".sys-table tbody tr", timeout=30000)
     check("sistem · veri yolu (kaynak, 3 depo, RootLens)", page.locator(".flow-strip__node").count() == 5)
