@@ -187,3 +187,6 @@
 .choice-list__dot { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); }
 .choice-list [aria-checked="true"] .choice-list__dot { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 45%, transparent 50%); }
 .kind-tabs { flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.panel-plain__head { flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.counters { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.page { overflow-x: clip; }
