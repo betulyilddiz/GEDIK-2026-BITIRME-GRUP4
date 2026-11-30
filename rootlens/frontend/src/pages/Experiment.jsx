@@ -8,6 +8,7 @@ import { dataSources, faultTypes, presets, runLabel, serviceIcons, services } fr
 import { useStudy } from "../state/StudyContext";
 import { Banner, Button, Card, PageHead, Points } from "../ui";
 import { FaultExplainer } from "./parts";
+import QueuePanel from "./QueuePanel";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 
@@ -25,9 +26,10 @@ export default function Experiment({ go }) {
   else view = <Setup stopped={finishedRun?.phase === "cancelled"} />;
   return (
     <>
-      <PageHead title="Yeni deney" text="Bir servisi bozalım, RootLens bulabilecek mi görelim." />
+      <PageHead title="Deney Laboratuvarı" text="Bir servisi bozalım, RootLens bulabilecek mi görelim." />
       {issue && <Banner tone="bad">{issue}</Banner>}
       {view}
+      <QueuePanel />
     </>
   );
 }

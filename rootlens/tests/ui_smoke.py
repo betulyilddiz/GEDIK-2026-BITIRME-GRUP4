@@ -50,6 +50,7 @@ def open_popup_and_close(page, opener, label):
 runs = json.load(urllib.request.urlopen(API + "/study/runs"))
 finished = [run for run in runs if run["phase"] == "complete" and run["service"] != "normal"]
 check("en az bir tamamlanmış arıza deneyi var", bool(finished))
+live_now = any(run["phase"] in ("baseline", "ready", "fault") for run in runs)
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel=CHANNEL)
@@ -64,14 +65,15 @@ with sync_playwright() as p:
     page.goto(UI, wait_until="networkidle")
     page.wait_for_timeout(2500)
     check("sayfa başlığı", "RootLens" in page.title(), page.title())
-    for label in ("Sistem", "Deney", "Analiz", "Başarı"):
+    for label in ("Genel Bakış", "Servisler ve Telemetri", "Deney Laboratuvarı", "Anomali ve Kök Neden", "Başarı ve Karşılaştırma"):
         check(f"sol menüde '{label}'", page.locator(".nav__item", has_text=label).count() == 1)
-    check("sol menüde yalnız 4 öğe var", page.locator(".nav__item").count() == 4)
+    check("sol menüde yalnız 5 öğe var", page.locator(".nav__item").count() == 5)
 
     # 1) System: where the data comes from and every service
     page.wait_for_selector(".sys-table tbody tr", timeout=30000)
     check("sistem · veri yolu (kaynak, 3 depo, RootLens)", page.locator(".flow-strip__node").count() == 5)
     check("sistem · bütün servisler listeleniyor", page.locator(".sys-table tbody tr").count() >= 14)
+    check("sistem · gerçek izlerden bağımlılık haritası", page.locator(".depmap__node").count() >= 10 and page.locator(".depmap path[marker-end]").count() >= 5)
     check("sistem · hata oluşturulabilen servisler işaretli", page.locator(".sys-table tbody tr svg[role=img]").count() >= 3)
     page.screenshot(path=str(OUT / "1_sistem.png"), full_page=True)
 
@@ -106,15 +108,33 @@ with sync_playwright() as p:
     page.goto(UI + "/#/basari")
     page.wait_for_selector(".confusion", timeout=30000)
     check("başarı · alarm sayımı (4 hücre)", page.locator(".confusion tbody td").count() == 4)
-    check("başarı · yanlış alarm hesabı kesir olarak görünüyor", page.locator(".formulas li").count() == 3)
+    check("başarı · precision, recall, F1, yanlış alarm, accuracy", page.locator(".formulas li").count() == 5)
+    check("başarı · F1 genel doğruluk diye adlandırılmıyor", page.locator(".formulas", has_text="Genel başarı").count() == 0)
+    page.locator(".formula-btn").nth(2).click()
+    page.wait_for_selector(".measure-detail table tbody tr", timeout=10000)
+    check("başarı · sayıya tıklayınca formül ve deney listesi", page.locator(".measure-detail table tbody tr").count() >= 1)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
     check("başarı · veri türleri (4 satır)", page.locator("table.compare").first.locator("tbody tr").count() == 4)
     page.screenshot(path=str(OUT / "4_basari.png"), full_page=True)
 
     # 5) Experiment page opens (nothing is started)
     page.goto(UI + "/#/deney")
     page.wait_for_timeout(1500)
-    check("deney · servis seçimi", page.locator(".tile").count() >= 4)
-    check("deney · tek büyük başlat düğmesi", page.get_by_role("button", name="Deneyi başlat").count() == 1)
+    check("deney · servis seçimi" if not live_now else "deney · sürüyor görünümü", page.locator(".tile").count() >= 4 if not live_now else page.get_by_role("button", name="Durdur").count() >= 1)
+    check("deney · tek büyük başlat düğmesi", page.get_by_role("button", name="Deneyi başlat").count() == 1 if not live_now else True)
+    check("deney · otomatik kuyruk paneli", page.get_by_text("Otomatik deney kuyruğu").count() == 1)
+    page.goto(UI + "/#/servis?servis=payment")
+    page.locator(".kind-tabs button", has_text="Canlı metrik").click()
+    page.wait_for_selector("code.promql", timeout=30000)
+    check("telemetri · canlı metrik PromQL ile", page.locator("code.promql").count() >= 3)
+    page.locator(".kind-tabs button", has_text="Canlı iz").click()
+    page.wait_for_selector("tr.is-click", timeout=30000)
+    page.locator("tr.is-click").first.click()
+    page.wait_for_selector(".waterfall__row", timeout=10000)
+    check("telemetri · iz ayrıntısı üst-alt adımlarla", page.locator(".waterfall__row").count() >= 3)
+    page.screenshot(path=str(OUT / "6_iz.png"), full_page=True)
+    page.keyboard.press("Escape")
 
     # Developer log explorer stays reachable by address
     page.goto(UI + "/#/loglar")

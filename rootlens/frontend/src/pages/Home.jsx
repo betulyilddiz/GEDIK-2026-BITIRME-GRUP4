@@ -6,10 +6,11 @@ import { serviceCard, serviceCards } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
 import LogPanel from "./LogPanel";
 import SamplePanel from "./SamplePanel";
+import { LiveMetrics, LiveTraces } from "./LivePanel";
 import { experimentRange } from "./LogExplorer";
 import { faultSentence } from "./parts";
 
-const kinds = [["logs", "Loglar"], ["traces", "Çağrı izleri"], ["metrics", "Metrikler"]];
+const kinds = [["logs", "Loglar"], ["traces", "Çağrı izleri"], ["metrics", "Metrikler"], ["live-metrics", "Canlı metrik"], ["live-traces", "Canlı iz"]];
 
 /** Left: services. Right: the chosen service when healthy | when broken. */
 export default function Home({ go }) {
@@ -48,7 +49,7 @@ export default function Home({ go }) {
       </nav>
 
       <div className="home-main">
-        <button type="button" className="back-link" onClick={() => go("")}>← Tüm servisler</button>
+        <button type="button" className="back-link" onClick={() => go("")}>← Genel bakış</button>
         <header className="home-main__head">
           <h1>{info.name}</h1>
           {mine.length > 1 && (
@@ -62,7 +63,9 @@ export default function Home({ go }) {
           {kinds.map(([key, label]) => <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
         </nav>
 
-        {kind === "logs" ? (
+        {kind === "live-metrics" ? <LiveMetrics service={service} />
+          : kind === "live-traces" ? <LiveTraces service={service} />
+          : kind === "logs" ? (
           <div className="two-up">
             <LogPanel title="Sağlıklı" service={service} range={healthy}
               fallback={{ minutes: 15, label: "Şu anki loglar" }} empty="Kayıt yok." />

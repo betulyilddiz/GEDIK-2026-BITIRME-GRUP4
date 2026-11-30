@@ -81,3 +81,44 @@
 .flow-strip__node--small { display: flex; align-items: center; gap: var(--s3); min-width: 230px; text-align: left; }
 .flow-strip__node--small span { margin-left: 2px; }
 .flow-strip__node--small .dot { margin-left: auto; }
+
+/* Clickable success numbers */
+.formula-btn, .cell-btn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; width: 100%; border-radius: 6px; padding: 4px 6px; }
+.formula-btn { grid-template-columns: 1fr auto auto; align-items: baseline; gap: 12px; }
+.formula-btn:hover, .cell-btn:hover, .formula-btn:focus-visible, .cell-btn:focus-visible { background: rgba(120, 160, 255, .10); outline: 1px solid rgba(120, 160, 255, .35); }
+.measure-detail .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; }
+.measure-detail .kv dt { color: var(--text-faint, #8a97b3); }
+.formulas li { display: block; }
+
+.depmap { overflow-x: auto; padding: var(--s2) 0; }
+.depmap svg { display: block; }
+.depmap__node rect { fill: var(--surface-2); stroke: var(--border); }
+.depmap__node text { fill: var(--text); font-size: 13px; }
+.depmap__node { cursor: pointer; }
+.depmap__node:hover rect, .depmap__node:focus-visible rect, .depmap__node.is-selected rect { stroke: var(--accent); }
+.depmap__node:focus-visible { outline: none; }
+.source-row { display: flex; flex-wrap: wrap; gap: var(--s4); }
+.state-word { font-size: var(--fs-sm); }
+.state-word--ok { color: var(--text-2); }
+.state-word--bad { color: var(--bad); font-weight: 600; }
+.state-word--none { color: var(--text-3); font-style: italic; }
+
+.promql { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-2); word-break: break-all; display: block; max-width: 520px; }
+.waterfall__row { display: grid; grid-template-columns: minmax(180px, 1.2fr) 2fr 70px; gap: var(--s3); align-items: center; padding: 3px 0; border-bottom: 1px solid var(--grid); }
+.waterfall__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.waterfall__bar { position: relative; height: 10px; background: var(--surface-sunken); border-radius: 5px; }
+.waterfall__bar i { position: absolute; top: 0; bottom: 0; background: var(--accent-strong); border-radius: 5px; }
+.waterfall__row.is-failed .waterfall__bar i { background: var(--bad); }
+.waterfall__row.is-failed .waterfall__name { color: var(--bad); }
+.waterfall__ms { text-align: right; font-size: var(--fs-xs); color: var(--text-3); }
+.waterfall__msg { grid-column: 1 / -1; color: var(--text-3); }
+.raw-json { max-height: 320px; overflow: auto; font-family: var(--mono); font-size: var(--fs-xs); background: var(--surface-sunken); padding: var(--s3); border-radius: var(--radius-sm); }
+.check { display: inline-flex; gap: var(--s2); align-items: center; margin: var(--s2) 0; color: var(--text-2); }
+
+.counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s4); margin: var(--s3) 0; }
+.counters dt { color: var(--text-3); font-size: var(--fs-sm); }
+.counters dd { margin: 0; font-size: var(--fs-xl); }
+.queue-progress { display: flex; align-items: center; gap: var(--s3); margin: var(--s3) 0; }
+.queue-progress progress { flex: 1; height: 10px; accent-color: var(--accent); }
+.queue-actions { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: var(--s3) 0; }
+.sub-title { font-size: var(--fs-md); margin: var(--s4) 0 var(--s2); }

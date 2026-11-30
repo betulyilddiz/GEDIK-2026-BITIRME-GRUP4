@@ -31,10 +31,11 @@ export default function App() {
 
 // Four places, in the order a developer uses them: the system, a fault experiment, the analysis, the success numbers.
 const menu = [
-  { path: "", label: "Sistem", icon: "layers" },
-  { path: "deney", label: "Deney", icon: "flask" },
-  { path: "analiz", label: "Analiz", icon: "target" },
-  { path: "basari", label: "Başarı", icon: "bars" },
+  { path: "", label: "Genel Bakış", icon: "layers" },
+  { path: "servis", label: "Servisler ve Telemetri", icon: "route" },
+  { path: "deney", label: "Deney Laboratuvarı", icon: "flask" },
+  { path: "analiz", label: "Anomali ve Kök Neden", icon: "target" },
+  { path: "basari", label: "Başarı ve Karşılaştırma", icon: "bars" },
 ];
 
 function Shell() {
@@ -58,7 +59,7 @@ function Shell() {
   else if (page === "basari") content = <Basari go={go} />;
   else content = <Sistem go={go} />;
 
-  const active = page === "deney" ? "deney" : page === "analiz" ? "analiz" : page === "basari" || page === "karsilastirma" ? "basari" : "";
+  const active = page === "servis" || page === "loglar" ? "servis" : page === "deney" ? "deney" : page === "analiz" ? "analiz" : page === "basari" || page === "karsilastirma" ? "basari" : "";
   const live = study.liveEntry;
   return (
     <div className="shell">

@@ -47,6 +47,13 @@ function query(params) {
 }
 
 export const api = {
+  overview: (signal) => request("/telemetry/overview", { signal }),
+  serviceMetrics: (service, minutes = 30) => request(`/telemetry/service/${encodeURIComponent(service)}/metrics?minutes=${minutes}`),
+  serviceTraces: (service, params = {}) => request(`/telemetry/service/${encodeURIComponent(service)}/traces?` + query(params)),
+  faultStats: (id) => request(`/study/runs/${id}/fault-stats`),
+  queue: (signal) => request("/queue", { signal }),
+  queueAdd: (body) => request("/queue", json(body)),
+  queueAct: (action) => request(`/queue/${action}`, { method: "POST" }),
   samples: (id, params) => request(`/study/runs/${id}/samples?` + query(params)),
   searchLogs: (params) => request("/logs?" + query(params)),
   logServices: (params) => request("/logs/services?" + query(params)),
