@@ -167,22 +167,15 @@ export default function Analiz({ go, runId }) {
         <button type="button" className="btn btn--sm" onClick={() => openModal({ title: "Uygulanan arıza", icon: "bolt", side: true, content: <RunFacts run={run} go={go} close={closeModal} /> })}>Deney bilgisi</button>
       </>} />
 
-      <details className="fold">
-        <summary>Puanlar ve alarm veren servisler</summary>
-        <div className="stack">
-          <section className="panel-plain">
-            <header className="panel-plain__head"><h2>Alarm veren servisler</h2></header>
-            <p className="faint">Oklar çağrı yönünü gösterir. Aynı dakikada alarm vermek, arızanın yayıldığını kanıtlamaz.</p>
-            {affected.length || lead ? <ImpactGraph lead={lead?.service} truth={run.service} affected={affected} edges={bucket?.edges} /> : <p className="faint">Başka alarm yok.</p>}
-          </section>
-
-          <section className="panel-plain">
+      <div className="analysis-page">
+        <section className="panel-plain">
             <header className="panel-plain__head"><h2>Anomali skoru</h2></header>
             <p className="faint">Servisin kendi normalinden ne kadar saptığı. 1’in üstü alarmdır.</p>
             <LineChart xLabels={cols.map((b) => formatClock(b.window_start))} series={series} thresholdLabel="Alarm"
               bandFrom={cols.findIndex((b) => run.fault_start && b.window_start >= run.fault_start)} label="Servislerin anomali skoru" />
           </section>
 
+        <div className="analysis-pair">
           <section className="panel-plain">
             <header className="panel-plain__head"><h2>Kök neden puanı</h2></header>
             <p className="faint">Anomali skoru ile çağrı zinciri düzeltmesinin toplamı: kaynağı sıralar. Satıra tıklayınca hesabı açılır.</p>
@@ -200,8 +193,14 @@ export default function Analiz({ go, runId }) {
             </ol>
           </section>
 
+          <section className="panel-plain">
+            <header className="panel-plain__head"><h2>Alarm veren servisler</h2></header>
+            <p className="faint">Oklar çağrı yönünü gösterir. Aynı dakikada alarm vermek, arızanın yayıldığını kanıtlamaz.</p>
+            {affected.length || lead ? <ImpactGraph lead={lead?.service} truth={run.service} affected={affected} edges={bucket?.edges} /> : <p className="faint">Başka alarm yok.</p>}
+          </section>
+
         </div>
-      </details>
+      </div>
     </>
   );
 }
