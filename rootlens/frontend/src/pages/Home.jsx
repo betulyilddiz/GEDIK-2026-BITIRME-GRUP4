@@ -10,7 +10,7 @@ import { LiveMetrics, LiveTraces } from "./LivePanel";
 import { experimentRange } from "./LogExplorer";
 import { faultSentence } from "./parts";
 
-const kinds = [["logs", "Kayıtlar"], ["metrics", "Metrikler"], ["traces", "Çağrı izleri"], ["live-metrics", "Canlı metrik"], ["live-traces", "Canlı iz"], ["history", "Deney geçmişi"]];
+const kinds = [["logs", "Kayıtlar"], ["metrics", "Metrikler"], ["traces", "Çağrı izleri"], ["history", "Deney geçmişi"]];
 
 /** Left: services. Right: the chosen service when healthy | when broken. */
 export default function Home({ go }) {
@@ -20,6 +20,7 @@ export default function Home({ go }) {
   const [runId, setRunId] = useState("");
   const [detail, setDetail] = useState(null);
   const [onlyBad, setOnlyBad] = useState(true);
+  const [when, setWhen] = useState("run");
   const [live, setLive] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -87,7 +88,13 @@ export default function Home({ go }) {
           {kinds.map(([key, label]) => <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
         </nav>
 
-        {(kind === "logs" || kind === "traces") && (
+        {(kind === "metrics" || kind === "traces") && (
+          <nav className="kind-tabs" aria-label="Zaman">
+            <button type="button" aria-pressed={when === "run"} onClick={() => setWhen("run")}>Deney</button>
+            <button type="button" aria-pressed={when === "now"} onClick={() => setWhen("now")}>Şimdi</button>
+          </nav>
+        )}
+        {(kind === "logs" || kind === "traces") && when === "run" && (
           <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Yalnız hatalıları göster</label>
         )}
         {kind === "history" ? (
@@ -99,8 +106,8 @@ export default function Home({ go }) {
             </ul>
           ) : <p className="faint">{never}</p>
         )
-          : kind === "live-metrics" ? <LiveMetrics service={service} />
-          : kind === "live-traces" ? <LiveTraces service={service} />
+          : kind === "metrics" && when === "now" ? <LiveMetrics service={service} />
+          : kind === "traces" && when === "now" ? <LiveTraces service={service} />
           : kind === "logs" ? (
           <div className="two-up">
             <LogPanel title="Sağlıklı" service={service} range={healthy}

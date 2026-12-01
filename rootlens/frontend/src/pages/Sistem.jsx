@@ -34,7 +34,7 @@ export default function Sistem({ go }) {
   const [errors, setErrors] = useState(null);
   useEffect(() => {
     let alive = true;
-    const load = () => api.searchLogs({ level: "error", minutes: 15, limit: 5 }).then((d) => alive && setErrors(d)).catch(() => alive && setErrors({ items: [], total: 0 }));
+    const load = () => api.searchLogs({ level: "error", minutes: 15, limit: 100 }).then((d) => { if (!alive) return; const items = d.items.filter((item) => !String(item.service || "").startsWith("otelcol")); setErrors({ items, total: items.length, capped: d.items.length >= 100 }); }).catch(() => alive && setErrors({ items: [], total: 0 }));
     load();
     const timer = setInterval(load, 15000);
     return () => { alive = false; clearInterval(timer); };
@@ -56,7 +56,7 @@ export default function Sistem({ go }) {
       <section className="kpi-row" aria-label="Özet">
         <div className="kpi"><span className="label">Sağlıklı parça</span><strong className="num">{data.services.filter((s) => s.state === "normal").length} / {data.service_count}</strong></div>
         <div className="kpi"><span className="label">Kayıt (15 dk)</span><strong className="num">{integer(data.services.reduce((sum, s) => sum + (s.logs_15m || 0), 0))}</strong></div>
-        <div className="kpi"><span className="label">Hata kaydı (15 dk)</span><strong className="num">{errors ? integer(errors.total) : "…"}</strong></div>
+        <div className="kpi"><span className="label">Hata kaydı (15 dk)</span><strong className="num">{errors ? integer(errors.total) + (errors.capped ? "+" : "") : "…"}</strong></div>
       </section>
 
       <section className="panel-plain">
@@ -65,7 +65,7 @@ export default function Sistem({ go }) {
         {errors && errors.items.length > 0 && (
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Saat</th><th>Parça</th><th>Mesaj</th></tr></thead>
-            <tbody>{errors.items.map((item, index) => (
+            <tbody>{errors.items.slice(0, 5).map((item, index) => (
               <tr key={(item.id || "") + index} className="is-click" onClick={() => go("servis?servis=" + (item.service || ""))}>
                 <td className="num time-cell">{formatTime(item.time)}</td><th scope="row">{nameOf[item.service] || item.service}</th><td>{item.body}</td>
               </tr>
