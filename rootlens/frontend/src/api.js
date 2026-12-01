@@ -42,34 +42,16 @@ const json = (body) => ({
   body: JSON.stringify(body),
 });
 
-function query(params) {
-  return new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v != null && v !== false)).toString();
-}
-
 export const api = {
-  overview: (signal) => request("/telemetry/overview", { signal }),
-  serviceMetrics: (service, minutes = 30) => request(`/telemetry/service/${encodeURIComponent(service)}/metrics?minutes=${minutes}`),
-  trace: (id) => request("/telemetry/trace/" + id),
-  serviceTraces: (service, params = {}) => request(`/telemetry/service/${encodeURIComponent(service)}/traces?` + query(params)),
-  faultStats: (id) => request(`/study/runs/${id}/fault-stats`),
-  queue: (signal) => request("/queue", { signal }),
-  queueAdd: (body) => request("/queue", json(body)),
-  queueAct: (action) => request(`/queue/${action}`, { method: "POST" }),
-  samples: (id, params) => request(`/study/runs/${id}/samples?` + query(params)),
-  searchLogs: (params) => request("/logs?" + query(params)),
-  logServices: (params) => request("/logs/services?" + query(params)),
   dashboard: (signal) => request("/dashboard", { signal }),
   collectNow: () => request("/collect/now", { method: "POST" }),
   runs: (signal) => request("/study/runs", { signal }),
   run: (id, signal) => request("/study/runs/" + id, { signal }),
   report: () => request("/study/report"),
   sources: () => request("/study/sources"),
-  studyOptions: () => request("/study/options"),
-  faultImpact: (service, variant) => request(`/study/fault-impact?service=${encodeURIComponent(service)}&variant=${encodeURIComponent(variant)}`),
   check: (service) => request("/system/check?service=" + encodeURIComponent(service)),
   start: (body) => request("/study/runs", json(body)),
   act: (id, action) => request(`/study/runs/${id}/${action}`, { method: "POST" }),
-  logs: (id, params) => request(`/study/runs/${id}/logs?` + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v != null && v !== false))),
   assistantStatus: () => request("/assistant/status"),
   chat: (body) => request("/assistant/chat", json(body)),
 };

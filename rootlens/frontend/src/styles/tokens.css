@@ -1,6 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
-/* Dark navy theme. Every colour, size and duration lives here; components never hard-code them. */
+/* Every colour, size and duration the panel uses lives here. Components never hard-code hex values. */
 :root {
   color-scheme: dark;
 
@@ -28,7 +28,7 @@
   --accent-soft: rgba(122, 167, 255, .14);
   --accent-ring: rgba(122, 167, 255, .55);
 
-  /* Status: always paired with a word or icon, never colour alone */
+  /* Status (reserved: never used as a series colour). Always shipped with an icon + word. */
   --good: #0aac23;
   --good-soft: rgba(10, 172, 35, .16);
   --mid: #fbb315;
@@ -50,20 +50,22 @@
   --series-7: #9887ef;
   --series-8: #eb6263;
 
+  /* Experiment stages */
   --stage-reference: #8196b3;
   --stage-control: #338ced;
   --stage-fault: #f18a59;
 
+  /* Chart chrome */
   --grid: #1f3048;
   --axis: #6f839f;
 
   /* Shape */
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 10px;
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .25);
-  --shadow-lift: 0 6px 18px rgba(0, 0, 0, .3);
+  --shadow: 0 12px 32px rgba(0, 0, 0, .28);
+  --shadow-lift: 0 18px 40px rgba(0, 0, 0, .36);
 
   /* Space */
   --s1: 4px;
@@ -76,29 +78,29 @@
   --s8: 44px;
 
   /* Type */
-  --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: Inter, "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   --fs-xs: .75rem;
   --fs-sm: .85rem;
-  --fs-md: .95rem;
-  --fs-lg: 1.1rem;
-  --fs-xl: 1.4rem;
-  --fs-2xl: 1.7rem;
-  --fs-hero: 2.2rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.2rem;
+  --fs-xl: 1.6rem;
+  --fs-2xl: 2.2rem;
+  --fs-hero: 2.8rem;
 
-  /* Motion: kept minimal */
+  /* Motion */
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --t-fast: 120ms;
-  --t: 180ms;
-  --t-bar: 300ms;
-  --t-count: 300ms;
-  --t-draw: 400ms;
+  --t-fast: 180ms;
+  --t: 320ms;
+  --t-bar: 500ms;
+  --t-count: 600ms;
+  --t-draw: 700ms;
   --t-flow: 2.4s;
   --t-pulse: 2s;
-  --stagger: 0ms;
+  --stagger: 40ms;
 
   /* Layout */
-  --sidebar: 220px;
-  --content: 1280px;
-  --tabbar: 60px;
+  --sidebar: 236px;
+  --content: 1180px;
+  --tabbar: 64px;
 }

@@ -12,7 +12,6 @@ import { Banner, Button, Chip, Fact, Points, Segmented } from "../ui";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import ServiceJourney from "./ServiceJourney";
-import { FaultExplainer } from "../pages/parts";
 
 const stateChip = {
   anomaly: ["bad", "Tuhaf (normalden saptı)"],
@@ -230,7 +229,6 @@ export function StoryModal({ step }) {
         <Fact label="Açılma" value={formatClock(run.fault_marked_at)} />
         <Fact label="Arıza ölçümü" value={`${counts.fault} dk`} />
       </div>
-      {!isNormalRun(run) && <FaultExplainer service={run.service} variant={run.configuration?.fault_variant} />}
       {run.flag && <Points items={[
         { icon: "tune", text: <>Ayar: <code>{run.flag}</code> = <code>{run.flag_value ?? run.configuration?.fault_variant}</code></> },
         run.control && { icon: run.control.state === "restored" ? "check" : "info", text: run.control.state === "restored" ? "Deney bitince arıza kapatıldı ve doğrulandı." : run.control.last_error || `Durum: ${run.control.state}` },

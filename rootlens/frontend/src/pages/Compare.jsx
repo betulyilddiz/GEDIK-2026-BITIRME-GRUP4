@@ -1,115 +1,136 @@
+import { useState } from "react";
+import Bars, { GroupedBars } from "../charts/Bars";
+import HeatGrid from "../charts/HeatGrid";
+import Ring from "../charts/Ring";
 import { useReport, useSources } from "../hooks/usePooled";
-import { percent } from "../lib/format";
-import { cellRates } from "../lib/grade";
-import { aiMethods, conditionRank, conditionTitle, matrixColumns, methods } from "../lib/labels";
+import { duration, formatDate, percent, percentRound } from "../lib/format";
+import { cellRates, measures, tone as toneOf, winners } from "../lib/grade";
+import { aiMethods, conditionRank, conditionTitle, matrixColumns, methods, modelColors } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import { Button, EmptyState, LoadingCard, PageHead } from "../ui";
+import { Button, Card, Chip, EmptyState, LoadingCard, PageHead, Points, Segmented } from "../ui";
+import Icon, { toneIcon } from "../ui/Icon";
+import { useModal } from "../ui/Modal";
+import { ServiceBadge } from "./parts";
 
-/** A percentage with a thin bar behind it. `best` marks the winner of its row. */
-export function Pct({ value, best, invert }) {
-  const shown = value == null ? 0 : Math.max(0, Math.min(1, value));
-  return (
-    <span className={"pct" + (best ? " is-best" : "") + (invert ? " is-invert" : "")}>
-      <i style={{ width: `${shown * 100}%` }} />
-      <b className="num">{percent(value)}</b>
-    </span>
-  );
-}
-
-const bestOf = (values, invert = false) => {
-  const known = values.filter((v) => v != null);
-  if (known.length < 2) return null;
-  const target = invert ? Math.min(...known) : Math.max(...known);
-  return known.filter((v) => v === target).length === known.length ? null : target;
-};
+const metricOptions = [
+  { value: "f1", label: "Arızayı bulma" },
+  { value: "false_alarm_rate", label: "Yanlış alarm" },
+  { value: "top1", label: "Doğru servis" },
+];
 
 export default function Compare({ go }) {
   const { completedCount, loadingRuns } = useStudy();
   const version = completedCount || null;
   const report = useReport(version);
   const sources = useSources(version);
-  const head = (
-    <PageHead title="Modellerin karşılaştırması" text="Üç yapay zekâ modeli aynı deneylerde denendi. Sayılar tüm tamamlanmış deneylerin toplamıdır."
-      actions={<Button size="sm" iconRight="arrow-right" onClick={() => go("karsilastirma/ayrinti")}>Tüm ayrıntılar</Button>} />
-  );
-  if (loadingRuns || (version && !sources.data && sources.loading)) return <>{head}<LoadingCard lines={4} /></>;
-  if (!version || !sources.data) {
-    return <>{head}<EmptyState icon="brain" title="Karşılaştırma için tamamlanmış deney gerekli" text="Deneyler bitince modeller burada yan yana gelir."
+  const head = <PageHead title="Hangi model daha iyi?" text="Tüm deneylerin toplamı."
+    actions={<Button variant="ghost" iconRight="arrow-right" onClick={() => go("karsilastirma/ayrinti")}>Tüm ayrıntılar</Button>} />;
+  if (loadingRuns || (version && (report.loading || sources.loading) && !report.data)) return <>{head}<LoadingCard lines={4} /></>;
+  if (!version || report.error || !report.data) {
+    return <>{head}<EmptyState icon="bars" title="Karşılaştırma için tamamlanmış deney gerekli"
+      text={report.error?.message || "Deneyler bitince modeller burada yan yana gelir."}
       action={<Button variant="primary" onClick={() => go("deney")} iconRight="arrow-right">Deneye git</Button>} /></>;
   }
-  const rows = sources.data.rows || {};
-  const field = (model, column, name) => {
-    const cell = rows[model]?.[column];
-    return cell ? (cell[name] ?? cellRates(cell)[name]) : null;
-  };
-
   return (
     <>
       {head}
+      <Winners data={sources.data} />
+      <ScenarioCard report={report.data} go={go} />
+      <Card title="Hangi veri işe yaradı?" icon="layers" delay={3} headExtra={<span className="faint">Arızalı dakikaları yakalama · {sources.data?.runs ?? "—"} deney</span>}>
+        {sources.data ? (
+          <GroupedBars label="Veri türü ve modele göre yakalama"
+            groups={matrixColumns.map((c) => ({ key: c.key, label: c.plain }))}
+            series={aiMethods.map((key) => ({ key, label: methods[key], color: modelColors[key] }))}
+            value={(group, s) => sources.data.rows?.[s.key]?.[group.key]?.recall ?? cellRates(sources.data.rows?.[s.key]?.[group.key]).recall} />
+        ) : <p className="muted">Veri türü karşılaştırması yok.</p>}
+      </Card>
+    </>
+  );
+}
 
-      <section className="panel">
-        <h2>Genel başarı</h2>
-        <p className="faint">Üç veri türü (sayılar, loglar, çağrı izleri) birlikte kullanıldığında · {sources.data.runs} arıza deneyi</p>
-        <div className="table-wrap"><table className="table compare">
-          <thead><tr>
-            <th>Model</th>
-            <th>Yakaladı<small>arızalı dakikaların kaçını buldu · yüksek iyi</small></th>
-            <th>Yanlış alarm<small>sağlıklı dakikada boşuna alarm · düşük iyi</small></th>
-            <th>Genel başarı<small>ikisinin dengesi · yüksek iyi</small></th>
-          </tr></thead>
-          <tbody>{aiMethods.map((model) => {
-            const recall = field(model, "Hepsi", "recall"), alarm = field(model, "Hepsi", "false_alarm_rate"), f1 = field(model, "Hepsi", "f1");
-            return (
-              <tr key={model}>
-                <th scope="row">{methods[model]}</th>
-                <td><Pct value={recall} best={recall === bestOf(aiMethods.map((m) => field(m, "Hepsi", "recall")))} /></td>
-                <td><Pct value={alarm} invert best={alarm === bestOf(aiMethods.map((m) => field(m, "Hepsi", "false_alarm_rate")), true)} /></td>
-                <td><Pct value={f1} best={f1 === bestOf(aiMethods.map((m) => field(m, "Hepsi", "f1")))} /></td>
-              </tr>
-            );
-          })}</tbody>
-        </table></div>
-      </section>
+function Winners({ data }) {
+  const rows = Object.fromEntries(aiMethods.map((k) => [k, data?.rows?.[k]?.Hepsi]));
+  const best = winners(rows, aiMethods);
+  return (
+    <Card title={best.length ? `Kazanan: ${best.map((k) => methods[k]).join(" + ")}` : "Berabere"} icon="crown" delay={1}
+      headExtra={<span className="faint">üç veri türü birlikte · denge puanına (F1) göre</span>}>
+      <div className="grid-3">
+        {aiMethods.map((key) => (
+          <div key={key} className={"winner" + (best.includes(key) ? " is-best" : "")}>
+            <p className="winner__name">{best.includes(key) && <Icon name="crown" size={18} />}{methods[key]}</p>
+            <div className="rings-row">
+              <Ring value={rows[key]?.recall ?? null} size={84} stroke={9} label={measures.recall.plain} />
+              <Ring value={rows[key]?.false_alarm_rate ?? null} invert size={84} stroke={9} label={measures.false_alarm_rate.plain} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
 
-      <section className="panel">
-        <h2>Hangi veriyle daha iyi?</h2>
-        <p className="faint">Her model önce tek bir veri türüyle, sonra üçüyle birlikte çalıştırıldı. Sayı, arızalı dakikaların kaçının yakalandığıdır.</p>
-        <div className="table-wrap"><table className="table compare">
-          <thead><tr><th>Veri</th>{aiMethods.map((model) => <th key={model}>{methods[model]}</th>)}</tr></thead>
-          <tbody>{matrixColumns.map((column) => {
-            const values = aiMethods.map((model) => field(model, column.key, "recall"));
-            const top = bestOf(values);
-            return (
-              <tr key={column.key}>
-                <th scope="row">{column.key === "Hepsi" ? "Üçü birlikte" : `Yalnız ${column.plain.toLowerCase()}`}</th>
-                {values.map((value, i) => <td key={aiMethods[i]}><Pct value={value} best={value === top} /></td>)}
-              </tr>
-            );
-          })}</tbody>
-        </table></div>
-      </section>
+function ScenarioCard({ report, go }) {
+  const [metric, setMetric] = useState("f1");
+  const { openModal } = useModal();
+  const invert = metric === "false_alarm_rate";
+  const conditions = Object.entries(report.conditions).sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
+  return (
+    <Card title="Senaryo senaryo sonuçlar" icon="grid" delay={2}
+      headExtra={<span className="grow" />}>
+      <Segmented label="Ölçüt" value={metric} onChange={setMetric} options={metricOptions} />
+      <HeatGrid label="Senaryo ve modele göre sonuç" rowHead="Senaryo" labelWidth="250px"
+        cols={[...aiMethods.map((key) => ({ key, label: methods[key] })), { key: "runs", label: "Tekrar" }]}
+        rows={conditions.map(([cond, cohorts]) => ({ key: cond, label: conditionTitle(cond, true), cohorts, service: cond.split(" / ")[0] }))}
+        onCell={(row) => openModal({ title: conditionTitle(row.key), icon: "grid", content: <ScenarioModal condition={row.key} go={go} />, wide: true })}
+        cell={(row, col) => {
+          const group = row.cohorts.including_one_class_svm;
+          if (col.key === "runs") return { tone: "empty", text: `${group.runs} kez`, title: `${row.label}: ${group.runs} tekrar` };
+          const normal = row.service === "normal";
+          const value = normal && metric !== "false_alarm_rate" ? null : group.methods[col.key]?.[metric] ?? null;
+          const t = toneOf(value, invert);
+          return { tone: value == null ? "empty" : t, icon: value == null ? null : toneIcon[t], text: value == null ? "—" : percentRound(value),
+            title: `${row.label} · ${col.label}: ${value == null ? (normal ? "arıza yok; yalnız yanlış alarm ölçülür" : "hesaplanamadı") : percent(value)}` };
+        }} />
+      <p className="faint">{invert ? "Yanlış alarmda düşük değer iyidir. " : ""}Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Satıra tıkla, ayrıntısını gör.</p>
+    </Card>
+  );
+}
 
-      {report.data && (
-        <details className="panel">
-          <summary><h2>Senaryo senaryo</h2><span className="faint">Hangi arıza türünde hangi model nasıl? (genel başarı)</span></summary>
-          <div className="table-wrap"><table className="table compare">
-            <thead><tr><th>Senaryo</th><th>Tekrar</th>{aiMethods.map((model) => <th key={model}>{methods[model]}</th>)}</tr></thead>
-            <tbody>{Object.entries(report.data.conditions).sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0])).map(([cond, cohorts]) => {
-              const group = cohorts.including_one_class_svm;
-              const normal = cond.startsWith("normal /");
-              const metric = normal ? "false_alarm_rate" : "f1";
-              const values = aiMethods.map((model) => group.methods[model]?.[metric] ?? null);
-              const top = bestOf(values, normal);
-              return (
-                <tr key={cond}>
-                  <th scope="row">{conditionTitle(cond, true)}{normal && <small>yanlış alarm (düşük iyi)</small>}</th>
-                  <td className="num">{group.runs} kez</td>
-                  {values.map((value, i) => <td key={aiMethods[i]}><Pct value={value} invert={normal} best={value === top} /></td>)}
-                </tr>
-              );
-            })}</tbody>
-          </table></div>
-        </details>
+function ScenarioModal({ condition, go }) {
+  const { completedCount, runs } = useStudy();
+  const { closeModal } = useModal();
+  const report = useReport(completedCount || null);
+  const group = report.data?.conditions?.[condition]?.including_one_class_svm;
+  if (!group) return <p className="muted">Yükleniyor…</p>;
+  const normal = condition.startsWith("normal /");
+  const list = (runs || []).filter((r) => group.run_ids?.includes(r.id));
+  const pick = (field) => aiMethods.map((key) => ({ key, label: methods[key], value: group.methods[key]?.[field] ?? null }));
+  return (
+    <>
+      <Points items={[
+        `${group.runs} kez tekrarlandı · ${group.common_windows}/${group.planned_labeled_windows} dakika her modelde ortak.`,
+        !normal && `${group.common_fault_windows} arızalı, ${group.common_control_windows} normal dakika.`,
+      ]} />
+      {!normal && <><h3 className="modal-sub">{measures.f1.plain}</h3><Bars showTone rows={pick("f1")} label="Denge puanı (F1)" /></>}
+      <h3 className="modal-sub">{measures.false_alarm_rate.plain} <small className="faint">(düşük iyi)</small></h3>
+      <Bars showTone invert rows={pick("false_alarm_rate")} label="Yanlış alarm" />
+      {!normal && (
+        <div className="facts">
+          {aiMethods.map((key) => <div className="fact" key={key}><small>{methods[key]} · ilk fark etme (medyan)</small>
+            <strong className="num">{duration(group.methods[key]?.median_detection_seconds)}</strong></div>)}
+        </div>
+      )}
+      {list.length > 0 && (
+        <>
+          <h3 className="modal-sub">Bu senaryonun deneyleri</h3>
+          <ul className="run-list">
+            {list.map((run) => (
+              <li key={run.id}><button type="button" className="run-list__item" onClick={() => closeModal(() => go(`sonuc/${run.id}`))}>
+                <ServiceBadge service={run.service} size={30} /><span className="grow"><strong>{formatDate(run.started_at)}</strong></span>
+                <Chip tone="good">Sonucu aç</Chip></button></li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );

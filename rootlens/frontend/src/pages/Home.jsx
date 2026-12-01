@@ -1,153 +1,203 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api";
-import { formatDate, number, percent } from "../lib/format";
-import { runLabel } from "../lib/labels";
-import { serviceCard, serviceCards } from "../lib/plain";
+import Bars from "../charts/Bars";
+import Donut from "../charts/Donut";
+import Ring from "../charts/Ring";
+import { useSources } from "../hooks/usePooled";
+import { answerFor, isNormalRun, stageCounts, visibleRuns } from "../lib/derive";
+import { formatDate, percent } from "../lib/format";
+import { measures, winners } from "../lib/grade";
+import { aiMethods, dataSources, methods, runLabel, serviceColors, serviceName, services } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import LogPanel from "./LogPanel";
-import SamplePanel from "./SamplePanel";
-import { LiveMetrics, LiveTraces } from "./LivePanel";
-import { experimentRange } from "./LogExplorer";
-import PeriodTable from "./PeriodTable";
-import { getSelectedRun, setSelectedRun } from "../lib/selected";
+import { Button, Card, Chip, EmptyState, LoadingCard, PageHead, Points } from "../ui";
+import Icon from "../ui/Icon";
+import { useModal } from "../ui/Modal";
+import { RunList, ServiceBadge, VerdictChip } from "./parts";
 
-const INJECTABLE = ["payment", "cart", "shipping", "ad"];
-const INFRA = ["flagd", "flagd-ui", "load-generator", "telemetry-docs"];
-const kinds = [["logs", "Loglar"], ["metrics", "Metrikler"], ["traces", "Çağrı izleri"]];
-const query = () => new URLSearchParams(location.hash.split("?")[1] || "");
-
-/** One service, one period at a time: a past experiment (healthy period next to the faulty one) or the live system. */
 export default function Home({ go }) {
-  const { runs } = useStudy();
-  const [service, setService] = useState(() => query().get("servis") || "payment");
-  const [kind, setKind] = useState("logs");
-  const [mode, setMode] = useState("run"); // "run" = a past experiment, "live" = the system right now
-  const [runId, setRunIdRaw] = useState(() => query().get("deney") || getSelectedRun());
-  const setRunId = (id) => { setSelectedRun(id); setRunIdRaw(id); };
-  const [detail, setDetail] = useState(null);
-  const [onlyBad, setOnlyBad] = useState(true);
-  const [live, setLive] = useState(null);
-
-  useEffect(() => {
-    if (mode !== "live") return undefined;
-    let alive = true;
-    const load = () => api.overview().then((d) => alive && setLive(d.services.find((item) => item.name === service) || false)).catch(() => alive && setLive(false));
-    setLive(null);
-    load();
-    const timer = setInterval(load, 15000);
-    return () => { alive = false; clearInterval(timer); };
-  }, [service, mode]);
-
-  // Opened from the menu with an experiment already selected elsewhere: show that experiment's service.
-  const askedService = useRef(!!query().get("servis"));
-  useEffect(() => {
-    if (askedService.current || !runs?.length) return;
-    askedService.current = true;
-    const chosen = runs.find((item) => item.id === getSelectedRun() && item.service !== "normal");
-    if (chosen) setService(chosen.service);
-  }, [runs]);
-
-  const info = serviceCard(service) || { key: service, name: service };
-  const mine = useMemo(() => (runs || []).filter((run) => run.phase === "complete" && run.service === service), [runs, service]);
-
-  // 2 = the fault produced failed requests, 1 = it did, but none are countable (slowdown), 0 = the fault never showed up.
-  // The run list refreshes in the background every few seconds; only a real change of the experiments restarts this check.
-  const [valid, setValid] = useState({});
-  const mineKey = mine.slice(0, 8).map((item) => item.id).join(",");
-  const [asked, setAsked] = useState("");
-  useEffect(() => {
-    let alive = true;
-    const ids = mineKey ? mineKey.split(",") : [];
-    Promise.all(ids.map((id) => api.faultStats(id).then((d) => [id, d.effective === false ? 0 : d.failed > 0 ? 2 : 1]).catch(() => [id, 1])))
-      .then((pairs) => { if (!alive) return; setValid((current) => ({ ...current, ...Object.fromEntries(pairs) })); setAsked(mineKey); });
-    return () => { alive = false; };
-  }, [mineKey]);
-  const deciding = mode === "run" && mine.length > 0 && !runId && asked !== mineKey;
-  const run = deciding ? null : mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === 2) || mine.find((item) => valid[item.id] === 1) || mine.find((item) => valid[item.id] !== 0) || mine[0] || null;
-  const pickService = (key) => { setService(key); setRunIdRaw(""); setValid({}); setAsked(""); setLive(null); };
-
-  useEffect(() => {
-    setDetail(null);
-    if (!run) return undefined;
-    let alive = true;
-    api.run(run.id).then((data) => alive && setDetail(data)).catch(() => {});
-    return () => { alive = false; };
-  }, [run?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const healthy = detail ? experimentRange(detail, "healthy") : null;
-  const fault = detail ? experimentRange(detail, "fault") : null;
-  const source = kind === "traces" ? "Jaeger" : "Prometheus";
-  const group = (keys) => serviceCards.filter((card) => keys.includes(card.key));
-  const shop = serviceCards.filter((card) => !INJECTABLE.includes(card.key) && !INFRA.includes(card.key));
-
+  const study = useStudy();
+  const { runs, loadingRuns } = study;
+  const visible = visibleRuns(runs || []);
   return (
     <>
-      <h1 className="page-title">Servisler</h1>
+      <PageHead title="Şu an durum ne?" text="RootLens'e tek bakış." />
+      <JourneyCard go={go} />
+      {loadingRuns ? <LoadingCard lines={3} /> : !visible.length ? (
+        <Card><EmptyState icon="flask" title="Henüz deney yok" text="İlk deneyi başlat; sonuçlar burada belirsin."
+          action={<Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go("deney")}>İlk deneyi başlat</Button>} /></Card>
+      ) : (
+        <>
+          <div className="grid-2">
+            <LastRunCard go={go} />
+            <ModelsCard go={go} />
+          </div>
+          <div className="grid-2">
+            <RunsPieCard go={go} />
+            <NextCard go={go} />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
 
-      <div className="toolbar">
-        <label className="picker">Servis
-        <select value={service} onChange={(event) => pickService(event.target.value)} aria-label="Servis">
-          <optgroup label="Arıza uygulanabilen">{group(INJECTABLE).map((card) => <option key={card.key} value={card.key}>{card.name}</option>)}</optgroup>
-          <optgroup label="Diğer servisler">{shop.map((card) => <option key={card.key} value={card.key}>{card.name}</option>)}</optgroup>
-          <optgroup label="Altyapı">{group(INFRA).map((card) => <option key={card.key} value={card.key}>{card.name}</option>)}</optgroup>
-        </select></label>
-        {mode === "run" && mine.length > 0 && (
-          <label className="picker">Geçmiş deney
-          <select value={run?.id || ""} onChange={(event) => setRunId(event.target.value)} aria-label="Geçmiş deney">
-            {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === 0 ? " · arıza doğrulanamadı" : ""}</option>)}
-          </select></label>
-        )}
-        <span className="grow" />
-        <div className="seg" role="group" aria-label="Dönem">
-          <button type="button" aria-pressed={mode === "run"} onClick={() => setMode("run")}>Geçmiş deney</button>
-          <button type="button" aria-pressed={mode === "live"} onClick={() => setMode("live")}>Canlı</button>
+function JourneyCard({ go }) {
+  const { dashboard, dashboardError } = useStudy();
+  const status = Object.fromEntries((dashboard?.sources || []).map((s) => [s.name, s.status]));
+  const connected = dataSources.filter((s) => status[s.key] === "connected").length;
+  const allLive = connected === dataSources.length;
+  const text = dashboardError ? "Analiz servisine ulaşılamıyor" : !dashboard ? "Kaynaklar kontrol ediliyor…"
+    : allLive ? `Veriler akıyor · ${connected}/3 kaynak bağlı` : `${connected}/3 kaynak bağlı · bazı veriler gelmiyor`;
+  return (
+    <Card title="Veri yolculuğu" icon="flow" onOpen={() => go("nasil")} hint="Nasıl çalışır?" className="journey">
+      <div className="journey__row" aria-label="Verinin yolu: mağaza, toplayıcı, üç depo, RootLens, sonuç">
+        <MiniNode icon="store" label="Mağaza" />
+        <MiniArrow live={!dashboardError} />
+        <MiniNode icon="funnel" label="Toplayıcı" />
+        <MiniArrow live={!dashboardError && connected > 0} />
+        <div className="journey__stores">
+          {dataSources.map((s) => {
+            const tone = status[s.key] === "connected" ? "good" : status[s.key] === "unavailable" ? "bad" : "none";
+            return <MiniNode key={s.key} icon={s.icon} label={s.plain} tone={tone} small />;
+          })}
+        </div>
+        <MiniArrow live={allLive} />
+        <MiniNode icon="brain" label="RootLens" accent />
+        <MiniArrow live={allLive} />
+        <MiniNode icon="target" label="Sonuç" />
+      </div>
+      <p className="journey__text"><span className={`status-dot ${dashboardError ? "bad" : allLive ? "good" : dashboard ? "mid" : "none"}`} />{text}</p>
+    </Card>
+  );
+}
+
+function MiniNode({ icon, label, tone, small, accent }) {
+  return (
+    <span className={`mini-node${small ? " mini-node--small" : ""}${accent ? " mini-node--accent" : ""}`}>
+      <span className="mini-node__icon"><Icon name={icon} size={small ? 16 : 20} />
+        {tone && <i className={`mini-node__dot tone-${tone}`} aria-label={tone === "good" ? "bağlı" : "bağlı değil"} />}</span>
+      <span>{label}</span>
+    </span>
+  );
+}
+
+function MiniArrow({ live }) {
+  return <span className={"mini-arrow" + (live ? " is-live" : "")} aria-hidden="true"><span /></span>;
+}
+
+function LastRunCard({ go }) {
+  const { resultRun: run, model, selectedId } = useStudy();
+  const title = selectedId ? "Seçili deney" : "Son deney";
+  if (!run) return <LoadingCard lines={2} />;
+  if (!run.result) return <Card title={title} icon="target" onOpen={() => go(`sonuc/${run.id}`)}><p className="muted">{runLabel(run, true)} · sonuç hazırlanıyor.</p></Card>;
+  const answer = answerFor(run, model, "");
+  const normal = isNormalRun(run);
+  return (
+    <Card title={title} icon="target" delay={1} onOpen={() => go(`sonuc/${run.id}`)} hint="Sonucu aç">
+      <div className="answer__main">
+        <ServiceBadge service={run.service} size={46} />
+        <div>
+          <p className="kicker">{runLabel(run, true)}</p>
+          <p className="faint">{formatDate(run.started_at)}</p>
         </div>
       </div>
-      {info.what && <p className="faint">{info.what}</p>}
-
-      {mode === "run" && run && !deciding && (
-        <section className="panel-plain" aria-label="Normal dönem ve arıza dönemi">
-          <header className="panel-plain__head"><h2>Normal dönem ve arıza dönemi</h2></header>
-          {detail ? <PeriodTable runId={run.id} service={service} healthy={healthy} fault={fault} /> : <p className="faint">Okunuyor…</p>}
-        </section>
-      )}
-
-      <div className="toolbar">
-        <nav className="kind-tabs" aria-label="Veri türü">
-          {kinds.map(([key, label]) => <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
-        </nav>
-        <span className="grow" />
-        {mode === "run" && (kind === "logs" || kind === "traces") && (
-          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Arıza döneminde yalnız hatalar</label>
-        )}
-        {mode === "run" && run && <button type="button" className="btn btn--sm" onClick={() => go("analiz/" + run.id)}>Analizi aç</button>}
+      <div className="stack-sm">
+        <p className="kicker">{normal ? "Arıza yoktu · en yüksek sapma" : "Arızanın kaynağı"}</p>
+        <div className="row">
+          <span className="big-sm">{answer.lead ? serviceName(answer.lead.service) : "Bulunamadı"}</span>
+          <VerdictChip verdict={answer.verdict} size="lg" />
+        </div>
+        <p className="faint">{methods[model]} modeline göre · deneyin son dakikası</p>
       </div>
+    </Card>
+  );
+}
 
-      {mode === "live" ? (
+function ModelsCard({ go }) {
+  const { completedCount } = useStudy();
+  const { openModal } = useModal();
+  const pooled = useSources(completedCount || null);
+  const rows = pooled.data?.rows || {};
+  const best = winners(Object.fromEntries(aiMethods.map((k) => [k, rows[k]?.Hepsi])), aiMethods);
+  return (
+    <Card title="Model karnesi" icon="brain" delay={2}
+      onOpen={() => openModal({ title: "Model karnesi", icon: "brain", content: <PooledModels go={go} /> })}>
+      {pooled.loading && !pooled.data ? <p className="muted">Hesaplanıyor…</p> : !pooled.data ? <p className="muted">Karşılaştırma için tamamlanmış arıza deneyi gerekli.</p> : (
         <>
-          <dl className="run-summary" aria-label="Canlı durum">
-            <div><dt><span className="live-tag">Canlı</span> durum</dt><dd>{live ? <span className={"status status--" + (live.state === "normal" ? "ok" : live.state === "hata var" ? "bad" : "warn")}>{live.state === "normal" ? "Sağlıklı" : live.state === "hata var" ? "Sorunlu" : "Veri yok"}</span> : "…"}</dd></div>
-            <div><dt>Hata oranı</dt><dd className="num">{live?.error_rate == null ? "—" : percent(live.error_rate)}</dd></div>
-            <div><dt>İstek/sn</dt><dd className="num">{live?.requests_per_second == null ? "—" : number(live.requests_per_second)}</dd></div>
-          </dl>
-          {kind === "logs" && <LogPanel title="Son 15 dakika" service={service} range={null} fallback={{ minutes: 15 }} empty="Son 15 dakikada kayıt yok." />}
-          {kind === "metrics" && <LiveMetrics service={service} />}
-          {kind === "traces" && <LiveTraces service={service} />}
+          <div className="rings-row">
+            {aiMethods.map((key) => (
+              <div key={key} className="rings-row__item">
+                {best.includes(key) && <span className="crown" title="En iyi"><Icon name="crown" size={16} /></span>}
+                <Ring value={rows[key]?.Hepsi?.recall ?? null} size={96} label={methods[key]}
+                  sub={`yanlış alarm ${percent(rows[key]?.Hepsi?.false_alarm_rate ?? null)}`} />
+              </div>
+            ))}
+          </div>
+          <p className="faint">{pooled.data.runs} arıza deneyinde arızalı dakikaları yakalama oranı.</p>
         </>
-      ) : deciding ? <p className="faint">Yükleniyor…</p>
-        : !mine.length ? <p className="faint">Bu servis için kayıtlı deney yok. <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Deney başlat →</button></p>
-        : kind === "logs" ? (
-          <div className="two-up">
-            <LogPanel title="Normal dönem" service={service} range={healthy} missing={!!detail && !healthy} empty="Bu dönemde bu servisten kayıt yok." />
-            <LogPanel title="Arıza dönemi" service={service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad} empty="Bu dönemde bu servisten kayıt yok." />
-          </div>
-        ) : (
-          <div className="two-up">
-            <SamplePanel title="Normal dönem" source={source} runId={run?.id} service={service} group="healthy" empty="Kayıt yok." />
-            <SamplePanel title="Arıza dönemi" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty="Kayıt yok." />
-          </div>
-        )}
-      {mode === "run" && run && valid[run.id] === 0 && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}
+      )}
+    </Card>
+  );
+}
+
+function PooledModels({ go }) {
+  const { completedCount } = useStudy();
+  const { closeModal } = useModal();
+  const pooled = useSources(completedCount || null);
+  const rows = pooled.data?.rows || {};
+  const pick = (field, invert) => aiMethods.map((key) => ({ key, label: methods[key], value: rows[key]?.Hepsi?.[field] ?? null }));
+  return (
+    <>
+      <Points items={[`${pooled.data?.runs ?? "—"} arıza deneyinin toplamı; üç veri türü birlikte.`, "Yanlış alarmda düşük değer iyidir."]} />
+      <h3 className="modal-sub">{measures.recall.plain}</h3>
+      <Bars showTone rows={pick("recall")} label="Yakalama" />
+      <h3 className="modal-sub">{measures.false_alarm_rate.plain}</h3>
+      <Bars showTone invert rows={pick("false_alarm_rate")} label="Yanlış alarm" />
+      <h3 className="modal-sub">{measures.f1.plain}</h3>
+      <Bars showTone rows={pick("f1")} label="Denge puanı (F1)" />
+      <div className="modal__foot"><Button variant="primary" iconRight="arrow-right" onClick={() => closeModal(() => go("karsilastirma"))}>Karşılaştırmaya git</Button></div>
     </>
+  );
+}
+
+function RunsPieCard({ go }) {
+  const { runs } = useStudy();
+  const { openModal, closeModal } = useModal();
+  const visible = visibleRuns(runs || []);
+  const counts = Object.keys(services).map((key) => ({
+    key, label: services[key], value: visible.filter((r) => r.service === key).length, color: serviceColors[key],
+  }));
+  const open = (service) => openModal({
+    title: `${services[service]} deneyleri`, icon: "calendar",
+    content: <RunList service={service} onPick={(id) => closeModal(() => go(`sonuc/${id}`))} />,
+  });
+  return (
+    <Card title="Hangi deneyler yapıldı?" icon="pie" delay={3}>
+      <Donut data={counts} centerLabel="deney" onSelect={open} label="Servise göre deney sayısı" />
+      <p className="faint">Bir dilime tıkla, o servisin deneylerini gör.</p>
+    </Card>
+  );
+}
+
+function NextCard({ go }) {
+  const { liveEntry, liveRun } = useStudy();
+  if (liveEntry) {
+    const counts = stageCounts(liveRun);
+    const value = counts.total ? counts.collected / counts.total : null;
+    return (
+      <Card title="Deney sürüyor" icon="pulse" delay={4} onOpen={() => go("deney")} hint="Deneye git">
+        <div className="next-live">
+          <Ring value={value} size={120} tone="accent" showTone={false} label={`${counts.collected}/${counts.total} dakika`} />
+          <div className="stack-sm">
+            <span className="big-sm">{services[liveEntry.service]}</span>
+            <Chip tone="mid" icon="pulse">{liveRun ? { baseline: "Normal öğreniliyor", ready: "Arıza bekleniyor", fault: "Arıza izleniyor" }[liveRun.phase] : "Yükleniyor"}</Chip>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <Card title="Yeni deney" icon="flask" delay={4} className="next-card">
+      <p className="lead">Bir servisi bilerek boz, RootLens bulabilecek mi gör.</p>
+      <Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go("deney")}>Yeni deney başlat</Button>
+    </Card>
   );
 }

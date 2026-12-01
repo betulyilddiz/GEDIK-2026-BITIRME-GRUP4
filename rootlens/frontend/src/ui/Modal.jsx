@@ -27,7 +27,7 @@ export function ModalProvider({ children }) {
     return () => window.removeEventListener("popstate", onPop);
   }, [finish]);
 
-  /** { title, icon, content, wide, side } — `side` opens a detail panel on the right;  opening while another popup is open replaces it. */
+  /** { title, icon, content, wide } — opening while another popup is open replaces it. */
   const openModal = useCallback((next) => {
     if (!isOpen.current) {
       history.pushState({ rootlensModal: true }, "");
@@ -63,7 +63,7 @@ function ModalHost({ modal, onClose }) {
   }, [modal]);
 
   return (
-    <dialog ref={dialog} className={"modal" + (modal?.side ? " modal--side" : modal?.wide ? " modal--wide" : "")} aria-labelledby="modal-title"
+    <dialog ref={dialog} className={"modal" + (modal?.wide ? " modal--wide" : "")} aria-labelledby="modal-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
       {modal && (

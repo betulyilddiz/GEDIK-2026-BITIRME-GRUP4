@@ -40,7 +40,7 @@ function Chat({ run }) {
   const [verified, setVerified] = useState(false);
   const [modelChoice, setModelChoice] = useState(() => { try { return localStorage.getItem("rootlens-explanation-model") || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } });
   const bottom = useRef(null);
-  const method = aiMethods.includes(model) && run?.result?.evaluation?.methods?.[model] ? model : "OneClassSVM";
+  const method = aiMethods.includes(model) && run?.result?.evaluation?.methods?.[model] ? model : "Autoencoder";
   const minute = run?.result?.time_buckets?.some((b) => b.window_start === windowStart) ? windowStart : "";
 
   useEffect(() => { try { sessionStorage.setItem("rootlens-chat-" + id, JSON.stringify(messages.slice(-20))); } catch { /* ignore */ } }, [id, messages]);

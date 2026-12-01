@@ -1,197 +1,133 @@
 import { useEffect, useState } from "react";
 import DotStrip from "../charts/DotStrip";
 import Ring from "../charts/Ring";
-import { api, links } from "../api";
+import { links } from "../api";
 import { stageCounts } from "../lib/derive";
 import { formatDate, formatTime } from "../lib/format";
-import { dataSources, faultTypes, presets, runLabel, serviceIcons, services } from "../lib/labels";
+import { dataSources, presets, runLabel, serviceIcons, services, variantIcons } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import { Banner, Button, Card, PageHead, Points } from "../ui";
-import { FaultExplainer } from "./parts";
-import QueuePanel, { LiveCounters } from "./QueuePanel";
-import { serviceCard } from "../lib/plain";
+import { Banner, Button, Card, Chip, LinkButton, PageHead, Points, Stepper } from "../ui";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
-import { RunFacts } from "./details";
 
+const steps = [{ label: "Hazırlık" }, { label: "Normali öğren" }, { label: "Arızayı aç" }, { label: "Sonuç" }];
 const IGNORED_FLAGS = ["loadGeneratorFloodHomepage", "emitRawPii"];
 
-const tabsDef = [["yeni", "Yeni deney"], ["calisan", "Çalışan deney"]];
-
-/** Four separate places: start one, watch the running one, look back, or let the queue run them. */
-export default function Experiment({ go, tab }) {
+export default function Experiment({ go }) {
   const { liveRun, liveEntry, finishedRun, issue } = useStudy();
-  const current = tabsDef.some(([key]) => key === tab) ? tab : liveEntry ? "calisan" : "yeni";
   const expired = !!liveRun?.integrity?.expired;
-  let body;
-  if (current === "yeni") {
-    body = liveEntry
-      ? <div className="empty-state"><p>Şu anda çalışan bir deney var. Yeni deney, çalışan bitince başlatılabilir.</p><Button variant="primary" onClick={() => go("deney/calisan")}>Çalışan deneye git</Button></div>
-      : <Setup stopped={finishedRun?.phase === "cancelled"} />;
-  } else if (current === "calisan") {
-    if (liveEntry && !liveRun) body = <p className="faint">Çalışan deney yükleniyor…</p>;
-    else if (liveRun && expired) body = <Expired run={liveRun} />;
-    else if (liveRun) body = <Running run={liveRun} />;
-    else if (finishedRun?.phase === "complete") body = <Finished run={finishedRun} go={go} />;
-    else body = <div className="empty-state"><p>Çalışan deney yok.</p><Button variant="primary" onClick={() => go("deney/yeni")}>Yeni deney</Button></div>;
-  } else if (current === "gecmis") {
-    body = <History go={go} />;
-  } else {
-    body = <QueuePanel />;
-  }
+  let view, current;
+  if (liveEntry && !liveRun) { view = <Card><p className="muted">Açık deney yükleniyor…</p></Card>; current = 1; }
+  else if (liveRun && expired) { view = <Expired run={liveRun} />; current = 0; }
+  else if (liveRun) { view = <Running run={liveRun} go={go} />; current = liveRun.phase === "baseline" ? 1 : 2; }
+  else if (finishedRun?.phase === "complete") { view = <Finished run={finishedRun} go={go} />; current = 3; }
+  else { view = <Setup stopped={finishedRun?.phase === "cancelled"} />; current = 0; }
   return (
     <>
-      <h1 className="page-title">Deney Laboratuvarı</h1>
+      <PageHead title="Yeni deney" text="Bir servisi boz, RootLens bulsun." />
+      <div className="card card--flat enter"><Stepper steps={steps} current={current} complete={current === 3} /></div>
       {issue && <Banner tone="bad">{issue}</Banner>}
-      <nav className="lab-tabs lab-tabs--mobile" role="tablist" aria-label="Deney">
-        {tabsDef.map(([key, label]) => (
-          <button type="button" role="tab" key={key} aria-selected={current === key} onClick={() => go("deney/" + key)}>{label}{key === "calisan" && liveEntry ? " ●" : ""}</button>
-        ))}
-      </nav>
-      {(current === "gecmis" || current === "kuyruk") && (
-        <button type="button" className="link-btn lab-back" onClick={() => go("deney")}>← {liveEntry ? "Çalışan deney" : "Yeni deney"}</button>
-      )}
-      {body}
+      {view}
     </>
-  );
-}
-
-/** Every finished experiment, newest first. Its records live on the service page; this only points there. */
-function History({ go }) {
-  const { runs } = useStudy();
-  const { openModal, closeModal } = useModal();
-  const [shown, setShown] = useState(15);
-  const list = (runs || []).filter((r) => r.phase === "complete" || (r.phase === "cancelled" && r.started_at));
-  if (!list.length) return <div className="empty-state"><p>Henüz deney yok.</p></div>;
-  return (
-    <div className="stack">
-      <div className="table-wrap"><table className="table">
-        <thead><tr><th>Deney</th><th>Başlangıç</th><th>Durum</th><th /></tr></thead>
-        <tbody>{list.slice(0, shown).map((r) => (
-          <tr key={r.id} className="is-click" tabIndex={0}
-            onClick={() => openModal({ title: runLabel(r), icon: "flask", side: true, content: <RunFacts run={r} go={go} close={closeModal} /> })}>
-            <th scope="row">{runLabel(r, true)}</th>
-            <td className="num">{formatDate(r.started_at)}</td>
-            <td>{r.phase === "complete" ? "Tamamlandı" : "Durduruldu"}</td>
-            <td className="row-actions"><Icon name="chevron-right" size={16} /></td>
-          </tr>
-        ))}</tbody>
-      </table></div>
-      {list.length > shown && <button type="button" className="link-btn" onClick={() => setShown(shown + 15)}>Daha fazla ({shown} / {list.length})</button>}
-    </div>
-  );
-}
-
-/** A plain vertical list: one choice, always visible, nothing hidden in a menu. */
-function ChoiceList({ label, items, value, onPick, disabled, pills }) {
-  return (
-    <ul className={"choice-list" + (pills ? " choice-list--pills" : "")} role="radiogroup" aria-label={label}>
-      {items.map((item) => (
-        <li key={item.key}>
-          <button type="button" role="radio" aria-checked={value === item.key} disabled={disabled} onClick={() => onPick(item.key)}>
-            <span className="choice-list__dot" aria-hidden="true" />
-            <span><strong>{item.label}</strong>{item.note && <small>{item.note}</small>}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const meaning = {
-  payment: { "25%": "Ödeme isteklerinin %25'i hata verir.", "50%": "Ödeme isteklerinin %50'si hata verir.", "100%": "Bütün ödeme istekleri hata verir.",
-    unreachable: "Ödeme servisi hiç yanıt vermez; bütün ödeme istekleri hata verir.", latency: "Ödeme istekleri 500 ms gecikir. Elle uygulanır, kuyruğa eklenemez." },
-  cart: { "25%": "Sepeti boşaltma isteklerinin %25'i hata verir.", "50%": "Sepeti boşaltma isteklerinin %50'si hata verir.", "100%": "Sepeti boşaltma isteklerinin hepsi hata verir." },
-  ad: { on: "Reklam isteklerinin yaklaşık %10'u hata verir.", highcpu: "Reklam servisi işlemciyi aşırı kullanır, yanıtlar yavaşlar." },
-  shipping: { "5sec": "ABD dışındaki siparişlerde kargo teklifi 5 sn gecikir.", "10sec": "ABD dışındaki siparişlerde kargo teklifi 10 sn gecikir." },
-  normal: { none: "Arıza uygulanmaz; sistemin normal hâli ölçülür." },
-};
-
-/** What the chosen fault means in one sentence, and how many real requests it touches (measured rate x fault duration x failing share). */
-function FaultMeaning({ service, variant }) {
-  const [impact, setImpact] = useState(null);
-  useEffect(() => {
-    setImpact(null);
-    let alive = true;
-    api.faultImpact(service, variant).then((d) => alive && setImpact(d)).catch(() => alive && setImpact({ countable: false }));
-    return () => { alive = false; };
-  }, [service, variant]);
-  const round = (n) => Math.max(0, Math.round(n));
-  return (
-    <div className="setup-meaning" aria-live="polite">
-      <p><b>{meaning[service]?.[variant] || ""}</b></p>
-      {impact?.countable && (
-        <p className="faint num">
-          Şu an dakikada ≈{round(impact.per_minute)} {impact.noun} geliyor. Arıza {impact.fault_minutes} dk sürer:
-          ≈{round(impact.requests)} istekten ≈{round(impact.affected)}'{round(impact.affected) === 1 ? "i" : "i"} bozulur.
-        </p>
-      )}
-    </div>
   );
 }
 
 function Setup({ stopped }) {
   const s = useStudy();
+  const { openModal } = useModal();
   const { service, variant } = s.form;
-  const [problem, setProblem] = useState("");
-  const [working, setWorking] = useState(false);
-  useEffect(() => {
-    const wanted = new URLSearchParams(location.hash.split("?")[1] || "").get("servis");
-    if (wanted && services[wanted]) s.setService(wanted);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The data check used to be a separate step; now it runs by itself when the button is pressed.
-  async function begin() {
-    setProblem(""); setWorking(true);
-    try {
-      const data = await s.check();
-      if (!data) return;
-      const target = data.targets?.[service];
-      const flags = (data.features?.active_flags || []).filter((f) => !IGNORED_FLAGS.includes(f.flag));
-      if (!target?.all_sources_observed) {
-        const missing = (target?.missing_sources || []).map((k) => dataSources.find((d) => d.key === k)?.plain || k).join(", ");
-        setProblem(`${services[service]} servisinden şu veri gelmiyor: ${missing || "hedef servis"}. Mağazanın çalıştığından emin ol, bir iki dakika sonra tekrar dene.`);
-        return;
-      }
-      if (flags.length) { setProblem("Önce açık arıza ayarlarını kapat: " + flags.map((f) => f.flag).join(", ")); return; }
-      await s.start();
-    } finally { setWorking(false); }
-  }
-
-  const variants = Object.entries(presets[service]?.variants || {});
+  const preset = presets[service];
+  const hasCheck = s.diagnostic && s.checkedService === service;
+  const target = hasCheck ? s.diagnostic.targets?.[service] : null;
+  const coverage = !!target?.all_sources_observed;
+  const activeFlags = (s.diagnostic?.features?.active_flags || []).filter((f) => !IGNORED_FLAGS.includes(f.flag));
+  const blocked = s.busy || !!s.liveEntry || s.checking || !coverage || activeFlags.length > 0;
   return (
     <>
-      {stopped && <Banner tone="mid">Son deney durduruldu. Yeni bir deney başlatabilirsin.</Banner>}
-      <section className="setup-card" aria-label="Yeni deney">
-        <h2>Yeni deney</h2>
-        <div className="setup-row">
-          <span className="setup-row__label">Servis</span>
-          <ChoiceList pills label="Servis" value={service} disabled={working || s.busy} onPick={s.setService}
-            items={Object.entries(services).map(([key, label]) => ({ key, label: key === "normal" ? "Arıza yok (kontrol)" : label }))} />
+      {stopped && <Banner tone="mid">Son deney durduruldu. Kaydı silinmedi; yeni bir deney başlatabilirsin.</Banner>}
+      <Card title="1. Hangi servisi bozalım?" icon="target" delay={1}>
+        <div className="tiles">
+          {Object.entries(services).map(([key, label]) => (
+            <button type="button" key={key} className="tile" aria-pressed={service === key} disabled={s.busy || s.checking}
+              onClick={() => s.setService(key)}>
+              <Icon name={serviceIcons[key]} size={30} />{label}
+              {key === "normal" && <small>arıza yok</small>}
+            </button>
+          ))}
         </div>
-        <div className="setup-row">
-          <span className="setup-row__label">Arıza türü</span>
-          {service === "normal"
-            ? <p className="faint">Arıza uygulanmaz; yanlış alarm oranı ölçülür.</p>
-            : <ChoiceList pills label="Arıza" value={variant} disabled={working || s.busy} onPick={s.setVariant} items={variants.map(([key, label]) => ({ key, label }))} />}
+      </Card>
+      {service !== "normal" && (
+        <Card title="2. Nasıl bozalım?" icon="bolt" delay={2} onOpen={() => openModal({ title: "Bu arıza ne yapar?", icon: "bolt", content: <p className="lead">{preset.note}</p> })} hint="Ne yapar?">
+          <div className="pick-row">
+            {Object.keys(preset.variants).map((key) => (
+              <button type="button" key={key} className="pick" aria-pressed={variant === key} disabled={s.busy} onClick={() => s.setVariant(key)}
+                title={preset.variants[key]}>
+                <Icon name={variantIcons[key] || "bolt"} size={16} />{preset.short[key]}
+              </button>
+            ))}
+          </div>
+          <p className="faint">{preset.variants[variant]}</p>
+        </Card>
+      )}
+      <Card title={`${service === "normal" ? 2 : 3}. Veri hazır mı?`} icon="gauge" delay={3}>
+        <div className="lights">
+          {dataSources.map((src, i) => {
+            const missing = target?.missing_sources?.includes(src.key);
+            const state = s.checking ? "checking" : !hasCheck ? "idle" : missing ? "bad" : "good";
+            return (
+              <div key={src.key} className={`light is-${state}`} style={{ "--i": i }}>
+                <span className="light__bulb"><Icon name={state === "good" ? "check" : state === "bad" ? "x" : src.icon} size={20} strokeWidth={state === "good" || state === "bad" ? 3 : 2} /></span>
+                <strong>{src.plain}</strong>
+                <small>{state === "good" ? "Geliyor" : state === "bad" ? "Gelmiyor" : state === "checking" ? "Bakılıyor…" : "Kontrol edilmedi"}</small>
+              </div>
+            );
+          })}
         </div>
-        <FaultMeaning service={service} variant={variant} />
-        {problem && <Banner tone="bad">{problem}</Banner>}
-        <div className="setup-foot">
-          <Button variant="primary" size="lg" icon="play" disabled={working || s.busy || !!s.liveEntry} onClick={begin}>
-            {working || s.busy ? "Hazırlanıyor…" : "Deneyi başlat"}
-          </Button>
+        {hasCheck && (coverage
+          ? (activeFlags.length ? <Banner tone="bad">Önce açık arıza ayarlarını kapat: {activeFlags.map((f) => f.flag).join(", ")}</Banner>
+            : <Banner tone="good">Veri hazır. Deneyi başlatabilirsin.</Banner>)
+          : <Banner tone="bad">Eksik veri: {target?.missing_sources?.map((k) => dataSources.find((d) => d.key === k)?.plain || k).join(", ") || "hedef servis"}. Yük üretecini ve kaynakları kontrol et, sonra tekrar dene.</Banner>)}
+        {hasCheck && !s.diagnostic.features?.reachable && <p className="faint">Arıza ayarları otomatik okunamadı. Başlamadan önce <a href={links.featureFlags} target="_blank" rel="noreferrer">arıza ayarları sayfasında</a> arızaların kapalı olduğunu doğrula.</p>}
+        {s.checking && <p className="faint">Son bir dakikanın verisine bakılıyor; bu bir dakikaya kadar sürebilir.</p>}
+        <div className="row">
+          <Button icon="search" disabled={s.checking || s.busy} onClick={s.check}>{s.checking ? "Kontrol ediliyor…" : hasCheck ? "Tekrar kontrol et" : "Kontrol et"}</Button>
+          <Button variant="ghost" icon="tune" onClick={() => openModal({ title: "Gelişmiş ayarlar", icon: "tune", content: <Advanced /> })}>Gelişmiş</Button>
         </div>
-      </section>
+      </Card>
+      <div className="start-row enter" style={{ "--delay": "calc(4 * var(--stagger))" }}>
+        <Button variant="primary" size="lg" icon="play" disabled={blocked} onClick={s.start}>
+          {s.busy ? "Başlatılıyor…" : "Deneyi başlat"}
+        </Button>
+        <span className="faint">{!hasCheck ? "Önce veriyi kontrol et." : blocked && !s.busy ? "Veri hazır olunca açılır." : `${services[service]} · ${service === "normal" ? "arıza yok" : preset.short[variant]}`}</span>
+      </div>
     </>
+  );
+}
+
+function Advanced() {
+  const s = useStudy();
+  return (
+    <div className="stack">
+      <label className="field">Yük etiketi
+        <select value={s.form.loadProfile} onChange={(e) => s.setLoadProfile(e.target.value)}>
+          <option value="normal">Normal yük</option>
+          <option value="high">Yüksek yük (manuel)</option>
+        </select>
+      </label>
+      <label className="field">Deney notu
+        <input value={s.form.note} maxLength={300} onChange={(e) => s.setNote(e.target.value)} placeholder="Not (isteğe bağlı)" />
+      </label>
+      <p className="faint">Yük etiketi operatör beyanıdır; yük üretecinin hızını değiştirmez.</p>
+    </div>
   );
 }
 
 function Expired({ run }) {
   const s = useStudy();
   return (
-    <Card title="Eski bir deney açık kalmış" icon="alert">
-      <p className="lead">{formatDate(run.started_at)} tarihinde başlayan deney tamamlanmamış. Yenisini başlatmak için önce bunu kapat. Kaydı silinmez.</p>
+    <Card title="Eski deney yeni ölçümü engelliyor" icon="alert">
+      <p className="lead">{formatDate(run.started_at)} tarihinde başlayan deney açık kalmış.</p>
+      <Points items={["Eski “normal” ölçümüyle bugünkü arızayı karşılaştırmayacağız.", "Kaydı silmeden kapat, sonra yeni deney başlat."]} />
       <Button variant="primary" disabled={s.busy} onClick={() => s.act(run.id, "stop")}>Eski deneyi kapat</Button>
     </Card>
   );
@@ -203,7 +139,7 @@ function useNow() {
   return now;
 }
 
-function Running({ run }) {
+function Running({ run, go }) {
   const s = useStudy();
   const { openModal, closeModal } = useModal();
   const now = useNow();
@@ -213,13 +149,13 @@ function Running({ run }) {
   const manual = run.configuration?.fault_variant === "latency";
   const last = run.windows.at(-1);
   const end = last ? new Date(last.start).getTime() + (run.window_seconds + run.ingestion_grace_seconds) * 1000 : null;
+  const transition = run.phase === "fault" && run.fault_start && now < new Date(run.fault_start).getTime();
   const remaining = end ? Math.max(0, Math.ceil((end - now) / 1000)) : 0;
-  const step = run.phase === "baseline" ? 1 : 2;
-  const headline = run.phase === "baseline" ? "Normal davranış ölçülüyor"
-    : run.phase === "ready" ? (ready ? "Şimdi arızayı açabilirsin" : "Veri eksik, deney durdurulmalı") : "Arıza açık, ölçülüyor";
-  const timing = run.phase === "ready" ? "Normal ölçüm bitti."
-    : remaining ? `Tahmini kalan süre ${Math.max(1, Math.ceil(remaining / 60))} dk · bitiş saati ${formatTime(new Date(end).toISOString())}` : "Ölçümler işleniyor…";
-
+  const headline = run.phase === "baseline" ? "Normal davranış öğreniliyor"
+    : run.phase === "ready" ? (ready ? "Hazır! Şimdi arızayı aç" : "Veri eksik") : "Arıza izleniyor";
+  const timing = run.phase === "ready" ? "Sıradaki adım: arızayı aç"
+    : transition ? `Geçiş süresi · arızalı ölçüm ${formatTime(run.fault_start)} başlar`
+      : remaining ? `Tahmini bitiş ${formatTime(new Date(end).toISOString())}` : "Ölçümler işleniyor";
   const confirmStop = () => openModal({
     title: "Deney durdurulsun mu?", icon: "stop",
     content: (
@@ -235,39 +171,51 @@ function Running({ run }) {
 
   return (
     <>
-      <Card className="running">
-        <p className="steps-inline">
-          <span className={step === 1 ? "is-now" : "is-done"}>1 · Normal ölçüm</span>
-          <Icon name="chevron-right" size={14} />
-          <span className={step === 2 ? "is-now" : ""}>2 · Arıza</span>
-          <Icon name="chevron-right" size={14} />
-          <span>3 · Sonuç</span>
-        </p>
+      <Card className="running" delay={1}>
         <div className="running__main">
-          <Ring value={counts.total ? counts.collected / counts.total : null} size={140} stroke={12} tone="accent" showTone={false} label={`${counts.collected}/${counts.total} dakika`} />
+          <Ring value={counts.total ? counts.collected / counts.total : null} size={170} stroke={14} tone="accent" showTone={false}
+            label={`${counts.collected}/${counts.total} dakika`} />
           <div className="stack">
-            <p className="kicker">{runLabel(run, true)}</p>
+            <div className="row"><Chip tone="accent" icon={serviceIcons[run.service]}>{runLabel(run, true)}</Chip><span className="live-dot" />canlı</div>
             <h2 className="big-sm">{headline}</h2>
             <p className="muted" role="status">{timing}</p>
-            <DotStrip windows={run.windows} legend={false} />
+            <DotStrip windows={run.windows} size="lg" />
           </div>
         </div>
-        {run.phase === "ready" && !ready && <Banner tone="bad">Eksik veri normal sayılmaz. Deneyi durdurup mağazanın çalıştığını kontrol et.</Banner>}
+        {run.phase === "ready" && !ready && <Banner tone="bad">Eksik veri normal sayılmaz. Deneyi durdurup kaynakları kontrol et.</Banner>}
         <div className="row">
           {run.phase === "ready" && ready && !manual && (
             <Button variant="primary" size="lg" icon="bolt" disabled={s.busy} onClick={() => s.act(run.id, "apply-fault")}>
-              {s.busy ? "Arıza doğrulanıyor…" : run.service === "normal" ? "Devam et" : "Arızayı aç"}
+              {s.busy ? "Arıza doğrulanıyor…" : run.service === "normal" ? "Arıza açmadan devam et" : "Arızayı aç"}
             </Button>
           )}
+          {run.result && <Button iconRight="arrow-right" onClick={() => go(`sonuc/${run.id}`)}>Ara sonuçları gör</Button>}
           <Button variant="ghost" icon="stop" disabled={s.busy} onClick={confirmStop}>Durdur</Button>
+          {run.phase === "ready" && run.flag && !manual && (
+            <Button variant="ghost" icon="info" onClick={() => openModal({ title: "Otomatik bağlantı çalışmıyorsa", icon: "tune", content: <ManualFlag run={run} /> })}>Elle uygulama</Button>
+          )}
         </div>
       </Card>
-      {run.fault_marked_at && <LiveCounters runId={run.id} remaining={remaining} />}
       {run.phase === "ready" && manual && <ManualLatency run={run} ready={ready} />}
-      {run.control && ["conflict", "retry"].includes(run.control.state) && <Banner tone="bad">{run.control.last_error || "Arıza ayarı kontrol ediliyor."}</Banner>}
+      {run.control && <ControlStatus control={run.control} />}
       {run.fault_marked_at && !run.control && (
-        <Banner tone="mid">Bu arızayı elle açtın. Bitince <a href={links.featureFlags} target="_blank" rel="noreferrer">arıza ayarları sayfasında</a> <code>{run.flag}</code> ayarını kapat.</Banner>
+        <Banner tone="mid">Bu arızayı elle açtın. Normale dönmek için <a href={links.featureFlags} target="_blank" rel="noreferrer">arıza ayarları sayfasında</a> <code>{run.flag}</code> ayarını kapat. Elle açılan arıza otomatik geri alınmaz.</Banner>
       )}
+    </>
+  );
+}
+
+function ManualFlag({ run }) {
+  const s = useStudy();
+  const { closeModal } = useModal();
+  return (
+    <>
+      <Points items={[
+        <><a href={links.featureFlags} target="_blank" rel="noreferrer">Arıza ayarları</a> sayfasını aç.</>,
+        <><code>{run.flag}</code> ayarını <strong>{run.configuration?.fault_variant}</strong> yap.</>,
+        "Yalnız ayarı gerçekten uyguladıktan sonra aşağıdaki düğmeye bas.",
+      ]} />
+      <div className="modal__foot"><Button variant="primary" disabled={s.busy} onClick={() => closeModal(() => s.act(run.id, "fault"))}>Arızayı elle uyguladım</Button></div>
     </>
   );
 }
@@ -275,29 +223,38 @@ function Running({ run }) {
 function ManualLatency({ run, ready }) {
   const s = useStudy();
   return (
-    <Card title="Ödeme yavaşlatmayı elle uygula" icon="clock">
-      <Points items={[
-        <>Proje klasöründe <code>ODEME-YAVASLAT.cmd</code> dosyasını çalıştır.</>,
-        "Pencerede “gecikme etkin” yazısını bekle.",
-        <>Aşağıdaki düğmeye bas. Deney bitince <code>ODEME-NORMAL.cmd</code> ile gecikmeyi kaldır.</>,
-      ]} />
+    <Card title="Ödeme yavaşlatmayı elle uygula" icon="clock" delay={2}>
+      <ol className="manual-steps">
+        <li><span>1</span><div>Proje klasöründe <code>ODEME-YAVASLAT.cmd</code> dosyasını çalıştır.</div></li>
+        <li><span>2</span><div>Pencerede “gecikme etkin” yazısını bekle.</div></li>
+        <li><span>3</span><div>Aşağıdaki düğmeye bas. Deney bitince <code>ODEME-NORMAL.cmd</code> ile gecikmeyi kaldır.</div></li>
+      </ol>
       <Button variant="primary" icon="check" disabled={s.busy || !ready} onClick={() => s.act(run.id, "fault")}>Gecikmeyi uyguladım</Button>
     </Card>
   );
 }
 
+function ControlStatus({ control }) {
+  if (control.state === "restored") return <Banner tone="good">Arızanın kapalı olduğu doğrulandı.</Banner>;
+  if (control.state === "applied") return <Banner tone="accent" icon="bolt">Arıza açık. Deney bitince veya durdurulunca geri alınacak.</Banner>;
+  if (["conflict", "retry"].includes(control.state)) return <Banner tone="bad">{control.last_error || "Arıza ayarı kontrol ediliyor."}</Banner>;
+  return <Banner tone="accent">{control.last_error || "Arıza ayarı kontrol ediliyor."}</Banner>;
+}
+
 function Finished({ run, go }) {
   const { clearFinished } = useStudy();
   return (
-    <Card className="finished">
+    <Card className="finished" delay={1}>
       <svg className="finished__check" viewBox="0 0 80 80" aria-hidden="true">
         <circle cx="40" cy="40" r="36" />
         <path d="M24 41 l11 11 l21 -24" pathLength="1" />
       </svg>
       <h2 className="big-sm">Deney tamamlandı</h2>
       <p className="muted">{runLabel(run)} · {formatDate(run.started_at)}</p>
+      {run.control?.state && run.control.state !== "restored" && <ControlStatus control={run.control} />}
       <div className="row" style={{ justifyContent: "center" }}>
-        <Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go("analiz/" + run.id)}>Analize bak</Button>
+        <Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go(`sonuc/${run.id}`)}>Sonucu gör</Button>
+        <LinkButton icon="download" href={links.exportRun(run.id)}>Veriyi indir</LinkButton>
         <Button variant="ghost" icon="refresh" onClick={clearFinished}>Yeni deney</Button>
       </div>
     </Card>

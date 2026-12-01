@@ -13,16 +13,18 @@
   flex-direction: column;
   gap: var(--s5);
   padding: var(--s6) var(--s3) var(--s4);
-  background: var(--surface);
+  background: rgba(9, 15, 29, .86);
   border-right: 1px solid var(--border);
+  backdrop-filter: blur(8px);
 }
 .brand { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2); }
 .brand__mark {
   display: grid; place-items: center;
   width: 36px; height: 36px;
   border-radius: 11px;
-  background: var(--accent);
-  color: var(--text-on-accent); font-weight: 800;
+  background: linear-gradient(135deg, #9cc1ff, var(--accent-strong) 60%, #724de4);
+  color: #fff; font-weight: 800;
+  box-shadow: 0 8px 22px rgba(74, 113, 230, .32);
 }
 .brand strong { display: block; font-size: 1.02rem; letter-spacing: -.01em; }
 .brand small { display: block; color: var(--text-3); font-size: var(--fs-xs); }

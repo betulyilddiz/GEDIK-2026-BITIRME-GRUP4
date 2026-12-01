@@ -8,9 +8,6 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/charts.css";
 import "./styles/pages.css";
-import "./styles/explorer.css";
-import "./styles/home.css";
-import "./styles/platform.css";
 
 // The Astronomy Shop panel and the local lab/preview panel share every component but use different APIs.
 const App = lazy(() => (isLab || isPreview ? import("./lab/LabApp") : import("./App")));

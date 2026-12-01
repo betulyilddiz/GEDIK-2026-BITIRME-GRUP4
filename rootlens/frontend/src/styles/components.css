@@ -6,12 +6,12 @@
   padding: var(--s5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
   box-shadow: var(--shadow);
   transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 .card--click { cursor: pointer; }
-.card--click:hover { border-color: var(--border-strong); box-shadow: var(--shadow-lift); }
+.card--click:hover { transform: translateY(-2px); border-color: var(--border-strong); box-shadow: var(--shadow-lift); }
 .card__head { display: flex; align-items: center; gap: var(--s2); min-height: 28px; }
 .card__head > svg { color: var(--accent); flex: none; }
 .card__title { font-size: var(--fs-md); font-weight: 650; letter-spacing: -.01em; }
@@ -54,7 +54,7 @@
 .btn:active:not(:disabled) { transform: translateY(0); }
 .btn:disabled { opacity: .5; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
-.btn--primary:hover:not(:disabled) { background: #93b8ff; border-color: #93b8ff; }
+.btn--primary:hover:not(:disabled) { background: #93b8ff; }
 .btn--ghost { background: transparent; border-color: transparent; color: var(--text-2); }
 .btn--ghost:hover:not(:disabled) { color: var(--text); background: var(--surface-2); border-color: var(--border); }
 .btn--danger { background: transparent; border-color: var(--bad); color: var(--text); }
@@ -289,9 +289,9 @@
 .table tbody th { font-weight: 600; }
 .table tbody tr:last-child > * { border-bottom: 0; }
 .table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.v-good { color: var(--good); }
-.v-mid { color: var(--mid); }
-.v-bad { color: var(--bad); }
+.v-good { color: #5fd77a; }
+.v-mid { color: #ffd067; }
+.v-bad { color: #ff8b8b; }
 .v-none { color: var(--text-3); }
 
 /* Detail page sections */
@@ -315,7 +315,7 @@ details.more[open] > summary { margin-bottom: var(--s3); }
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--border-strong);
-  background: var(--surface);
+  background: rgba(11, 20, 36, .96);
   box-shadow: var(--shadow);
   font-size: var(--fs-xs);
   color: var(--text);

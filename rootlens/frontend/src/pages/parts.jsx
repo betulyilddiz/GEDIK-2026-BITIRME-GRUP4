@@ -1,6 +1,6 @@
 import { visibleRuns } from "../lib/derive";
 import { formatDate } from "../lib/format";
-import { aiMethods, methods, phases, presets, runLabel, serviceColors, serviceIcons, serviceName, services, variantLabel } from "../lib/labels";
+import { aiMethods, methods, phases, runLabel, serviceColors, serviceIcons, serviceName, services } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { Banner, Chip, Segmented } from "../ui";
 import Icon from "../ui/Icon";
@@ -9,7 +9,7 @@ import { useModal } from "../ui/Modal";
 export function ModelPicker() {
   const { model, setModel } = useStudy();
   return (
-    <Segmented label="Model" value={aiMethods.includes(model) ? model : "OneClassSVM"} onChange={setModel}
+    <Segmented label="Model" value={aiMethods.includes(model) ? model : "Autoencoder"} onChange={setModel}
       options={aiMethods.map((key) => ({ value: key, label: methods[key] }))} />
   );
 }
@@ -111,53 +111,3 @@ export function serviceList(names) {
 }
 
 export const serviceLabel = (key) => services[key] || serviceName(key);
-
-const chanceFaults = {
-  payment: { flag: "paymentFailure", what: "ödeme isteğinde", fail: "ödeme reddedilir", error: "Payment request failed. Invalid token" },
-  cart: { flag: "cartFailure", what: "sepet boşaltma isteğinde", fail: "boşaltma başarısız olur", error: null },
-};
-
-/**
- * Explains what a fault setting does. For "n%" settings it draws 20 requests, n% of them red,
- * because the shop really does roll a die for every single request.
- */
-export function FaultExplainer({ service, variant, compact = false }) {
-  const info = chanceFaults[service];
-  const percent = /^(\d+)%$/.exec(variant || "");
-  if (!info || !percent) {
-    return (
-      <div className="fault-explain">
-        <p className="lead">{variantLabel(service, variant)}</p>
-        <p className="muted">{presets[service]?.note}</p>
-      </div>
-    );
-  }
-  const chance = Number(percent[1]);
-  const red = Math.round((chance / 100) * 20);
-  const always = chance >= 100;
-  return (
-    <div className="fault-explain">
-      {always
-        ? <p className="lead">Her {info.what} {info.fail}. <strong>İstisna yok</strong>: servis tamamen bozulmuş gibi davranır.</p>
-        : <p className="lead">Her {info.what} sunucu <strong>zar atar</strong>: %{chance} ihtimalle {info.fail}, kalan %{100 - chance} ihtimalle her şey normal çalışır.</p>}
-      <ul className="points">
-        {!always && <li><Icon name="info" size={16} /><span>Hangi isteğin hata alacağı <strong>rastgeledir</strong>; %{chance} ortalamadır. Bir dakikada biraz az, başka dakikada biraz çok hata çıkabilir.</span></li>}
-        {!compact && <li><Icon name="info" size={16} /><span>Kayıtlar bozulmaz. Servis çalışırken hata verir; hatalar sonra loglara ve çağrı izlerine yazılır, RootLens onları okur.</span></li>}
-        {!compact && <li><Icon name="tune" size={16} /><span>Sunucuda <code>{info.flag}</code> ayarı <code>{chance / 100}</code> yapılır; servis her istekte bu sayıya bakar.</span></li>}
-        {!compact && info.error && <li><Icon name="x" size={16} /><span>Hata mesajı: <code>{info.error}</code> (geçersiz kart anahtarı gibi bir müşteri hatası, sunucu çökmesi değil).</span></li>}
-      </ul>
-    </div>
-  );
-}
-
-
-/** One short line: what the fault does. */
-export function faultSentence(service, variant) {
-  const info = chanceFaults[service];
-  const match = /^(\d+)%$/.exec(variant || "");
-  if (info && match) {
-    const chance = Number(match[1]);
-    return chance >= 100 ? `her ${info.what} ${info.fail}` : `her ${info.what} rastgele %${chance} ihtimalle ${info.fail}`;
-  }
-  return (presets[service]?.variants?.[variant] || variant || "").replace(/^./, (c) => c.toLowerCase());
-}

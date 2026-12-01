@@ -46,7 +46,7 @@ function LineChart({ xLabels, series, max = 4, threshold = 1, thresholdLabel = "
               <text x={L - 8} y={y(v) + 4} textAnchor="end" className="line-chart__axis">{v}</text>
             </g>
           ))}
-          <text x={L + 6} y={y(threshold) - 6} className="line-chart__axis">{thresholdLabel} (1)</text>
+          <text x={W - R + 4} y={y(threshold) - 6} className="line-chart__axis">{thresholdLabel}</text>
           {xLabels.map((text, i) => (i % every === 0 || i === n - 1) && (
             <text key={i} x={x(i)} y={H - 9} textAnchor="middle" className={"line-chart__axis" + (i === selected ? " is-selected" : "")}>{text}</text>
           ))}

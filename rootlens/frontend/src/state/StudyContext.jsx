@@ -19,7 +19,7 @@ const summaryOf = (run) => ({
 });
 
 function readModel() {
-  try { return localStorage.getItem("rootlens-model") || "OneClassSVM"; } catch { return "OneClassSVM"; }
+  try { return localStorage.getItem("rootlens-model-v2") || "Autoencoder"; } catch { return "Autoencoder"; }
 }
 
 export function StudyProvider({ children }) {
@@ -115,8 +115,8 @@ export function StudyProvider({ children }) {
   const check = useCallback(async () => {
     const target = service;
     setChecking(true); setIssue("");
-    try { const data = await api.check(target); setDiagnostic(data); setCheckedService(target); return data; }
-    catch (error) { setIssue(error.message); return null; }
+    try { setDiagnostic(await api.check(target)); setCheckedService(target); }
+    catch (error) { setIssue(error.message); }
     finally { setChecking(false); }
   }, [service]);
 

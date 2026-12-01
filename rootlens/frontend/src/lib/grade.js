@@ -34,7 +34,7 @@ export const measures = {
     explain: (r) => (r ? `${r.tp} / ${r.tp + r.fp} alarm gerçekten arızaydı` : "Verilen alarmların ne kadarı doğru"),
   },
   f1: {
-    plain: "Genel başarı", tech: "F1", invert: false,
+    plain: "Denge puanı (F1)", tech: "F1", invert: false,
     question: "Genel olarak ne kadar iyi?",
     explain: () => "Yakalama ile alarm doğruluğunun dengesi",
   },

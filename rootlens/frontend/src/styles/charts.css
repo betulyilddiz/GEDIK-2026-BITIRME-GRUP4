@@ -167,10 +167,10 @@ button.heat__cell:hover { transform: scale(1.06); z-index: 1; }
 .smap__dot { fill: var(--tone); }
 .smap__name { fill: var(--text); font-size: 14px; font-weight: 650; font-family: var(--font); }
 .smap__state { fill: var(--text-2); font-size: 11.5px; font-weight: 600; font-family: var(--font); }
-.smap__state.tone-text-good { fill: var(--good); }
-.smap__state.tone-text-bad { fill: var(--bad); }
-.smap__state.tone-text-mid { fill: var(--mid); }
-.smap__state.tone-text-serious { fill: var(--serious); }
+.smap__state.tone-text-good { fill: #5fd77a; }
+.smap__state.tone-text-bad { fill: #ff8b8b; }
+.smap__state.tone-text-mid { fill: #ffd067; }
+.smap__state.tone-text-serious { fill: #ffad85; }
 .smap__state.tone-text-none { fill: var(--text-3); }
 
 /* Flow diagram */
@@ -232,7 +232,7 @@ button.flow-node:hover .flow-node__more { color: var(--accent); }
 .smap__src.is-missing rect { fill: none; stroke: var(--none); stroke-dasharray: 3 3; }
 .smap__src.is-missing text { fill: var(--text-3); }
 .smap__finding { fill: var(--text-2); font-size: 11px; font-family: var(--font); }
-.smap__finding.is-strange { fill: var(--bad); font-weight: 600; }
+.smap__finding.is-strange { fill: #ffb0a8; font-weight: 600; }
 .smap__legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
 .smap__pill { display: inline-block; width: 22px; height: 12px; border-radius: 6px; border: 1.5px solid var(--none); }
 .smap__pill.is-ok { background: var(--good-soft); border-color: var(--good); }

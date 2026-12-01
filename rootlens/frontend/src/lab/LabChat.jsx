@@ -28,7 +28,7 @@ function localAnswer(topic, run, model, windowStart) {
   }
   if (topic === "metrics") {
     const r = run.result.evaluation?.methods?.[model];
-    return r ? `${methods[model]}: genel başarı ${percent(r.f1)}, doğru servisi ilk sırada gösterme ${percent(r.top1)}, yanlış alarm ${percent(r.false_alarm_rate)}.` : "Bu model için ortak etiketli sonuç yok.";
+    return r ? `${methods[model]}: denge puanı (F1) ${percent(r.f1)}, doğru servisi ilk sırada gösterme ${percent(r.top1)}, yanlış alarm ${percent(r.false_alarm_rate)}.` : "Bu model için ortak etiketli sonuç yok.";
   }
   if (!lead) return "Bu dakikada tuhaflık eşiğini aşan bir servis bulunmadı.";
   if (answer.tied) return `Bu dakikada ${strange.join(" ve ")} tuhaf görüldü. İlk sıradaki adayların puanı eşit, tek bir kaynak öne çıkmadı.`;

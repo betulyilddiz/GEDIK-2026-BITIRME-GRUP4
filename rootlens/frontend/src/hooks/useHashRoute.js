@@ -14,17 +14,14 @@ export function navigate(path) {
 
 export function useHashRoute() {
   const [parts, setParts] = useState(parse);
-  const [hash, setHash] = useState(location.hash);
   useEffect(() => {
     const update = () => {
       setParts(parse());
-      setHash(location.hash);
       window.scrollTo({ top: 0 });
     };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
   const go = useCallback((path) => navigate(path), []);
-  // `hash` includes the query (?kaynak=...), so a link that only changes the filters still reopens the page.
-  return { parts, page: parts[0] || "", go, hash };
+  return { parts, page: parts[0] || "", go };
 }
