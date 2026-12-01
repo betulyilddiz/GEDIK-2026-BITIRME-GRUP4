@@ -253,8 +253,8 @@
 
 .section-title { margin: var(--s4) 0 var(--s2); font-size: var(--fs-md, 1.05rem); font-weight: 650; color: var(--text-2); }
 .svc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s4); }
-.svc-card { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: var(--s3); padding: var(--s5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.svc-card:hover, .svc-card:focus-visible { border-color: var(--accent); background: var(--surface-2); }
+.svc-card, .last-run { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: var(--s3); padding: var(--s5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.svc-card:hover, .svc-card:focus-visible, .last-run:hover, .last-run:focus-visible { border-color: var(--accent); background: var(--surface-2); }
 .svc-card__top { display: flex; align-items: center; gap: var(--s3); }
 .svc-card__top svg { color: var(--accent); }
 .svc-card__name { font-size: 1.2rem; font-weight: 650; }

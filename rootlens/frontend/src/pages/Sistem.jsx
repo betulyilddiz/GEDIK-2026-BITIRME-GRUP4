@@ -27,6 +27,21 @@ function ErrorDetail({ item, runs }) {
   );
 }
 
+function FaultTypes({ name, variants, go, close }) {
+  const items = Object.values(variants);
+  const to = (path) => close(() => go(path));
+  return (
+    <div className="stack">
+      <p className="plain-sentence">{nameOf[name] || name} servisine şu arızalar uygulanabilir:</p>
+      {items.length ? <ul className="plain-list">{items.map((label) => <li key={label}>{label}</li>)}</ul> : <p className="faint">Bu servis için arıza türü tanımlı değil.</p>}
+      <div className="row-actions">
+        <button type="button" className="btn btn--sm" onClick={() => to("servis?servis=" + name)}>Kayıtları gör</button>
+        <button type="button" className="btn btn--sm" onClick={() => to("deney?servis=" + name)}>Deney başlat</button>
+      </div>
+    </div>
+  );
+}
+
 /** Overview: four counts, then every real service with its state and the faults that can be applied to it. */
 export default function Sistem({ go }) {
   const { runs, liveEntry } = useStudy();
@@ -66,6 +81,7 @@ export default function Sistem({ go }) {
   const count = (name) => data.services.filter((s) => s.state === name).length;
   const injectable = ["payment", "cart", "shipping", "ad"];
   const byName = Object.fromEntries(data.services.map((s) => [s.name, s]));
+  const lastRun = (runs || []).find((run) => run.phase === "complete" && run.service !== "normal");
   const others = rows.filter((s) => !injectable.includes(s.name));
 
   return (
@@ -95,7 +111,7 @@ export default function Sistem({ go }) {
           const s = byName[name];
           const kinds = Object.keys(faults[name]?.variants || {}).length;
           return (
-            <button type="button" key={name} className="svc-card" onClick={() => go("servis?servis=" + name)}>
+            <button type="button" key={name} className="svc-card" onClick={() => openModal({ title: nameOf[name] || name, icon: serviceIcons[name] || "layers", side: true, content: <FaultTypes name={name} variants={faults[name]?.variants || {}} go={go} close={closeModal} /> })}>
               <span className="svc-card__top"><Icon name={serviceIcons[name] || "layers"} size={22} /><span className="svc-card__name">{nameOf[name] || name}</span></span>
               <span className={"status status--" + stateTone(s.state)}>{stateWord(s.state)}{s.state === "hata var" && s.error_rate != null ? ` · %${Math.round(s.error_rate * 1000) / 10}` : ""}</span>
               <span className="svc-card__foot"><span>{kinds ? `${kinds} arıza türü` : ""}{liveEntry?.service === name ? " · deneniyor" : ""}</span><span>İncele →</span></span>
@@ -103,6 +119,16 @@ export default function Sistem({ go }) {
           );
         })}
       </section>
+
+      {lastRun && (
+        <>
+          <h2 className="section-title">Son deney</h2>
+          <button type="button" className="last-run" onClick={() => go("analiz/" + lastRun.id)}>
+            <span className="svc-card__top"><Icon name="flask" size={22} /><span className="svc-card__name">{runLabel(lastRun, true)}</span></span>
+            <span className="svc-card__foot"><span className="num">{formatTime(lastRun.completed_at || lastRun.started_at)}</span><span>Yapay zekâ analizini aç →</span></span>
+          </button>
+        </>
+      )}
 
       <h2 className="section-title">Diğer servisler</h2>
       <section className="chips" aria-label="Diğer servisler">

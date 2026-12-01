@@ -106,6 +106,9 @@ with sync_playwright() as p:
 
     # 2) A service: one picker, past experiment picker, three tabs, healthy period next to the faulty one
     page.locator(".svc-card", has_text="Ödeme").click()
+    page.wait_for_selector(".modal--side", timeout=10000)
+    check("genel · servis kartı arıza türlerini sağ panelde açıyor", page.locator(".modal--side li").count() >= 3 and page.get_by_role("button", name="Deney başlat").count() == 1)
+    page.get_by_role("button", name="Kayıtları gör").click()
     page.wait_for_selector(".logline", timeout=30000)
     check("servis · tek servis seçimi (19+ servis)", page.locator("select[aria-label='Servis'] option").count() >= 19)
     check("servis · geçmiş deney seçimi", page.locator("select[aria-label='Geçmiş deney']").count() == 1)
