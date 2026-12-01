@@ -332,3 +332,14 @@
 .result-card__rows dd { margin: 0; }
 @media (max-width: 760px) { .result-card__rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .card-stat > .btn { justify-self: start; margin-top: var(--s2); }
+
+/* Normal vs fault table must fit a phone without sideways scrolling */
+.period-table { width: 100%; table-layout: fixed; }
+.period-table th:first-child { width: 34%; }
+@media (max-width: 760px) {
+  .period-table th, .period-table td { padding: 8px 6px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .period-table thead th { font-size: var(--fs-xs); }
+  .toolbar .picker { width: 100%; }
+  .toolbar .picker select { max-width: 100%; width: 100%; }
+}
+.period-table.table { min-width: 0; }
