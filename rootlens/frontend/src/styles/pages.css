@@ -72,7 +72,7 @@
 @media (max-width: 1020px) { .results-top { grid-template-columns: minmax(0, 1fr); } }
 .results-actions { justify-content: flex-end; }
 
-.story { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
 .story__step { position: relative; animation: enter-up var(--t) var(--ease) both; animation-delay: calc(var(--i) * 90ms); }
 .story__step:not(:last-child)::after {
   content: ""; position: absolute; top: 50%; right: calc(-1 * var(--s3)); width: var(--s3); height: 2px; background: var(--border-strong);

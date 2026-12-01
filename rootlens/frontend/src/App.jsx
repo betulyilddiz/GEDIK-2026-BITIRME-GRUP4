@@ -78,7 +78,7 @@ function Shell() {
         <div className="main__inner">
           <div className="mobile-top"><Brand /><SourcePill onClick={() => go("nasil")} compact /></div>
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
-          {live && page !== "deney" && (
+          {live && page !== "deney" && page !== "" && (
             <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
               {services[live.service] || live.service} deneyi arka planda sürüyor.
             </Banner>

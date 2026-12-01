@@ -48,6 +48,7 @@ export const api = {
   runs: (signal) => request("/study/runs", { signal }),
   run: (id, signal) => request("/study/runs/" + id, { signal }),
   report: () => request("/study/report"),
+  faultStats: (id) => request(`/study/runs/${id}/fault-stats`),
   sources: () => request("/study/sources"),
   check: (service) => request("/system/check?service=" + encodeURIComponent(service)),
   start: (body) => request("/study/runs", json(body)),

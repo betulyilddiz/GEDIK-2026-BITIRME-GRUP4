@@ -4,9 +4,9 @@ import Donut from "../charts/Donut";
 import HeatGrid from "../charts/HeatGrid";
 import Ring from "../charts/Ring";
 import ServiceMap from "../charts/ServiceMap";
-import { links } from "../api";
+import { api, links } from "../api";
 import { alarmSlices, answerFor, heatData, isNormalRun, mapData, story, windowState } from "../lib/derive";
-import { formatClock, formatDate, number } from "../lib/format";
+import { formatClock, formatDate, number, percent, signalValue } from "../lib/format";
 import { cellRates, gradeModel, measures } from "../lib/grade";
 import { aiMethods, matrixColumns, methods, runLabel, serviceName } from "../lib/labels";
 import { AlarmModal, MinuteModal, ModelModal, ServiceModal, SourcesModal, StoryModal } from "../modals/ResultModals";
@@ -50,21 +50,19 @@ export function ResultBody({ run, go, lab = false }) {
 
   return (
     <>
-      <StoryStrip steps={steps} normal={normal} onOpen={(key, title) => openModal({ title, icon: "flow", content: <StoryModal step={key} /> })} />
+      <Card title={normal ? "Yanlış alarm var mı?" : "Sonuç ve kanıt"} icon="search" delay={2}>
+        <Answer run={run} answer={answer} normal={normal} model={model} onService={openService} go={go} lab={lab} />
+      </Card>
+
+      <StoryStrip steps={steps.filter((s) => s.key !== "found")} normal={normal} onOpen={(key, title) => openModal({ title, icon: "flow", content: <StoryModal step={key} /> })} />
 
       <Card title="Bu sonuç nereden geldi?" icon="flow" delay={1} headExtra={<span className="faint">Veriden sonuca, bu deneyin gerçek sayılarıyla · kutulara tıkla</span>}>
         <RunJourney go={go} embedded />
       </Card>
 
-      <div className="results-top">
-        <Card title={normal ? "Yanlış alarm var mı?" : "Arızanın kaynağı"} icon="search" delay={2}
-          onOpen={answer.lead ? () => openService(answer.lead.service) : undefined}>
-          <Answer run={run} answer={answer} normal={normal} onService={openService} />
-        </Card>
-        <Card title="Alarmlar nasıldı?" icon="pie" delay={3} onOpen={() => openModal({ title: "Alarmlar nasıldı?", icon: "pie", content: <AlarmModal modelKey={model} /> })}>
-          <Donut data={alarmSlices(run.result.evaluation.methods[model])} size={170} thickness={26} centerLabel="dakika" label="Alarm sonuçları" />
-        </Card>
-      </div>
+      <Card title="Alarmlar nasıldı?" icon="pie" delay={3} onOpen={() => openModal({ title: "Alarmlar nasıldı?", icon: "pie", content: <AlarmModal modelKey={model} /> })}>
+        <Donut data={alarmSlices(run.result.evaluation.methods[model])} size={170} thickness={26} centerLabel="dakika" label="Alarm sonuçları" />
+      </Card>
 
       <Card title="Servis haritası" icon="map" delay={4}
         headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · bir servise tıkla</span>}>
@@ -93,7 +91,6 @@ export function ResultBody({ run, go, lab = false }) {
 
       <div className="row results-actions">
         <Button icon="chat" onClick={() => go("asistan")}>Asistana sor</Button>
-        {!lab && <Button icon="doc" onClick={() => go(recordsLink(run.id))}>Ham kayıtlar</Button>}
         <Button variant="primary" iconRight="arrow-right" onClick={() => go(`sonuc/${run.id}/ayrinti`)}>Tüm ayrıntılar</Button>
         {!lab && <LinkButton icon="download" href={links.exportRun(run.id)}>Veriyi indir</LinkButton>}
       </div>
@@ -130,8 +127,34 @@ function VerdictIcon({ verdict }) {
   return <Icon name={icon} size={16} strokeWidth={3} className={`tone-text-${tone}`} title={word} />;
 }
 
-function Answer({ run, answer, normal, onService }) {
+/** The strongest real measurement behind the answer: failed-call rate before and during the fault, else the model's top deviating signal. */
+function useEvidence(run, answer, model, normal) {
+  const [stats, setStats] = useState(undefined);
+  useEffect(() => {
+    setStats(undefined);
+    if (normal || !run?.id) return undefined;
+    let alive = true;
+    api.faultStats(run.id).then((d) => alive && setStats(d)).catch(() => alive && setStats(null));
+    return () => { alive = false; };
+  }, [run?.id, normal]);
+  if (normal) return null;
+  if (stats === undefined) return { loading: true };
+  if (stats && stats.observed_rate != null && stats.control_rate != null && stats.observed_rate > stats.control_rate) {
+    return { text: <>{serviceName(run.service)}: hatalı çağrı oranı normalde <b>{percent(stats.control_rate)}</b>, arıza sırasında <b>{percent(stats.observed_rate)}</b> ({stats.failed} / {stats.requests} çağrı).</> };
+  }
+  const leadService = answer.lead?.service;
+  const window = (run.result?.windows || []).find((w) => leadService && w.service === leadService && w.window_start === answer.bucket?.window_start);
+  const feature = window?.explain?.[model]?.features?.[0];
+  if (feature && answer.verdict === "right" && Math.abs(feature.value - feature.typical) > 0.1 * Math.max(Math.abs(feature.typical), 1e-9)) {
+    return { text: <>{serviceName(leadService)}: “{feature.name}” normalde <b>{signalValue(feature.name, feature.typical)}</b> iken <b>{signalValue(feature.name, feature.value)}</b> oldu.</> };
+  }
+  return { text: "Bu deneyde tek bir güçlü ölçüm kanıtı bulunamadı; puan hesabına bak." };
+}
+
+function Answer({ run, answer, normal, model, onService, go, lab }) {
+  const { openModal } = useModal();
   const { lead, candidates, verdict } = answer;
+  const evidence = useEvidence(run, answer, model, normal);
   if (!lead) return <p className="lead">Bu dakikada tuhaflık gösteren servis yok.</p>;
   const rest = candidates.slice(1, 3);
   return (
@@ -139,7 +162,7 @@ function Answer({ run, answer, normal, onService }) {
       <div className="answer__main">
         <ServiceBadge service={lead.service} size={54} />
         <div>
-          <p className="kicker">{normal ? "En yüksek sapma" : answer.tied ? "Eşit puanlı ilk aday" : "En olası kaynak"}</p>
+          <p className="kicker">{normal ? "En yüksek sapma" : answer.tied ? "Eşit puanlı ilk aday: kesin kaynak yok" : "Model şu servisi işaretledi"}</p>
           <p className="big-sm">{serviceName(lead.service)}</p>
         </div>
       </div>
@@ -147,9 +170,22 @@ function Answer({ run, answer, normal, onService }) {
         {verdict === "wrong" && <span className="faint">Bozulan servis: {serviceName(answer.expected)}</span>}
         {normal && <span className="faint">Bu deneyde hiçbir servis bozulmadı.</span>}
       </div>
+      {!normal && (
+        <div className="stack-sm">
+          <p className="kicker">Destekleyen gerçek ölçüm</p>
+          <p>{evidence?.loading ? "Okunuyor…" : evidence?.text}</p>
+        </div>
+      )}
+      <div className="row">
+        <Button size="sm" onClick={() => openModal({ title: `${serviceName(lead.service)} · puan hesabı`, icon: "target", content: <ServiceModal service={lead.service} />, wide: true })}>Puan hesabı</Button>
+        {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Ham kayıtlar</Button>}
+      </div>
       {rest.length > 0 && (
-        <Bars format={number} max={candidates[0].rank_score || 1} label="Diğer adaylar" onSelect={onService}
-          rows={rest.map((c, i) => ({ key: c.service, label: `${i + 2}. ${serviceName(c.service)}`, value: c.rank_score, tone: "none" }))} />
+        <details className="fold">
+          <summary>Diğer adaylar</summary>
+          <Bars format={number} max={candidates[0].rank_score || 1} label="Diğer adaylar" onSelect={onService}
+            rows={rest.map((c, i) => ({ key: c.service, label: `${i + 2}. ${serviceName(c.service)}`, value: c.rank_score, tone: "none" }))} />
+        </details>
       )}
       <p className="faint">{runLabel(run, true)} · {formatDate(run.started_at)}</p>
     </div>

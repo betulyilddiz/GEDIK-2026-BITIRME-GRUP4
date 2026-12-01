@@ -13,7 +13,8 @@ import { useModal } from "../ui/Modal";
 import { ServiceBadge } from "./parts";
 
 const metricOptions = [
-  { value: "f1", label: "Arızayı bulma" },
+  { value: "recall", label: "Arızayı yakalama" },
+  { value: "f1", label: "Denge puanı (F1)" },
   { value: "false_alarm_rate", label: "Yanlış alarm" },
   { value: "top1", label: "Doğru servis" },
 ];
@@ -61,6 +62,7 @@ function Winners({ data }) {
             <div className="rings-row">
               <Ring value={rows[key]?.recall ?? null} size={84} stroke={9} label={measures.recall.plain} />
               <Ring value={rows[key]?.false_alarm_rate ?? null} invert size={84} stroke={9} label={measures.false_alarm_rate.plain} />
+              <Ring value={rows[key]?.f1 ?? null} size={84} stroke={9} label="Denge puanı (F1)" />
             </div>
           </div>
         ))}
@@ -70,7 +72,7 @@ function Winners({ data }) {
 }
 
 function ScenarioCard({ report, go }) {
-  const [metric, setMetric] = useState("f1");
+  const [metric, setMetric] = useState("recall");
   const { openModal } = useModal();
   const invert = metric === "false_alarm_rate";
   const conditions = Object.entries(report.conditions).sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
