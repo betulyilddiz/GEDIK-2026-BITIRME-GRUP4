@@ -354,3 +354,18 @@
 .recent li button:hover, .recent li button:focus-visible { background: var(--surface-2); }
 .recent li small { color: var(--text-3); }
 @media (max-width: 1100px) { .lab-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* Experiment setup: one calm card, choices as pills */
+.setup-card { display: grid; gap: var(--s5); padding: var(--s6, 28px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.setup-card h2 { margin: 0; font-size: 1.15rem; }
+.setup-row { display: grid; gap: var(--s2); }
+.setup-row__label { color: var(--text-3); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.choice-list--pills { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.choice-list--pills li { display: contents; }
+.choice-list--pills button { width: auto; padding: 9px 18px; border-radius: 999px; }
+.choice-list--pills .choice-list__dot { display: none; }
+.choice-list--pills button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent); }
+.choice-list--pills button[aria-checked="true"] strong { color: inherit; }
+.setup-how summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); }
+.setup-how { display: grid; gap: var(--s3); }
+.setup-foot { display: flex; justify-content: flex-end; padding-top: var(--s4); border-top: 1px solid var(--border); }

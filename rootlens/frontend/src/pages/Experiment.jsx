@@ -16,7 +16,7 @@ import { RunFacts } from "./details";
 
 const IGNORED_FLAGS = ["loadGeneratorFloodHomepage", "emitRawPii"];
 
-const tabsDef = [["yeni", "Yeni deney"], ["calisan", "Çalışan deney"], ["gecmis", "Geçmiş deneyler"], ["kuyruk", "Otomatik kuyruk"]];
+const tabsDef = [["yeni", "Yeni deney"], ["calisan", "Çalışan deney"], ["gecmis", "Geçmiş deneyler"]];
 
 /** Four separate places: start one, watch the running one, look back, or let the queue run them. */
 export default function Experiment({ go, tab }) {
@@ -108,9 +108,9 @@ function History({ go }) {
 }
 
 /** A plain vertical list: one choice, always visible, nothing hidden in a menu. */
-function ChoiceList({ label, items, value, onPick, disabled }) {
+function ChoiceList({ label, items, value, onPick, disabled, pills }) {
   return (
-    <ul className="choice-list" role="radiogroup" aria-label={label}>
+    <ul className={"choice-list" + (pills ? " choice-list--pills" : "")} role="radiogroup" aria-label={label}>
       {items.map((item) => (
         <li key={item.key}>
           <button type="button" role="radio" aria-checked={value === item.key} disabled={disabled} onClick={() => onPick(item.key)}>
@@ -155,27 +155,32 @@ function Setup({ stopped }) {
   return (
     <>
       {stopped && <Banner tone="mid">Son deney durduruldu. Yeni bir deney başlatabilirsin.</Banner>}
-      <div className="steps3">
-        <section className="step-col">
-          <h2><span>1</span>Servis</h2>
-          <ChoiceList label="Servis" value={service} disabled={working || s.busy} onPick={s.setService}
+      <section className="setup-card" aria-label="Yeni deney">
+        <h2>Yeni deney</h2>
+        <div className="setup-row">
+          <span className="setup-row__label">Servis</span>
+          <ChoiceList pills label="Servis" value={service} disabled={working || s.busy} onPick={s.setService}
             items={Object.entries(services).map(([key, label]) => ({ key, label: key === "normal" ? "Arıza yok (kontrol)" : label }))} />
-        </section>
-        <section className="step-col">
-          <h2><span>2</span>Arıza</h2>
+        </div>
+        <div className="setup-row">
+          <span className="setup-row__label">Arıza türü</span>
           {service === "normal"
-            ? <p className="faint">Arıza uygulanmaz; boşuna alarm oranı ölçülür.</p>
-            : <ChoiceList label="Arıza" value={variant} disabled={working || s.busy} onPick={s.setVariant} items={variants.map(([key, label]) => ({ key, label }))} />}
-        </section>
-        <section className="step-col">
-          <h2><span>3</span>Başlat</h2>
-          {service !== "normal" && <FaultExplainer service={service} variant={variant} compact />}
-          {problem && <Banner tone="bad">{problem}</Banner>}
+            ? <p className="faint">Arıza uygulanmaz; yanlış alarm oranı ölçülür.</p>
+            : <ChoiceList pills label="Arıza" value={variant} disabled={working || s.busy} onPick={s.setVariant} items={variants.map(([key, label]) => ({ key, label }))} />}
+        </div>
+        {service !== "normal" && (
+          <details className="setup-how">
+            <summary>Bu arıza nasıl uygulanır?</summary>
+            <FaultExplainer service={service} variant={variant} compact />
+          </details>
+        )}
+        {problem && <Banner tone="bad">{problem}</Banner>}
+        <div className="setup-foot">
           <Button variant="primary" size="lg" icon="play" disabled={working || s.busy || !!s.liveEntry} onClick={begin}>
             {working || s.busy ? "Hazırlanıyor…" : "Deneyi başlat"}
           </Button>
-        </section>
-      </div>
+        </div>
+      </section>
     </>
   );
 }

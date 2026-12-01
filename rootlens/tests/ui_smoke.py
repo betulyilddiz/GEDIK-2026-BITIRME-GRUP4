@@ -120,13 +120,13 @@ with sync_playwright() as p:
     # 3) Experiment lab: running/new form first; history and queue one click away in the side menu
     page.goto(UI + "/#/deney")
     page.wait_for_timeout(4000)
-    check("deney · geçmiş deneyler sağ sütunda, kuyruk sol menüde", page.locator(".recent li").count() >= 1 and page.locator(".nav__sub").count() == 1 and page.locator(".nav__item").count() == 4)
+    check("deney · geçmiş deneyler sağ sütunda, kuyruk menüde yok", page.locator(".recent li").count() >= 1 and page.locator(".nav__sub").count() == 0 and page.locator(".nav__item").count() == 4)
     if live_now:
         check("deney · çalışan deneyin aşaması ve kalan süre doğrudan görünüyor", page.get_by_text("kalan süre").count() >= 1 or page.get_by_text("Kalan süre").count() >= 1)
     page.goto(UI + "/#/deney/yeni")
     page.wait_for_timeout(800)
     if not live_now:
-        check("deney · üç adım (servis, arıza, başlat)", page.locator(".step-col").count() == 3 and page.get_by_role("button", name="Deneyi başlat").count() == 1)
+        check("deney · üç adım (servis, arıza, başlat)", page.locator(".setup-card").count() == 1 and page.get_by_role("radiogroup").count() == 2 and page.get_by_role("button", name="Deneyi başlat").count() == 1)
     else:
         check("deney · çalışırken yeni deney yerine yönlendirme", page.get_by_text("çalışan bir deney var").count() == 1)
     page.get_by_role("button", name="Tümünü gör").click()
@@ -139,9 +139,6 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Servis kayıtlarını aç").click()
     page.wait_for_selector("select[aria-label='Geçmiş deney'], select[aria-label='Servis']", timeout=20000)
     check("deney · geçmiş deneyden servis kayıtlarına yönlendiriyor", "servis" in page.url and "deney=" in page.url)
-    page.locator(".nav__sub", has_text="Kuyruk").click()
-    page.wait_for_timeout(4000)
-    check("deney · otomatik kuyruk sol menüden açılıyor", page.get_by_text("Otomatik deney kuyruğu").count() >= 1)
     page.screenshot(path=str(OUT / "3_deney.png"), full_page=True)
 
     # 4) AI analysis: result first, evidence closed

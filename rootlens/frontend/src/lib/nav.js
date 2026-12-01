@@ -4,7 +4,7 @@ export const sections = [
   { path: "deney", step: 1, label: "Deney Laboratuvarı", short: "Deney", icon: "flask",
     name: "Test hatası ver", hint: "Kontrollü hata ver", help: "Bir parça seç, test hatası ver.",
     next: { path: "servis", text: "Kayıtlara bak" },
-    subs: [{ path: "deney/kuyruk", label: "Kuyruk" }] },
+ },
   { path: "servis", step: 2, label: "Servisler", short: "Servisler", icon: "route",
     name: "Veriye bak", hint: "Olay kaydı, ölçüm ve istek yolculuğu", help: "Sağlam ve bozuk hâli yan yana.",
     next: { path: "analiz", text: "Sonucu incele" } },
