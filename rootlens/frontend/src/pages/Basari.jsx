@@ -57,21 +57,33 @@ export default function Basari({ go }) {
   const head = (
     <header className="page-head-plain">
       <h1 className="page-title">Başarı ve Karşılaştırma</h1>
-      <div className="page-head-plain__right"><span className="chip-lite" title="Normal düzeni öğrenen, bozulunca fark eden yapay zeka">{methods[PRIMARY_MODEL]}</span>
-        <button type="button" className="link-btn" onClick={() => go("karsilastirma")}>Diğer modellerle karşılaştır →</button></div>
     </header>
   );
   const row = sources.data?.rows?.[PRIMARY_MODEL];
   if (!row) return <>{head}<p className="faint">{sources.loading ? "Yükleniyor…" : "Önce deney çalıştır."}</p></>;
   const all = row.Hepsi;
   const byRun = sources.data.by_run || [];
-  const open = (measure, column) => openModal({
-    title: `${measure.name} · ${column === "Hepsi" ? "üçü birlikte" : column}`, icon: "bars", wide: true,
-    content: <MeasureDetail measure={measure} model={PRIMARY_MODEL} column={column} total={row[column]} byRun={byRun} go={go} close={closeModal} />,
+  const open = (measure, column, model = PRIMARY_MODEL) => openModal({
+    title: `${measure.name} · ${methods[model] || model} · ${column === "Hepsi" ? "üçü birlikte" : column}`, icon: "bars", wide: true,
+    content: <MeasureDetail measure={measure} model={model} column={column} total={sources.data.rows[model][column]} byRun={byRun} go={go} close={closeModal} />,
   });
   const conditions = Object.entries(report.data?.conditions || {})
     .filter(([cond]) => !cond.startsWith("normal /"))
     .sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
+
+  const modelKeys = ["Eşik kuralı", "OneClassSVM", "LocalOutlierFactor", "Autoencoder"];
+  const aiKeys = modelKeys.filter((key) => key !== "Eşik kuralı" && sources.data.rows[key]?.Hepsi);
+  const best = aiKeys.reduce((top, key) => ((measures[2].value(sources.data.rows[key].Hepsi) ?? 0) > (measures[2].value(sources.data.rows[top].Hepsi) ?? 0) ? key : top), aiKeys[0] || PRIMARY_MODEL);
+  const bestRow = sources.data.rows[best]?.Hepsi || all;
+  const PRIMARY_ROW = row.Hepsi;
+  const rootStats = report.data?.comparisons?.all?.including_one_class_svm;
+  const rootOf = (key) => rootStats?.methods?.[key];
+  const rootBest = rootOf(best);
+  const rootCount = rootStats?.labeled_root_windows;
+  const singles = ["Prometheus", "OpenSearch", "Jaeger"].map((src) => ({ src, f1: measures[2].value(sources.data.rows[best]?.[src === "Prometheus" ? "Metrik" : src === "OpenSearch" ? "Log" : "Trace"]) }))
+    .filter((item) => item.f1 != null);
+  const bestSingle = singles.reduce((top, item) => (!top || item.f1 > top.f1 ? item : top), null);
+  const gain = bestSingle ? { single: bestSingle.f1, fused: measures[2].value(bestRow), better: measures[2].value(bestRow) > bestSingle.f1, name: { Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "Trace" }[bestSingle.src] } : null;
 
   const SourceTable = ({ list, counts }) => (
     <div className="table-wrap"><table className="table compare">
@@ -100,23 +112,50 @@ export default function Basari({ go }) {
     <>
       {head}
 
-      <section className="result-pair" aria-label="Özet">
-        <button type="button" className="result-big" onClick={() => open(measures[1], "Hepsi")}>
-          <span className="label">Arızayı yakaladı</span>
-          <strong className="num">{percent(measures[1].value(all))}</strong>
-          <em className="verdict-word">{caughtWord(measures[1].value(all))}</em>
-          <small className="num">{all.tp} / {all.tp + all.fn}</small>
-        </button>
-        <button type="button" className="result-big" onClick={() => open(measures[3], "Hepsi")}>
-          <span className="label">Boşuna alarm</span>
-          <strong className="num">{percent(measures[3].value(all))}</strong>
-          <em className="verdict-word">{falseWord(measures[3].value(all))}</em>
-          <small className="num">{all.fp} / {all.fp + all.tn}</small>
-        </button>
+      <section className="hero" aria-label="Özet">
+        <span className="label">En başarılı yapay zekâ modeli</span>
+        <h2 className="hero__title">{methods[best]}</h2>
+        <p className="plain-sentence">
+          Gerçek arızaları yakalama oranı: <b>{percent(measures[1].value(bestRow))}</b> ({bestRow.tp} / {bestRow.tp + bestRow.fn}).
+          Arıza yokken boşuna alarm oranı: <b>{percent(measures[3].value(bestRow))}</b> ({bestRow.fp} / {bestRow.fp + bestRow.tn}).
+        </p>
+        {rootBest && rootBest.top1 != null && (
+          <p className="plain-sentence">Kök nedeni doğru bulma oranı: ilk tahminde <b>{percent(rootBest.top1)}</b>, ilk üç tahminde <b>{percent(rootBest.top3)}</b> ({rootCount} arıza dakikası).</p>
+        )}
+        {gain && (
+          <p className="plain-sentence">
+            {gain.better
+              ? `Birleşik veri katkı sağladı. Denge puanı (F1): en iyi tek veri (${gain.name}) ${percent(gain.single)}, metrik + log + trace birlikte ${percent(gain.fused)}.`
+              : `Birleşik veri katkı sağlamadı. Denge puanı (F1): en iyi tek veri (${gain.name}) ${percent(gain.single)}, metrik + log + trace birlikte ${percent(gain.fused)}.`}
+          </p>
+        )}
+        {best !== PRIMARY_MODEL && PRIMARY_ROW && (
+          <p className="faint">Ana model {methods[PRIMARY_MODEL]}: yakalama {percent(measures[1].value(PRIMARY_ROW))}, boşuna alarm {percent(measures[3].value(PRIMARY_ROW))}.</p>
+        )}
+      </section>
+
+      <section className="panel-plain">
+        <header className="panel-plain__head"><h2>Yapay zekâ modelleri</h2></header>
+        <div className="table-wrap"><table className="table compare">
+          <thead><tr><th>Model</th><th>Arızayı yakaladı</th><th>Boşuna alarm</th><th>Kök nedeni ilk tahminde buldu</th></tr></thead>
+          <tbody>{modelKeys.map((key) => {
+            const r = sources.data.rows[key]?.Hepsi;
+            if (!r) return null;
+            const root = rootOf(key);
+            return (
+              <tr key={key}>
+                <th scope="row">{key === "Eşik kuralı" ? "Eşik kuralı (yapay zekâsız)" : methods[key] || key}{key === best && <small className="best-mark">en başarılı</small>}</th>
+                <td><button type="button" className="cell-btn" onClick={() => open(measures[1], "Hepsi", key)}><Pct value={measures[1].value(r)} best={key === best} /></button></td>
+                <td><button type="button" className="cell-btn" onClick={() => open(measures[3], "Hepsi", key)}><Pct value={measures[3].value(r)} invert /></button></td>
+                <td>{root && root.top1 != null ? <Pct value={root.top1} best={key === best} /> : <span className="faint">—</span>}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
       </section>
 
       <details className="panel-plain fold">
-        <summary><h2>Gelişmiş: diğer ölçüler ve sayılar</h2></summary>
+        <summary><h2>Ayrıntılar: Precision, Recall, F1, Accuracy ve gerçek sayılar</h2></summary>
         
         <div className="confusion-wrap">
           <table className="confusion">
@@ -141,7 +180,7 @@ export default function Basari({ go }) {
       </details>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2></header>
+        <header className="panel-plain__head"><h2>Hangi veri daha iyi? <small className="faint">({methods[PRIMARY_MODEL]})</small></h2></header>
         <SourceTable list={[measures[1], measures[3]]} />
         <details className="fold">
           <summary>Tüm ölçüler</summary>
@@ -150,8 +189,8 @@ export default function Basari({ go }) {
       </section>
 
       {conditions.length > 0 && (
-        <section className="panel-plain">
-          <header className="panel-plain__head"><h2>Kök neden bulma</h2></header>
+        <details className="panel-plain fold">
+          <summary><h2>Arıza türüne göre kök neden bulma</h2></summary>
           <div className="table-wrap"><table className="table compare">
             <thead><tr><th>Arıza</th><th>İlk tahmin doğru</th><th>İlk 3 tahminde doğru</th><th className="num">Bulma süresi</th></tr></thead>
             <tbody>{conditions.map(([cond, cohorts]) => {
@@ -166,7 +205,7 @@ export default function Basari({ go }) {
               );
             })}</tbody>
           </table></div>
-        </section>
+        </details>
       )}
     </>
   );

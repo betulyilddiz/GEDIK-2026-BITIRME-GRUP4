@@ -8,7 +8,7 @@ import { dataSources, faultTypes, presets, runLabel, serviceIcons, services } fr
 import { useStudy } from "../state/StudyContext";
 import { Banner, Button, Card, PageHead, Points } from "../ui";
 import { FaultExplainer } from "./parts";
-import QueuePanel from "./QueuePanel";
+import QueuePanel, { LiveCounters } from "./QueuePanel";
 import { serviceCard } from "../lib/plain";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
@@ -30,7 +30,11 @@ export default function Experiment({ go }) {
       <PageHead title="Yeni deney" text="Bir servisi bozalım, RootLens bulabilecek mi görelim." />
       {issue && <Banner tone="bad">{issue}</Banner>}
       {view}
-      <QueuePanel />
+      <details className="fold">
+        <summary>Otomatik deney kuyruğu ve geçmiş deneyler</summary>
+        <QueuePanel />
+        <button type="button" className="link-btn" onClick={() => go("deney")}>Geçmiş deneyleri aç →</button>
+      </details>
     </>
   );
 }
@@ -191,6 +195,7 @@ function Running({ run }) {
           <Button variant="ghost" icon="stop" disabled={s.busy} onClick={confirmStop}>Durdur</Button>
         </div>
       </Card>
+      {run.fault_marked_at && <LiveCounters runId={run.id} remaining={remaining} />}
       {run.phase === "ready" && manual && <ManualLatency run={run} ready={ready} />}
       {run.control && ["conflict", "retry"].includes(run.control.state) && <Banner tone="bad">{run.control.last_error || "Arıza ayarı kontrol ediliyor."}</Banner>}
       {run.fault_marked_at && !run.control && (

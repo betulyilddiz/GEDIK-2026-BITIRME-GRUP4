@@ -11,7 +11,7 @@ import { experimentRange } from "./LogExplorer";
 import { faultSentence } from "./parts";
 
 const HELPERS = ["flagd", "flagd-ui", "load-generator", "telemetry-docs"];
-const kinds = [["logs", "Kayıtlar"], ["metrics", "Metrikler"], ["traces", "Çağrı izleri"], ["history", "Deney geçmişi"]];
+const kinds = [["logs", "Loglar"], ["metrics", "Metrikler"], ["traces", "Trace kayıtları"]];
 
 /** Left: services. Right: the chosen service when healthy | when broken. */
 export default function Home({ go }) {
@@ -74,11 +74,11 @@ export default function Home({ go }) {
       <div className="home-main">
         <button type="button" className="back-link" onClick={() => go("")}>← Genel bakış</button>
         <header className="home-main__head">
-          <h1>{info.name}</h1>
+          <div><h1>{info.name}</h1>{info.what && <p className="faint">{info.what}</p>}</div>
           {mine.length > 1 && (
-            <select value={run?.id || ""} onChange={(event) => setRunId(event.target.value)} aria-label="Deney">
+            <label className="picker">Geçmiş deney <select value={run?.id || ""} onChange={(event) => setRunId(event.target.value)} aria-label="Deney">
               {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === 0 ? " · hata görülmedi" : ""}</option>)}
-            </select>
+            </select></label>
           )}
         </header>
 
@@ -103,15 +103,7 @@ export default function Home({ go }) {
         {(kind === "logs" || kind === "traces") && when === "run" && (
           <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Bozuk tarafta yalnız hatalıları göster</label>
         )}
-        {deciding ? <p className="faint">Yükleniyor…</p> : kind === "history" ? (
-          mine.length ? (
-            <ul className="choice-list" aria-label="Bu servisin deneyleri">
-              {mine.map((item) => (
-                <li key={item.id}><button type="button" onClick={() => go("deney/" + item.id)}><span className="choice-list__dot" aria-hidden="true" /><span><strong>{runLabel(item, true)}</strong><small>{formatDate(item.started_at)}</small></span></button></li>
-              ))}
-            </ul>
-          ) : <p className="faint">{never}</p>
-        )
+        {deciding ? <p className="faint">Yükleniyor…</p>
           : kind === "metrics" && when === "now" ? <LiveMetrics service={service} />
           : kind === "traces" && when === "now" ? <LiveTraces service={service} />
           : kind === "logs" ? (

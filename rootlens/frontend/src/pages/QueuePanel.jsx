@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { duration, formatDate, formatClock, integer, percent } from "../lib/format";
 import { useStudy } from "../state/StudyContext";
-import { LiveTraces } from "./LivePanel";
 
 const status = { pending: "bekliyor", running: "çalışıyor", done: "bitti", failed: "başarısız", cancelled: "durduruldu" };
 const label = (item) => `${item.service === "normal" ? "Normal (arızasız)" : item.service} · ${item.fault_variant}`;
@@ -19,7 +18,7 @@ function useQueue() {
 }
 
 /** Counters of the running experiment: configured vs observed fault rate, successful and failed requests. */
-function LiveCounters({ runId, service }) {
+export function LiveCounters({ runId, remaining }) {
   const [stats, setStats] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -37,11 +36,9 @@ function LiveCounters({ runId, service }) {
         <div><dt>Başarılı</dt><dd className="num">{integer(stats.success)}</dd></div>
         <div><dt>Başarısız</dt><dd className="num">{integer(stats.failed)}</dd></div>
         <div><dt>Ayarlanan hata oranı</dt><dd className="num">{stats.configured_rate == null ? "—" : percent(stats.configured_rate)}</dd></div>
-        <div><dt>Gözlenen hata oranı</dt><dd className="num">{stats.observed_rate == null ? "—" : percent(stats.observed_rate)}</dd></div>
+        <div><dt>Gerçekleşen hata oranı</dt><dd className="num">{stats.observed_rate == null ? "—" : percent(stats.observed_rate)}</dd></div>
+        {remaining != null && <div><dt>Kalan süre</dt><dd className="num">{remaining > 0 ? duration(remaining) : "bitiyor"}</dd></div>}
       </dl>
-      
-      <h3 className="sub-title">Canlı hatalı istekler (Jaeger)</h3>
-      <LiveTraces service={service} initialFailed />
     </section>
   );
 }
@@ -99,7 +96,7 @@ export default function QueuePanel() {
         )}
         
       </section>
-      {current?.run_id && <LiveCounters runId={current.run_id} service={current.service === "normal" ? "checkout" : current.service} />}
+      {current?.run_id && !liveEntry && <LiveCounters runId={current.run_id} />}
     </>
   );
 }

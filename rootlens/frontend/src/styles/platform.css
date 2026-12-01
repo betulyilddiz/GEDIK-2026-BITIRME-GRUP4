@@ -222,3 +222,14 @@
 .run-detail__filter { margin-left: auto; }
 @media (max-width: 860px) { .runs-split { grid-template-columns: minmax(0, 1fr); } .runs-list { position: static; } .runs-list ul { max-height: 240px; } }
 .table td.time-cell { text-align: left; }
+
+.picker { display: inline-flex; align-items: center; gap: var(--s3); color: var(--text-3); font-size: var(--fs-sm); }
+.home-main__head > div > p { margin: 2px 0 0; }
+
+.hero { display: grid; gap: var(--s3); padding: var(--s6); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.hero__title { margin: 0; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.1; }
+.hero__facts { display: grid; gap: var(--s3); margin: 0; }
+.hero__facts > div { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr); gap: var(--s4); }
+.hero__facts dt { color: var(--text-3); }
+.hero__facts dd { margin: 0; font-size: var(--fs-lg, 1.1rem); }
+@media (max-width: 700px) { .hero__facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

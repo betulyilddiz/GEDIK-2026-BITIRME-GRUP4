@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import LineChart from "../charts/LineChart";
 import { answerFor, buckets, scoreOf, windowState } from "../lib/derive";
-import { formatClock, formatTime, number, signalValue } from "../lib/format";
+import { duration, formatClock, formatTime, number, signalValue } from "../lib/format";
 import { PRIMARY_MODEL, methods, runLabel } from "../lib/labels";
 import { serviceCard } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
@@ -111,67 +111,85 @@ export default function Analiz({ go, runId }) {
   }));
   const right = answer.verdict === "right";
 
+  const lead = answer.lead;
+  const leadWindow = (run.result.windows || []).find((w) => lead && w.service === lead.service && w.window_start === bucket?.window_start);
+  const topFeature = leadWindow?.explain?.[PRIMARY_MODEL]?.features?.[0];
+  const seconds = run.detection_seconds?.[PRIMARY_MODEL];
+  const resultText = answer.verdict === "right" ? "Kök neden doğru bulundu."
+    : answer.verdict === "wrong" ? `Kök neden yanlış bulundu. Arıza ${name(run.service)} servisine uygulanmıştı.`
+    : answer.verdict === "tied" ? "İki servisin puanı eşit çıktı, doğru sayılmadı."
+    : "Model bu deneyde bir kaynak gösteremedi.";
+
   return (
     <>
       {head}
 
-      <section className="verdict-row">
-        <div><span className="label">Bozulan</span><strong>{name(run.service)}</strong></div>
-        <Icon name="arrow-right" size={22} />
-        <div><span className="label">Bulunan kaynak</span><strong>{answer.lead ? name(answer.lead.service) : "—"}</strong></div>
-        <span className="verdict-text">{right ? "Doğru buldu" : "Yanlış buldu"}</span>
-        <span className={"verdict-mark" + (right ? " is-right" : " is-wrong")} title={right ? "Doğru" : "Yanlış"}>
-          <Icon name={right ? "check" : "x"} size={22} strokeWidth={3} />
-        </span>
+      <section className="hero" aria-label="Sonuç">
+        <span className="label">Arızanın en olası kaynağı</span>
+        <h2 className="hero__title">{lead ? name(lead.service) + " servisi" : "Belirlenemedi"}</h2>
+        <dl className="hero__facts">
+          <div><dt>Arıza uygulanan servis</dt><dd>{name(run.service)} <span className="faint">· {runLabel(run, true)}</span></dd></div>
+          <div><dt>Etkilenen servisler</dt><dd>{affected.length ? affected.map(name).join(", ") : "Başka servis etkilenmedi"}</dd></div>
+          <div><dt>Sonuç</dt><dd className={answer.verdict === "right" ? "is-right-text" : ""}><b>{resultText}</b></dd></div>
+          <div><dt>Tespit süresi</dt><dd className="num">{seconds == null ? "Arıza sırasında alarm üretilmedi" : duration(seconds)}</dd></div>
+        </dl>
+        {lead && topFeature && (
+          <p className="plain-sentence">
+            Neden: {name(lead.service)} servisinde “{plainName(topFeature.name)}” normalde {signalValue(topFeature.name, topFeature.typical)} iken {signalValue(topFeature.name, topFeature.value)} oldu.
+            Model yalnız normal dakikaları öğrendiği için bu sapmayı olağandışı saydı.
+          </p>
+        )}
       </section>
 
-      <div className="analysis-grid">
-        <section className="panel-plain">
-          <header className="panel-plain__head"><h2>Kök neden sıralaması</h2></header>
-          <ol className="rank">
-            {ranking.map((c, i) => (
-              <li key={c.service} className={(c.service === run.service ? "is-truth " : "") + "is-click"} tabIndex={0}
-                title="Puanın nasıl çıktığını göster"
-                onClick={() => openModal({ title: `${name(c.service)} · puan nasıl çıktı?`, icon: "target", wide: true,
-                  content: <ScoreDetail candidate={c} explain={(run.result.windows || []).find((w) => w.service === c.service && w.window_start === bucket?.window_start)?.explain?.[PRIMARY_MODEL]} /> })}>
-                <span className="rank__n num">{i + 1}</span>
-                <span className="rank__name">{name(c.service)}{c.service === run.service && <small>bozulan</small>}</span>
-                <span className="rank__bar"><i style={{ width: `${(c.rank_score / top) * 100}%` }} /></span>
-                <span className="rank__score num">{number(c.rank_score)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+      <details className="fold">
+        <summary>Kanıtları incele</summary>
+        <div className="stack">
+          <div className="analysis-grid">
+            <section className="panel-plain">
+              <header className="panel-plain__head"><h2>Kök neden sıralaması</h2></header>
+              <ol className="rank">
+                {ranking.map((c, i) => (
+                  <li key={c.service} className={(c.service === run.service ? "is-truth " : "") + "is-click"} tabIndex={0}
+                    title="Puanın nasıl çıktığını göster"
+                    onClick={() => openModal({ title: `${name(c.service)} · puan nasıl çıktı?`, icon: "target", wide: true,
+                      content: <ScoreDetail candidate={c} explain={(run.result.windows || []).find((w) => w.service === c.service && w.window_start === bucket?.window_start)?.explain?.[PRIMARY_MODEL]} /> })}>
+                    <span className="rank__n num">{i + 1}</span>
+                    <span className="rank__name">{name(c.service)}{c.service === run.service && <small>arıza uygulanan</small>}</span>
+                    <span className="rank__bar"><i style={{ width: `${(c.rank_score / top) * 100}%` }} /></span>
+                    <span className="rank__score num">{number(c.rank_score)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
 
-        <section className="panel-plain">
-          <header className="panel-plain__head"><h2>Çağrı yolu</h2></header>
-          <ol className="path">
-            {path.map((service, i) => (
-              <li key={service} className={service === answer.lead?.service ? "is-root" : ""}>
-                <span>{name(service)}</span>{i < path.length - 1 && <Icon name="arrow-right" size={16} />}
-              </li>
-            ))}
-          </ol>
-          {affected.length > 0 && <p className="affected"><span className="label">Etkilenen</span>{affected.map(name).join(" · ")}</p>}
-        </section>
-      </div>
+            <section className="panel-plain">
+              <header className="panel-plain__head"><h2>Çağrı yolu</h2></header>
+              <ol className="path">
+                {path.map((service, i) => (
+                  <li key={service} className={service === answer.lead?.service ? "is-root" : ""}>
+                    <span>{name(service)}</span>{i < path.length - 1 && <Icon name="arrow-right" size={16} />}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
 
-      <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Arıza skoru</h2></header>
-        <LineChart xLabels={cols.map((b) => formatClock(b.window_start))} series={series} thresholdLabel="Alarm"
-          bandFrom={cols.findIndex((b) => run.fault_start && b.window_start >= run.fault_start)} label="Servislerin arıza skoru" />
-      </section>
+          <section className="panel-plain">
+            <header className="panel-plain__head"><h2>Arıza skoru</h2></header>
+            <LineChart xLabels={cols.map((b) => formatClock(b.window_start))} series={series} thresholdLabel="Alarm"
+              bandFrom={cols.findIndex((b) => run.fault_start && b.window_start >= run.fault_start)} label="Servislerin arıza skoru" />
+          </section>
 
-      <section className="panel-plain origin">
-        <header className="panel-plain__head"><h2>Hata nerede oluştu?</h2></header>
-        <div className="origin__row">
-          <div><span className="label">Servis</span><strong>{name(run.service)}</strong></div>
-          <div><span className="label">İlk hatalı çağrı</span><strong className="num">{failed ? formatTime(failed.time) : "—"}</strong></div>
-          <div>{failed?.trace_id && <a className="btn btn--sm" href={JAEGER + failed.trace_id} target="_blank" rel="noreferrer">İzi aç <Icon name="external" size={14} /></a>}</div>
-          <div><button type="button" className="btn btn--sm btn--primary" onClick={() => go("servis?servis=" + run.service)}>Bozuk logları aç</button></div>
+          <section className="panel-plain origin">
+            <header className="panel-plain__head"><h2>Gerçek kayıtlar</h2></header>
+            <div className="origin__row">
+              <div><span className="label">İlk hatalı çağrı</span><strong className="num">{failed ? formatTime(failed.time) : "—"}</strong></div>
+              <div>{failed?.trace_id && <a className="btn btn--sm" href={JAEGER + failed.trace_id} target="_blank" rel="noreferrer">İzi aç <Icon name="external" size={14} /></a>}</div>
+              <div><button type="button" className="btn btn--sm btn--primary" onClick={() => go("servis?servis=" + run.service)}>Servisin loglarını aç</button></div>
+            </div>
+          </section>
         </div>
-        <p className="faint">{runLabel(run, true)}</p>
-      </section>
+      </details>
     </>
   );
 }

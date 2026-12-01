@@ -222,23 +222,37 @@ export default function LogExplorer({ go }) {
   );
 }
 
+const operationKeys = ["code.function", "rpc.method", "http.route", "http.target", "operation", "span.name", "app.operation"];
+const causeKeys = ["exception.message", "exception.type", "error.message", "error.type", "exception.stacktrace"];
+const pick = (attributes, keys) => keys.map((key) => [key, attributes?.[key]]).filter(([, value]) => value != null && value !== "");
+
+/** One log record, answered in the order a newcomer asks: where, when, which step, what it says, why, which trace. Raw data stays one click away. */
 export function Detail({ item }) {
-  const rows = Object.entries(item.attributes || {});
+  const attributes = item.attributes || {};
+  const rows = Object.entries(attributes);
+  const operation = pick(attributes, operationKeys)[0];
+  const cause = pick(attributes, causeKeys);
   const json = JSON.stringify(item, null, 2);
   return (
     <div className="log-detail">
       <p className="log-detail__message">{item.body || "(mesaj yok)"}</p>
       <dl className="log-detail__grid">
-        <dt>Zaman</dt><dd className="num">{formatDateSec(item.time)}</dd>
-        <dt>Servis</dt><dd>{item.service}</dd>
+        <dt>Nerede</dt><dd>{item.service}</dd>
+        <dt>Ne zaman</dt><dd className="num">{formatDateSec(item.time)}</dd>
+        <dt>Hangi işlem</dt><dd>{operation ? String(operation[1]) : "Kayıtta işlem bilgisi yok"}</dd>
         <dt>Seviye</dt><dd>{item.level_text || "—"} ({levelNames[item.level]})</dd>
-        {rows.map(([key, value]) => (
-          <Fragment key={key}><dt>{key}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></Fragment>
-        ))}
-        {item.trace_id && <><dt>İz (trace)</dt><dd><a href={JAEGER + item.trace_id} target="_blank" rel="noreferrer">{item.trace_id} ↗</a></dd></>}
-        <dt>Kayıt no</dt><dd><code>{item.id}</code> · {item.index}</dd>
+        <dt>Nedeni</dt><dd>{cause.length ? cause.map(([key, value]) => <div key={key}><b>{key}:</b> {String(value).slice(0, 300)}</div>) : "Kayıtta nedeni yazmıyor"}</dd>
+        <dt>İlgili iz</dt><dd>{item.trace_id ? <a href={JAEGER + item.trace_id} target="_blank" rel="noreferrer">{item.trace_id} ↗</a> : "Bu kayıtta iz numarası yok"}</dd>
       </dl>
-      <details className="more"><summary>JSON</summary>
+      <details className="more"><summary>Tüm alanlar ve ham JSON</summary>
+        {rows.length > 0 && (
+          <dl className="log-detail__grid">
+            {rows.map(([key, value]) => (
+              <Fragment key={key}><dt>{key}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></Fragment>
+            ))}
+          </dl>
+        )}
+        <p className="faint">Kayıt no: <code>{item.id}</code> · {item.index}</p>
         <pre className="log-json">{json}</pre>
         <Button size="sm" icon="doc" onClick={() => navigator.clipboard?.writeText(json)}>Kopyala</Button>
       </details>

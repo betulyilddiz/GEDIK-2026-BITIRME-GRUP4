@@ -63,6 +63,7 @@ export const api = {
   run: (id, signal) => request("/study/runs/" + id, { signal }),
   report: () => request("/study/report"),
   sources: () => request("/study/sources"),
+  studyOptions: () => request("/study/options"),
   check: (service) => request("/system/check?service=" + encodeURIComponent(service)),
   start: (body) => request("/study/runs", json(body)),
   act: (id, action) => request(`/study/runs/${id}/${action}`, { method: "POST" }),

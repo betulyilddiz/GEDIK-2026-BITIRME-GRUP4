@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { formatTime, integer, number, percent } from "../lib/format";
-import { runLabel, services as injectable } from "../lib/labels";
+import DependencyMap from "../charts/DependencyMap";
+import { formatTime, integer } from "../lib/format";
+import { runLabel } from "../lib/labels";
 import { serviceCards } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
-import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import { Detail } from "./LogExplorer";
 
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
+const order = Object.fromEntries(serviceCards.map((card, index) => [card.key, index]));
+const stateTone = (state) => (state === "normal" ? "ok" : state === "hata var" ? "bad" : "none");
+const stateWord = (state) => (state === "normal" ? "Sağlıklı" : state === "hata var" ? "Sorunlu" : "Veri yok");
 
 function ErrorDetail({ item, runs }) {
   const at = new Date(item.time).getTime();
@@ -21,11 +24,16 @@ function ErrorDetail({ item, runs }) {
   );
 }
 
-/** Overview: three numbers, the latest errors, and every service with its state. */
+/** Overview: four counts, then every real service with its state and the faults that can be applied to it. */
 export default function Sistem({ go }) {
   const { runs, liveEntry } = useStudy();
   const { openModal } = useModal();
   const [state, setState] = useState({ data: null, error: null });
+  const [faults, setFaults] = useState({});
+  const [showMap, setShowMap] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const [errors, setErrors] = useState(null);
+
   useEffect(() => {
     let alive = true;
     const controller = new AbortController();
@@ -36,76 +44,73 @@ export default function Sistem({ go }) {
     const timer = setInterval(load, 15000);
     return () => { alive = false; controller.abort(); clearInterval(timer); };
   }, []);
-  const data = state.data;
-  const [errors, setErrors] = useState(null);
+  useEffect(() => { api.studyOptions().then(setFaults).catch(() => {}); }, []);
   useEffect(() => {
+    if (!showErrors) return undefined;
     let alive = true;
-    const load = () => api.searchLogs({ level: "error", minutes: 15, limit: 100 }).then((d) => { if (!alive) return; const items = d.items.filter((item) => !String(item.service || "").startsWith("otelcol")); setErrors({ items, total: items.length, capped: d.items.length >= 100 }); }).catch(() => alive && setErrors({ items: [], total: 0 }));
+    const load = () => api.searchLogs({ level: "error", minutes: 15, limit: 100 })
+      .then((d) => { if (alive) setErrors(d.items.filter((item) => !String(item.service || "").startsWith("otelcol"))); })
+      .catch(() => alive && setErrors([]));
     load();
     const timer = setInterval(load, 15000);
     return () => { alive = false; clearInterval(timer); };
-  }, []);
-  const experiments = useMemo(() => {
-    const byService = {};
-    (runs || []).filter((r) => r.phase === "complete").forEach((r) => { byService[r.service] = (byService[r.service] || 0) + 1; });
-    return byService;
-  }, [runs]);
+  }, [showErrors]);
 
+  const data = state.data;
+  const rows = useMemo(() => (data ? [...data.services].sort((a, b) => (order[a.name] ?? 99) - (order[b.name] ?? 99)) : []), [data]);
   if (!data) return <><h1 className="page-title">Genel Bakış</h1><p className="faint">{state.error ? state.error.message : "Canlı veri okunuyor…"}</p></>;
-  const broken = data.services.filter((s) => s.state === "hata var").length;
-  const unknown = data.services.filter((s) => s.state === "veri yok").length;
+
+  const count = (name) => data.services.filter((s) => s.state === name).length;
+  const faultsOf = (name) => Object.values(faults[name]?.variants || {});
 
   return (
     <>
       <h1 className="page-title">Genel Bakış</h1>
 
-      {(() => {
-        const bad = data.services.filter((s) => s.state !== "normal");
-        return (
-          <p className="plain-sentence" role="status">
-            {bad.length === 0
-              ? "Her şey yolunda: bütün servisler sağlıklı."
-              : `Sorunlu: ${bad.map((s) => `${nameOf[s.name] || s.name} (${s.state})`).join(", ")}.`}
-          </p>
-        );
-      })()}
-
       <section className="kpi-row" aria-label="Özet">
-        <div className="kpi"><span className="label">Sağlıklı parça</span><strong className="num">{data.services.filter((s) => s.state === "normal").length} / {data.service_count}</strong></div>
-        <div className="kpi"><span className="label">Kayıt (15 dk)</span><strong className="num">{integer(data.services.reduce((sum, s) => sum + (s.logs_15m || 0), 0))}</strong></div>
-        <div className="kpi"><span className="label">Hata kaydı (15 dk)</span><strong className="num">{errors ? integer(errors.total) + (errors.capped ? "+" : "") : "…"}</strong></div>
+        <div className="kpi"><span className="label">Toplam servis</span><strong className="num">{data.service_count}</strong></div>
+        <div className="kpi"><span className="label">Sağlıklı</span><strong className="num">{count("normal")}</strong></div>
+        <div className="kpi"><span className="label">Sorunlu</span><strong className="num">{count("hata var")}</strong></div>
+        <div className="kpi"><span className="label">Veri alınamayan</span><strong className="num">{count("veri yok")}</strong></div>
       </section>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Son hatalar</h2><button type="button" className="link-btn" onClick={() => go("loglar")}>Hepsi →</button></header>
-        {errors && errors.items.length === 0 && <p className="faint">Son 15 dakikada hata kaydı yok.</p>}
-        {errors && errors.items.length > 0 && (
+        <div className="table-wrap"><table className="table sys-table">
+          <thead><tr><th>Servis</th><th>Durum</th><th>Uygulanabilir arızalar</th><th /></tr></thead>
+          <tbody>{rows.map((s) => (
+            <tr key={s.name}>
+              <th scope="row">{nameOf[s.name] || s.name}{liveEntry?.service === s.name && <small>deneniyor</small>}</th>
+              <td><span className={"state-word state-word--" + stateTone(s.state)}>{stateWord(s.state)}</span></td>
+              <td className="faint">{faultsOf(s.name).join(", ") || "—"}</td>
+              <td><button type="button" className="btn btn--sm" onClick={() => go("servis?servis=" + s.name)}>İncele</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </section>
+
+      <details className="fold" onToggle={(event) => event.currentTarget.open && setShowMap(true)}>
+        <summary>Servisler birbirini nasıl çağırıyor</summary>
+        {showMap && (data.edges_are_from_real_traces
+          ? <DependencyMap nodes={data.services} edges={data.edges} onPick={(name) => go("servis?servis=" + name)} />
+          : <p className="faint">Jaeger yanıt vermiyor, bağlantılar gösterilemiyor.</p>)}
+      </details>
+
+      <details className="fold" onToggle={(event) => setShowErrors(event.currentTarget.open)}>
+        <summary>Son 15 dakikadaki hata kayıtları</summary>
+        {errors && errors.length === 0 && <p className="faint">Hata kaydı yok.</p>}
+        {errors && errors.length > 0 && (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Saat</th><th>Parça</th><th>Mesaj</th></tr></thead>
-            <tbody>{errors.items.slice(0, 5).map((item, index) => (
-              <tr key={(item.id || "") + index} className="is-click" tabIndex={0} onClick={() => openModal({ title: `${nameOf[item.service] || item.service} · hata kaydı`, icon: "doc", wide: true, content: <ErrorDetail item={item} runs={runs} /> })}>
+            <thead><tr><th>Saat</th><th>Servis</th><th>Mesaj</th></tr></thead>
+            <tbody>{errors.slice(0, 8).map((item, index) => (
+              <tr key={(item.id || "") + index} className="is-click" tabIndex={0}
+                onClick={() => openModal({ title: `${nameOf[item.service] || item.service} · hata kaydı`, icon: "doc", wide: true, content: <ErrorDetail item={item} runs={runs} /> })}>
                 <td className="num time-cell">{formatTime(item.time)}</td><th scope="row">{nameOf[item.service] || item.service}</th><td>{item.body}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
-      </section>
-
-      <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Parçalar</h2></header>
-        <div className="table-wrap"><table className="table sys-table">
-          <thead><tr><th>Servis</th><th>Durum</th><th className="num">Hata oranı</th><th /></tr></thead>
-          <tbody>{data.services.map((s) => (
-            <tr key={s.name} className="is-click" onClick={() => go("servis?servis=" + s.name)} tabIndex={0}
-              onKeyDown={(event) => { if (event.key === "Enter") go("servis?servis=" + s.name); }}>
-              <th scope="row">{nameOf[s.name] || s.name}{liveEntry?.service === s.name && <small>deneniyor</small>}</th>
-              <td><span className={"state-word state-word--" + (s.state === "normal" ? "ok" : s.state === "hata var" ? "bad" : "none")}>{s.state}</span></td>
-              <td className={"num" + (s.error_rate > 0.01 ? " is-bad" : "")}>{s.error_rate == null ? "—" : percent(s.error_rate)}</td>
-              <td className="sys-table__go"><Icon name="chevron-right" size={16} /></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      </section>
+        {errors && errors.length > 8 && <p className="faint num">{integer(errors.length)} kayıttan ilk 8'i.</p>}
+      </details>
     </>
   );
 }
