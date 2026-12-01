@@ -1,3 +1,5 @@
+**Güncel durum (V18):** deneyler tamamlandı (54 deney, 37'si hesaba girdi). Sonuçlar, yöntem, sınırlılıklar ve doğrulama için [GELISTIRME_VE_DENEY_RAPORU.md](GELISTIRME_VE_DENEY_RAPORU.md); basit anlatım için [SUNUM_OZETI.md](SUNUM_OZETI.md); açık kalanlar için [CALISMA_DURUMU.md](CALISMA_DURUMU.md). Arayüz 4 bölümlüdür: Deney Laboratuvarı, Servisler, Yapay Zekâ Analizi, Başarı Karşılaştırması.
+
 **Güncel sürüm (V16):** bilimsel karşılaştırma (ablasyon, AUROC, ROC), yeni senaryolar ve sunum hazırlığı için [V16_NOTLARI.md](V16_NOTLARI.md). Ölçülmüş sonuçlar: [deneyler/OZET.md](deneyler/OZET.md). Canlı demo: [DEMO_AKISI.md](DEMO_AKISI.md). Plan uyumu: [PLAN_UYUM.md](PLAN_UYUM.md).
 
 Önceki sürüm notları (V11–V15): [arsiv/](arsiv/).
