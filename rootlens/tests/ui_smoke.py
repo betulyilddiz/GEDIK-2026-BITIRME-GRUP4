@@ -82,10 +82,15 @@ with sync_playwright() as p:
     page.wait_for_selector(".sys-table tbody tr", timeout=30000)
     # 1) System: where the data comes from and every service
     page.wait_for_selector(".sys-table tbody tr", timeout=30000)
-    check("sistem · veri yolu (kaynak, 3 depo, RootLens)", page.locator(".flow-strip__node").count() == 5)
     check("sistem · bütün servisler listeleniyor", page.locator(".sys-table tbody tr").count() >= 14)
-    check("sistem · gerçek izlerden bağımlılık haritası", page.locator(".depmap__node").count() >= 10 and page.locator(".depmap path[marker-end]").count() >= 5)
     page.screenshot(path=str(OUT / "1_sistem.png"), full_page=True)
+    if page.locator(".panel-plain:has(h2:text-is('Son hatalar')) tr.is-click").count():
+        page.locator(".panel-plain:has(h2:text-is('Son hatalar')) tr.is-click").first.click()
+        page.wait_for_selector(".log-detail", timeout=10000)
+        check("sistem · hataya tıklayınca gerçek kayıt ayrıntısı", page.locator(".log-detail__message").count() == 1 and page.locator(".log-detail").get_by_text("Kayıt no").count() == 1)
+        page.screenshot(path=str(OUT / "1b_hata_ayrinti.png"))
+        page.keyboard.press("Escape")
+        page.wait_for_selector(".log-detail", state="detached", timeout=5000)
 
     # 2) A service: healthy | broken, with the log text
     page.locator(".sys-table tbody tr", has_text="Ödeme").first.click()
@@ -145,7 +150,8 @@ with sync_playwright() as p:
     check("deney · servis seçimi" if not live_now else "deney · sürüyor görünümü", page.locator(".choice-list button").count() >= 4 if not live_now else page.get_by_role("button", name="Durdur").count() >= 1)
     check("deney · tek büyük başlat düğmesi", page.get_by_role("button", name="Deneyi başlat").count() == 1 if not live_now else True)
     check("deney · otomatik kuyruk paneli", page.get_by_text("Otomatik deney kuyruğu").count() == 1)
-    page.goto(UI + "/#/servis?servis=payment")
+    # the live tabs need a service that always has traffic (an order service gets none while the cart is being broken)
+    page.goto(UI + "/#/servis?servis=frontend")
     page.locator(".kind-tabs button", has_text="Metrikler").click()
     page.locator(".kind-tabs button", has_text="Şimdi").click()
     page.wait_for_selector("code.promql", timeout=30000)

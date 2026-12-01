@@ -1,25 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import DependencyMap from "../charts/DependencyMap";
 import { formatTime, integer, number, percent } from "../lib/format";
-import { services as injectable } from "../lib/labels";
+import { runLabel, services as injectable } from "../lib/labels";
 import { serviceCards } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
 import Icon from "../ui/Icon";
+import { useModal } from "../ui/Modal";
+import { Detail } from "./LogExplorer";
 
-const sources = [
-  { key: "Prometheus", icon: "gauge", name: "Metrik", tool: "Prometheus" },
-  { key: "OpenSearch", icon: "doc", name: "Log", tool: "OpenSearch" },
-  { key: "Jaeger", icon: "route", name: "İz", tool: "Jaeger" },
-];
-const notes = { flagd: "testlerde arızayı bu açar", "load-generator": "siteye sahte alışveriş yaptırır" };
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
 
-/** Overview: the real services, who calls whom (from real traces), and whether each data source answers. */
+function ErrorDetail({ item, runs }) {
+  const at = new Date(item.time).getTime();
+  const during = (runs || []).find((run) => run.started_at && at >= new Date(run.started_at).getTime() && at <= (run.completed_at ? new Date(run.completed_at).getTime() : Date.now()));
+  return (
+    <div className="stack">
+      <p className="plain-sentence">{during ? `Bu kayıt RootLens'in "${runLabel(during, true)}" deneyi sırasında oluştu.` : "Bu saatte RootLens deneyi sürmüyordu: kayıt sistemin kendiliğinden ürettiği bir hata."}</p>
+      <Detail item={item} />
+    </div>
+  );
+}
+
+/** Overview: three numbers, the latest errors, and every service with its state. */
 export default function Sistem({ go }) {
   const { runs, liveEntry } = useStudy();
+  const { openModal } = useModal();
   const [state, setState] = useState({ data: null, error: null });
-  const [picked, setPicked] = useState(null);
   useEffect(() => {
     let alive = true;
     const controller = new AbortController();
@@ -66,48 +72,12 @@ export default function Sistem({ go }) {
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Saat</th><th>Parça</th><th>Mesaj</th></tr></thead>
             <tbody>{errors.items.slice(0, 5).map((item, index) => (
-              <tr key={(item.id || "") + index} className="is-click" onClick={() => go("servis?servis=" + (item.service || ""))}>
+              <tr key={(item.id || "") + index} className="is-click" tabIndex={0} onClick={() => openModal({ title: `${nameOf[item.service] || item.service} · hata kaydı`, icon: "doc", wide: true, content: <ErrorDetail item={item} runs={runs} /> })}>
                 <td className="num time-cell">{formatTime(item.time)}</td><th scope="row">{nameOf[item.service] || item.service}</th><td>{item.body}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
-      </section>
-
-      <section className="flow-strip" aria-label="Verinin yolu">
-        <div className="flow-strip__node">
-          <Icon name="store" size={26} />
-          <strong>Astronomy Shop</strong>
-          <span className="num">{data.service_count} servis · {data.edges.length} bağlantı</span>
-        </div>
-        <Icon name="arrow-right" size={20} className="flow-strip__arrow" />
-        <div className="flow-strip__group">
-          {sources.map((source) => {
-            const info = data.sources[source.key];
-            return (
-              <div key={source.key} className="flow-strip__node flow-strip__node--small" title={info?.ok ? "Yanıt veriyor" : info?.detail || "Yanıt yok"}>
-                <Icon name={source.icon} size={22} />
-                <strong>{source.name}</strong>
-                <span>{source.tool}</span>
-                <i className={"dot" + (info?.ok ? " is-on" : "")} />
-              </div>
-            );
-          })}
-        </div>
-        <Icon name="arrow-right" size={20} className="flow-strip__arrow" />
-        <div className="flow-strip__node">
-          <Icon name="brain" size={26} />
-          <strong>RootLens</strong>
-          <span>Autoencoder</span>
-        </div>
-      </section>
-
-      <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Kim kimi çağırıyor?</h2></header>
-        {data.edges_are_from_real_traces
-          ? <DependencyMap nodes={data.services} edges={data.edges} selected={picked} onPick={(name) => { setPicked(picked === name ? null : name); }} />
-          : <p className="faint">Jaeger yanıt vermiyor, bağlantılar gösterilemiyor.</p>}
-        {picked && <p className="faint">{nameOf[picked] || picked} seçili. <button type="button" className="link-btn" onClick={() => go("servis?servis=" + picked)}>Verilerini aç →</button></p>}
       </section>
 
       <section className="panel-plain">
