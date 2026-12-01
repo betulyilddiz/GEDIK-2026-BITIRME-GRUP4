@@ -12,6 +12,7 @@ import QueuePanel, { LiveCounters } from "./QueuePanel";
 import { serviceCard } from "../lib/plain";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
+import { RunFacts } from "./details";
 
 const IGNORED_FLAGS = ["loadGeneratorFloodHomepage", "emitRawPii"];
 
@@ -55,6 +56,7 @@ export default function Experiment({ go, tab }) {
 /** Every finished experiment, newest first. Its records live on the service page; this only points there. */
 function History({ go }) {
   const { runs } = useStudy();
+  const { openModal, closeModal } = useModal();
   const [shown, setShown] = useState(15);
   const list = (runs || []).filter((r) => r.phase === "complete" || (r.phase === "cancelled" && r.started_at));
   if (!list.length) return <div className="empty-state"><p>Henüz deney yok.</p></div>;
@@ -63,14 +65,12 @@ function History({ go }) {
       <div className="table-wrap"><table className="table">
         <thead><tr><th>Deney</th><th>Başlangıç</th><th>Durum</th><th /></tr></thead>
         <tbody>{list.slice(0, shown).map((r) => (
-          <tr key={r.id}>
+          <tr key={r.id} className="is-click" tabIndex={0}
+            onClick={() => openModal({ title: runLabel(r), icon: "flask", side: true, content: <RunFacts run={r} go={go} close={closeModal} /> })}>
             <th scope="row">{runLabel(r, true)}</th>
             <td className="num">{formatDate(r.started_at)}</td>
             <td>{r.phase === "complete" ? "Tamamlandı" : "Durduruldu"}</td>
-            <td className="row-actions">
-              {r.service !== "normal" && <button type="button" className="btn btn--sm" onClick={() => go(`servis?servis=${r.service}&deney=${r.id}`)}>Kayıtlar</button>}
-              {r.phase === "complete" && <button type="button" className="btn btn--sm" onClick={() => go("analiz/" + r.id)}>Analiz</button>}
-            </td>
+            <td className="row-actions"><Icon name="chevron-right" size={16} /></td>
           </tr>
         ))}</tbody>
       </table></div>

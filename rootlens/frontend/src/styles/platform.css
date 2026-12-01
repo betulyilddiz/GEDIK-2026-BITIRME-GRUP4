@@ -303,3 +303,11 @@
 .panel-plain .kv dd { margin: 0; }
 
 .plain-list { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s2); color: var(--text-2); }
+
+.steps-list { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s3); color: var(--text); }
+.card-btn:disabled { cursor: default; }
+.kpi.card-btn { text-align: left; }
+
+.modal__body .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px var(--s5); margin: 0; }
+.modal__body .kv dt { color: var(--text-3); }
+.modal__body .kv dd { margin: 0; overflow-wrap: anywhere; }

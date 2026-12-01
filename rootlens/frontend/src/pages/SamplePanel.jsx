@@ -3,6 +3,7 @@ import { api } from "../api";
 import { formatTime, integer, number } from "../lib/format";
 import { callName } from "../lib/plain";
 import Icon from "../ui/Icon";
+import { useModal } from "../ui/Modal";
 
 const metricNames = {
   request_rate: ["İstek hızı", "istek/sn"],
@@ -67,7 +68,7 @@ export default function SamplePanel({ title, hint, tone, source, runId, service,
           {!items.length && <li className="logpanel__empty">Hatalı çağrı yok.</li>}
         </ul>
       )}
-      {data?.available && stats.total > 0 && source === "Prometheus" && <MetricAverages items={data.items} />}
+      {data?.available && stats.total > 0 && source === "Prometheus" && <MetricAverages items={data.items.filter((item) => !service || item.service === service)} service={service} />}
       {data?.available && source === "Jaeger" && items.length > SHOWN && !more && (
         <button type="button" className="logpanel__more" onClick={() => setMore(true)}>Hepsini göster ({integer(items.length)})</button>
       )}
@@ -75,7 +76,8 @@ export default function SamplePanel({ title, hint, tone, source, runId, service,
   );
 }
 
-function MetricAverages({ items }) {
+function MetricAverages({ items, service }) {
+  const { openModal } = useModal();
   const rows = Object.keys(metricNames).map((metric) => {
     const values = items.filter((item) => item.metric === metric && item.value != null).map((item) => item.value);
     return { metric, count: values.length, mean: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, max: values.length ? Math.max(...values) : null };
@@ -84,7 +86,13 @@ function MetricAverages({ items }) {
     <div className="table-wrap"><table className="table metrics-table">
       <thead><tr><th>Ölçüm</th><th className="num">Ortalama</th><th className="num">En yüksek</th></tr></thead>
       <tbody>{rows.map((row) => (
-        <tr key={row.metric}><th scope="row">{metricNames[row.metric][0]}</th>
+        <tr key={row.metric} className="is-click" tabIndex={0}
+          onClick={() => openModal({ title: `${metricNames[row.metric][0]} · dakika dakika`, icon: "bars", side: true, content: (
+            <div className="table-wrap"><table className="table">
+              <thead><tr><th>Dakika</th><th className="num">Değer ({metricNames[row.metric][1]})</th></tr></thead>
+              <tbody>{items.filter((item) => item.metric === row.metric && item.value != null).map((item, index) => <tr key={index}><td className="num">{formatTime(item.minute || item.time)}</td><td className="num">{number(item.value)}</td></tr>)}</tbody>
+            </table></div>) })}>
+          <th scope="row">{metricNames[row.metric][0]}</th>
           <td className="num">{number(row.mean)} <small>{metricNames[row.metric][1]}</small></td>
           <td className="num">{number(row.max)}</td></tr>
       ))}</tbody>

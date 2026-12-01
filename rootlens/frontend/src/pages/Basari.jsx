@@ -4,6 +4,7 @@ import { PRIMARY_MODEL, conditionRank, conditionTitle, matrixColumns, methods, r
 import { useStudy } from "../state/StudyContext";
 import { useModal } from "../ui/Modal";
 import { Pct } from "./Compare";
+import { BestModelDetail, CombinedDetail, RootCauseDetail, RunsUsedDetail } from "./details";
 
 const dataName = (column) => (column.key === "Hepsi" ? "Üçü birlikte" : column.plain);
 const div = (a, b) => (b ? a / b : null);
@@ -113,14 +114,17 @@ export default function Basari({ go }) {
     <>
       {head}
 
-      <p className="faint num">{integer(sources.data.runs)} deney üzerinden hesaplandı{(sources.data.excluded_runs || []).length ? ` · ${(sources.data.excluded_runs || []).length} deney dışarıda (gerekçeleri “Hesaplamalar” içinde)` : ""}</p>
+      <button type="button" className="link-btn" onClick={() => openModal({ title: "Hesaba giren deneyler", icon: "flask", side: true, content: <RunsUsedDetail byRun={byRun} excluded={sources.data.excluded_runs || []} go={go} close={closeModal} /> })}>
+        {integer(sources.data.runs)} deney üzerinden hesaplandı{(sources.data.excluded_runs || []).length ? ` · ${(sources.data.excluded_runs || []).length} deney dışarıda` : ""} →
+      </button>
 
       <section className="cards4" aria-label="Özet">
-        <div className="card-stat">
-          <span className="label">En başarılı model</span>
+        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "En başarılı model nasıl seçildi?", icon: "bars", side: true, content: <BestModelDetail rows={sources.data.rows} best={best} thresholdKey="Eşik kuralı" /> })}>
+          <span className="label">En başarılı yapay zekâ modeli</span>
           <strong>{methods[best]}</strong>
           <small>Ölçüt: en yüksek denge puanı (F1): yakalama ile boşuna alarmın dengesi</small>
-        </div>
+          {thresholdRow && measures[2].value(thresholdRow) >= measures[2].value(bestRow) && <small className="num--warn">Yapay zekâsız eşik kuralı daha yüksek: {percent(measures[2].value(thresholdRow))}</small>}
+        </button>
         <button type="button" className="card-stat card-btn" onClick={() => open(measures[1], "Hepsi", best)}>
           <span className="label">Arızayı yakalama</span>
           <strong className="num">{percent(measures[1].value(bestRow))}</strong>
@@ -132,18 +136,18 @@ export default function Basari({ go }) {
           <small className="num">{bestRow.fp} / {bestRow.fp + bestRow.tn} sağlıklı dakika</small>
         </button>
         {rootBest && rootBest.top1 != null && (
-          <div className="card-stat">
+          <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Kök neden Top-1 ve Top-3", icon: "target", side: true, content: <RootCauseDetail stats={rootStats} models={["Autoencoder", "OneClassSVM", "LocalOutlierFactor"]} /> })}>
             <span className="label">Kök neden: ilk tahmin</span>
             <strong className="num">{percent(rootBest.top1)}</strong>
             <small className="num">İlk 3 tahminde {percent(rootBest.top3)}</small>
-          </div>
+          </button>
         )}
         {gain && (
-          <div className="card-stat">
+          <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Birleşik veri katkısı", icon: "layers", side: true, content: <CombinedDetail row={sources.data.rows[best]} model={best} /> })}>
             <span className="label">Birleşik veri katkısı</span>
             <strong className={"num " + (gain.better ? "num--ok" : "num--warn")}>{gain.better ? "+" : ""}{number(Math.round((gain.fused - gain.single) * 1000) / 10)} puan</strong>
             <small>Denge puanı: birlikte {percent(gain.fused)}, en iyi tek veri ({gain.name}) {percent(gain.single)}</small>
-          </div>
+          </button>
         )}
       </section>
 

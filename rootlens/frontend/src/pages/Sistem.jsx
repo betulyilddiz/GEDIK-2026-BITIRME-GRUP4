@@ -8,6 +8,7 @@ import Icon from "../ui/Icon";
 import { serviceIcons } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { useModal } from "../ui/Modal";
+import { ServiceListDetail } from "./details";
 import { Detail } from "./LogExplorer";
 
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
@@ -29,7 +30,7 @@ function ErrorDetail({ item, runs }) {
 /** Overview: four counts, then every real service with its state and the faults that can be applied to it. */
 export default function Sistem({ go }) {
   const { runs, liveEntry } = useStudy();
-  const { openModal } = useModal();
+  const { openModal, closeModal } = useModal();
   const [state, setState] = useState({ data: null, error: null });
   const [faults, setFaults] = useState({});
   const [showMap, setShowMap] = useState(false);
@@ -73,10 +74,12 @@ export default function Sistem({ go }) {
       <p className="faint">RootLens, servislerin bozulup bozulmadığını izler ve bozulmanın kaynağını bulur.</p>
 
       <section className="kpi-row" aria-label="Özet">
-        <div className="kpi"><span className="label">Toplam servis</span><strong className="num">{data.service_count}</strong></div>
-        <div className="kpi"><span className="label">Sağlıklı</span><strong className="num num--ok">{count("normal")}</strong></div>
-        <div className="kpi"><span className="label">Sorunlu</span><strong className="num num--bad">{count("hata var")}</strong></div>
-        <div className="kpi"><span className="label">Veri alınamayan</span><strong className="num num--warn">{count("veri yok")}</strong></div>
+        {[["Toplam servis", null, ""], ["Sağlıklı", "normal", " num--ok"], ["Sorunlu", "hata var", " num--bad"], ["Veri alınamayan", "veri yok", " num--warn"]].map(([label, state, tone]) => (
+          <button type="button" key={label} className="kpi card-btn"
+            onClick={() => openModal({ title: label, icon: "layers", side: true, content: <ServiceListDetail services={state ? data.services.filter((s) => s.state === state) : rows} go={go} close={closeModal} /> })}>
+            <span className="label">{label}</span><strong className={"num" + tone}>{state ? count(state) : data.service_count}</strong>
+          </button>
+        ))}
       </section>
 
       {data.services.some((s) => s.state !== "normal") && (

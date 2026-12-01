@@ -9,6 +9,7 @@ import { useStudy } from "../state/StudyContext";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import { RunPicker } from "./parts";
+import { DetectionDetail, ModelDecision, RunFacts, VerdictDetail } from "./details";
 
 import TraceLink from "../ui/TraceLink";
 const name = (key) => serviceCard(key)?.name || key;
@@ -98,7 +99,7 @@ function ImpactGraph({ lead, truth, affected, edges }) {
 /** Where did the fault start, which service is the source, who was affected. */
 export default function Analiz({ go, runId }) {
   const { runs } = useStudy();
-  const { openModal } = useModal();
+  const { openModal, closeModal } = useModal();
   const options = useMemo(() => (runs || []).filter((r) => r.phase === "complete" && r.service !== "normal"), [runs]);
   const [picked, setPicked] = useState(runId || "");
   // Nobody picked a run yet: open the newest one that actually produced a ranking, so the first view is not empty.
@@ -157,10 +158,18 @@ export default function Analiz({ go, runId }) {
       {head}
 
       <section className="cards4" aria-label="Sonuç">
-        <div className="card-stat"><span className="label">Arıza uygulanan servis</span><strong>{name(run.service)}</strong><small>{runLabel(run, true)}</small></div>
-        <div className="card-stat"><span className="label">Modelin bulduğu servis</span><strong>{lead ? name(lead.service) : "—"}</strong></div>
-        <div className="card-stat"><span className="label">Sonuç</span><strong className={verdict === "right" ? "num--ok" : verdict === "wrong" ? "num--bad" : "num--warn"}>{resultText}</strong></div>
-        <div className="card-stat"><span className="label">Tespit süresi</span><strong className="num">{seconds == null ? "—" : duration(seconds)}</strong><small>{seconds == null ? "Alarm üretilmedi" : "arıza onayından alarma"}</small></div>
+        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Uygulanan arıza", icon: "bolt", side: true, content: <RunFacts run={run} go={go} close={closeModal} /> })}>
+          <span className="label">Arıza uygulanan servis</span><strong>{name(run.service)}</strong><small>{runLabel(run, true)}</small>
+        </button>
+        <button type="button" className="card-stat card-btn" disabled={!lead} onClick={() => openModal({ title: "Model nasıl karar verdi?", icon: "target", side: true, content: <ModelDecision run={run} lead={lead} bucket={bucket} candidate={ranking[0]} /> })}>
+          <span className="label">Modelin bulduğu servis</span><strong>{lead ? name(lead.service) : "—"}</strong>
+        </button>
+        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Sonuç nasıl bulundu?", icon: "check", side: true, content: <VerdictDetail answer={answer} truth={run.service} ranking={ranking} /> })}>
+          <span className="label">Sonuç</span><strong className={verdict === "right" ? "num--ok" : verdict === "wrong" ? "num--bad" : "num--warn"}>{resultText}</strong>
+        </button>
+        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Tespit süresi nasıl hesaplandı?", icon: "clock", side: true, content: <DetectionDetail run={run} seconds={seconds} /> })}>
+          <span className="label">Tespit süresi</span><strong className="num">{seconds == null ? "—" : duration(seconds)}</strong><small>{seconds == null ? "Alarm üretilmedi" : "arıza onayından alarma"}</small>
+        </button>
       </section>
 
       <section className="panel-plain">
@@ -198,17 +207,6 @@ export default function Analiz({ go, runId }) {
                 </li>
               ))}
             </ol>
-          </section>
-
-          <section className="panel-plain">
-            <header className="panel-plain__head"><h2>Tespit süresi nasıl hesaplandı?</h2></header>
-            {seconds != null && marked ? (
-              <dl className="kv">
-                <dt>Başlangıç</dt><dd className="num">{formatClock(marked.toISOString())} · arıza onaylandı</dd>
-                <dt>Bitiş</dt><dd className="num">{formatClock(new Date(marked.getTime() + seconds * 1000).toISOString())} · hedef servisin ilk alarm veren arızalı dakikasının sonu + 20 sn veri bekleme</dd>
-                <dt>Süre</dt><dd className="num">{duration(seconds)}</dd>
-              </dl>
-            ) : <p className="faint">Bu deneyde arıza döneminde alarm üretilmedi.</p>}
           </section>
 
           <section className="panel-plain origin">
