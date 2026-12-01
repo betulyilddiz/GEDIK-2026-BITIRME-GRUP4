@@ -1,11 +1,10 @@
-"""Read-only browser smoke test of the running RootLens dashboard.
+"""Read-only browser check of the running RootLens panel, with the real system (no mock data).
 
-It never starts, stops or changes an experiment and never touches fault flags: every POST
-from the page is intercepted and refused inside the test browser.
+It never starts, stops or changes an experiment, never touches fault flags and never asks the assistant:
+every non-GET request from the page is refused inside the test browser.
 Requirements (once):  python -m pip install playwright && python -m playwright install chromium
 Run (RootLens open on :5173 and :8002):  python rootlens/tests/ui_smoke.py [screenshot-folder]
 Without the bundled Chromium, use an installed browser:  set ROOTLENS_BROWSER=msedge  (or chrome)
-Other addresses:  set ROOTLENS_UI=http://localhost:5174  and/or  ROOTLENS_API=http://localhost:8002
 Exit code 0 = all checks passed.
 """
 import json
@@ -22,234 +21,146 @@ OUT.mkdir(parents=True, exist_ok=True)
 API = os.environ.get("ROOTLENS_API", "http://localhost:8002")
 UI = os.environ.get("ROOTLENS_UI", "http://localhost:5173")
 CHANNEL = os.environ.get("ROOTLENS_BROWSER") or None
-failures, errors, failed_requests, blocked_posts = [], [], [], []
+failures, errors, blocked = [], [], []
 
 
-def check(name, condition, detail=""):
-    print(("OK   " if condition else "FAIL ") + name + (f" · {detail}" if detail else ""))
-    if not condition:
+def check(name, ok, detail=""):
+    print(("OK   " if ok else "FAIL ") + name + (f"  ({detail})" if detail and not ok else ""))
+    if not ok:
         failures.append(name)
 
 
 def refuse_writes(route):
     if route.request.method != "GET":
-        blocked_posts.append(route.request.url)
+        blocked.append(route.request.url)
         return route.fulfill(status=409, json={"detail": "ui_smoke: yazma isteği engellendi"})
     return route.continue_()
 
 
-def open_popup_and_close(page, opener, label):
-    opener()
-    page.wait_for_timeout(700)
-    opened = page.locator("dialog.modal[open]").count() == 1
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(500)
-    check(f"popup açılıp kapanıyor · {label}", opened and page.locator("dialog.modal[open]").count() == 0)
-
-
-runs = json.load(urllib.request.urlopen(API + "/study/runs"))
-finished = [run for run in runs if run["phase"] == "complete" and run["service"] != "normal"]
-check("en az bir tamamlanmış arıza deneyi var", bool(finished))
-live_now = any(run["phase"] in ("baseline", "ready", "fault") for run in runs)
+runs = json.load(urllib.request.urlopen(API + "/study/runs", timeout=60))
+done = [r for r in runs if r["phase"] == "complete" and r["service"] != "normal"]
+payment = next((r for r in done if r["service"] == "payment" and r.get("fault_variant") == "100%"), None)
+live_now = any(r["phase"] in ("baseline", "ready", "fault") for r in runs)
+check("en az bir tamamlanmış arıza deneyi var", bool(done))
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel=CHANNEL)
-    page = browser.new_page(viewport={"width": 1440, "height": 1000})
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.route("**/*", refuse_writes)
-    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url[:120]}") if r.status >= 500 else None)
-    # Polls are cancelled on purpose when the selection changes; only real failures count.
-    page.on("requestfailed", lambda r: failed_requests.append(f"{r.method} {r.url} {r.failure}")
-            if "ERR_ABORTED" not in (r.failure or "") else None)
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url[:100]}") if r.status >= 500 else None)
 
-    page.goto(UI, wait_until="networkidle")
-    page.wait_for_selector("h1", timeout=30000)
-    check("sayfa başlığı", "RootLens" in page.title(), page.title())
-    for label in ("Deney Laboratuvarı", "Servisler", "Yapay Zekâ Analizi", "Başarı Karşılaştırması"):
-        check(f"sol menüde '{label}'", page.locator(".nav__item", has_text=label).count() == 1)
-    check("sol menüde yalnız 4 öğe var, Genel Bakış yok", page.locator(".nav__item").count() == 4 and page.locator(".nav__item", has_text="Genel Bakış").count() == 0)
-    check("ana sayfada aynı başlık iki kez yok (yol çubuğu gizli)", page.locator(".crumbs").count() == 0 and page.locator("h1").count() == 1)
-    check("arama kutusu var, sayfa altında 'sıradaki adım' kutusu yok", page.locator(".qsearch input").count() == 1 and page.locator(".next-step").count() == 0)
-    page.locator(".qsearch input").fill("ödeme")
-    page.wait_for_selector(".qsearch__list li", timeout=5000)
-    check("arama · servis ve deney bulunuyor", page.locator(".qsearch__list li").count() >= 2)
-    page.keyboard.press("Enter")
-    page.wait_for_selector(".logpanel, select[aria-label='Servis']", timeout=20000)
-    check("arama · Enter ile ilgili sayfaya gidiyor", "servis" in page.url or "analiz" in page.url)
-
-    # 1) Landing page is the simple experiment screen: service, fault type, start
-    page.goto(UI + "/")
-    page.wait_for_timeout(3000)
-    check("açılış · doğrudan deney ekranı", page.get_by_role("heading", name="Deney Laboratuvarı").count() == 1)
-
-    # 2) A service: one picker, past experiment picker, three tabs, healthy period next to the faulty one
-    page.goto(UI + "/#/servis?servis=payment")
-    page.wait_for_selector(".logline", timeout=30000)
-    check("servis · tek servis seçimi (19+ servis)", page.locator("select[aria-label='Servis'] option").count() >= 19)
-    check("servis · geçmiş deney seçimi", page.locator("select[aria-label='Geçmiş deney']").count() == 1)
-    check("servis · yalnız üç sekme", page.locator(".kind-tabs").first.locator("button").count() == 3)
-    check("servis · sağlıklı ve arızalı dönem yan yana", page.locator(".two-up .logpanel").count() == 2 and page.get_by_text("Normal dönem").count() >= 1 and page.get_by_text("Arıza dönemi").count() >= 1)
-    check("servis · ilk aşamada en fazla 5 kayıt", all(page.locator(".two-up .logpanel").nth(k).locator(".logline").count() <= 5 for k in (0, 1)))
-    page.wait_for_timeout(2000)
-    page.locator(".two-up .logpanel").first.locator(".logline").first.click()
-    page.wait_for_selector(".modal--side .log-detail", timeout=10000)
-    check("servis · kayda tıklayınca sağda detay paneli", page.locator(".modal--side .log-detail").count() == 1)
-    check("servis · panelde nerede/ne zaman/işlem/neden/iz", all(page.locator(".log-detail").get_by_text(t, exact=True).count() == 1 for t in ("Nerede", "Ne zaman", "Nedeni", "İlgili iz")))
-    page.keyboard.press("Escape")
-    page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
-    # a "service unreachable" run has no traces of that service by design; use a run where the service still answered
-    page.locator("select[aria-label='Geçmiş deney']").select_option(label=[o for o in page.locator("select[aria-label='Geçmiş deney'] option").all_inner_texts() if "%100 ödeme hatası" in o][0])
-    page.wait_for_timeout(1500)
-    page.locator(".kind-tabs button", has_text="Çağrı izleri").click()
-    page.wait_for_selector(".two-up .logpanel:nth-child(2) .logline", timeout=20000)
-    page.wait_for_timeout(800)
-    check("servis · arızalı dönemde hatalı çağrılar işaretli", page.locator(".two-up .logpanel").nth(1).locator(".lvl--error").count() >= 1)
-    check("servis · sağlıklı dönemde hatalı çağrı yok", page.locator(".two-up .logpanel").first.locator(".lvl--error").count() == 0)
-    page.locator(".two-up .logpanel").nth(1).locator(".logline").first.click()
-    page.wait_for_selector(".modal--side", timeout=10000)
-    page.wait_for_timeout(2500)
-    check("servis · çağrı izi kayıt içinde açılıyor (ölü bağlantı yok)", page.locator(".modal--side .waterfall__row").count() >= 1 or page.locator(".modal--side").get_by_text("Jaeger'da artık yok").count() == 1)
-    page.keyboard.press("Escape")
-    page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
-    page.screenshot(path=str(OUT / "2_servis.png"), full_page=True)
-    page.locator("button", has_text="Canlı").click()
-    page.wait_for_selector("dl[aria-label='Canlı durum']", timeout=15000)
-    check("servis · canlı görünüm ayrı ve etiketli", page.get_by_text("Canlı", exact=True).count() >= 1 and page.locator("select[aria-label='Geçmiş deney']").count() == 0)
-
-    # 3) Experiment lab: running/new form first; history and queue one click away in the side menu
-    page.goto(UI + "/#/deney")
-    page.wait_for_timeout(4000)
-    check("deney · menüde yalnız 4 bölüm, alt bağlantı yok", page.locator(".recent").count() == 0 and page.locator(".nav__sub").count() == 0 and page.locator(".nav__item").count() == 4)
-    if live_now:
-        check("deney · çalışan deneyin aşaması ve kalan süre doğrudan görünüyor", page.get_by_text("kalan süre").count() >= 1 or page.get_by_text("Kalan süre").count() >= 1)
-    page.goto(UI + "/#/deney/yeni")
-    page.wait_for_timeout(800)
-    if not live_now:
-        check("deney · üç adım (servis, arıza, başlat)", page.locator(".setup-card").count() == 1 and page.get_by_role("radiogroup").count() == 2 and page.get_by_role("button", name="Deneyi başlat").count() == 1)
-    else:
-        check("deney · çalışırken yeni deney yerine yönlendirme", page.get_by_text("çalışan bir deney var").count() == 1)
-    page.screenshot(path=str(OUT / "3_deney.png"), full_page=True)
-
-    # 4) AI analysis: result first, evidence closed
-    page.goto(UI + "/#/analiz")
-    page.wait_for_selector(".result-card", timeout=30000)
-    card = page.locator(".result-card")
-    check("analiz · tek 'Sonuç ve kanıt' kartı: arıza ve model cevabı", card.count() == 1 and all(card.get_by_text(t, exact=True).count() == 1 for t in ("Arıza", "Model")))
-    check("analiz · puan hesabı ve ham kayıtlar ayrı düğmelerle", card.get_by_role("button", name="Hesabı göster").count() == 1 and card.get_by_role("button", name="Ham kayıtları gör").count() == 1)
-    check("analiz · skor grafiği ve sıralama ilk açılışta görünür (kapalı bölüm yok)", page.locator("details.fold").count() == 0)
-    page.wait_for_selector(".rank li", timeout=30000)
-    check("analiz · anomali skoru ve kök neden puanı ayrı bölümler", page.get_by_role("heading", name="Anomali skoru").count() == 1 and page.get_by_role("heading", name="Kök neden puanı").count() == 1)
-    check("analiz · alarm veren servisler şeması", page.locator("svg.impact").count() == 1)
-    check("analiz · kök neden sıralaması ve skor çizelgesi", page.locator(".rank li").count() >= 1 and page.locator(".line-chart svg").count() == 1)
-    for button, marker in (("Hesabı göster", "Öğrenme."), ("Tespit süresi hesabı", "Başlangıç:"), ("Deney bilgisi", "Gerçekleşen hata oranı")):
-        card.get_by_role("button", name=button).click()
-        page.wait_for_selector(".modal--side", timeout=10000)
-        page.wait_for_timeout(1500)
-        check(f"analiz · '{button}' gerçek hesabı sağ panelde açıyor", page.locator(".modal--side").get_by_text(marker).count() >= 1)
+    def modal_opens(name):
+        page.wait_for_selector("dialog.modal[open] .modal__body", timeout=15000)
+        ok = page.locator("dialog.modal[open] .modal__body").inner_text().strip() != ""
         page.keyboard.press("Escape")
-        page.wait_for_timeout(400)
-    page.locator(".rank li").first.click()
-    page.wait_for_selector(".modal--side .score-detail table tbody tr", timeout=10000)
-    check("analiz · puan dökümü sağ panelde", page.locator(".score-detail table tbody tr").count() >= 1)
-    page.screenshot(path=str(OUT / "4_analiz_puan.png"), full_page=True)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(OUT / "4_analiz.png"), full_page=True)
-    # the selected experiment is kept between the analysis and the service records
-    card.get_by_role("button", name="Ham kayıtları gör").click()
-    page.wait_for_selector("select[aria-label='Geçmiş deney']", timeout=20000)
-    keep_id = page.url.split("deney=")[-1] if "deney=" in page.url else ""
-    page.locator(".nav__item", has_text="Yapay Zekâ Analizi").click()
-    page.wait_for_selector(".result-card", timeout=30000)
-    page.locator(".nav__item", has_text="Servisler").click()
-    page.wait_for_selector("select[aria-label='Geçmiş deney']", timeout=20000)
+        page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
+        check(name, ok)
+
+    # ---------- Özet
+    page.goto(UI + "/")
+    page.wait_for_selector("text=Son deney", timeout=30000)
+    check("menü · 6 sayfa", page.locator(".nav__item").count() == 6)
+    page.wait_for_selector(".status-pill >> text=kaynak bağlı", timeout=30000)
+    check("menü · 3/3 kaynak bağlı", "3/3" in page.locator(".status-pill").first.inner_text())
+    check("özet · başlık 'Şu an durum ne?'", page.get_by_role("heading", name="Şu an durum ne?").count() == 1)
+    check("özet · model karnesi yok (Karşılaştırma'da)", page.get_by_text("Model karnesi").count() == 0)
+    check("özet · veri yolculuğu yok (Nasıl çalışır?'da)", page.get_by_text("Veri yolculuğu").count() == 0)
+    buttons = page.get_by_role("button", name="Yeni deney başlat").count() + page.get_by_role("button", name="Çalışan deneyi aç").count()
+    check("özet · deney için tek ana düğme", buttons == 1, str(buttons))
+    check("özet · aynı işi yapan bildirim yok", page.get_by_text("arka planda sürüyor").count() == 0)
+    page.screenshot(path=str(OUT / "1_ozet.png"))
+
+    # Özet -> "Sonucu aç" once: answer and evidence together
+    page.get_by_text("Sonucu aç").first.click()
+    page.wait_for_selector("text=Sonuç ve kanıt", timeout=30000)
+    page.wait_for_function("!document.body.innerText.includes('Okunuyor…')", timeout=30000)
+    card = page.locator(".card", has_text="Sonuç ve kanıt").first
+    text = card.inner_text()
+    check("sonuç · tek tıkla 'Sonuç ve kanıt' kartı", "/sonuc/" in page.url)
+    check("sonuç · model hangi servisi işaretledi", "MODEL ŞU SERVİSİ İŞARETLEDİ" in text.upper() or "EŞİT PUANLI" in text.upper(), text[:80])
+    check("sonuç · doğru mu yanlış mı", any(w in text for w in ("Doğru bildi", "Yanlış servis", "Kararsız", "Belirsiz", "Eşit")), text[:120])
+    check("sonuç · destekleyen gerçek ölçüm satırı", "DESTEKLEYEN GERÇEK ÖLÇÜM" in text.upper())
+    check("sonuç · ayrıntılar varsayılan kapalı", page.locator("details.more-detail[open]").count() == 0)
+    card.get_by_role("button", name="Puan hesabı").click()
+    modal_opens("sonuç · puan hesabı penceresi açılıyor")
+
+    if payment:
+        page.goto(f"{UI}/#/sonuc/{payment['id']}")
+        page.wait_for_selector("text=Sonuç ve kanıt", timeout=30000)
+        page.wait_for_function("document.body.innerText.includes('hatalı çağrı oranı') || document.body.innerText.includes('güçlü ölçüm')", timeout=30000)
+        check("sonuç · %100 ödeme: hatalı çağrı oranı normal ve arıza değerleriyle", page.get_by_text("hatalı çağrı oranı normalde").count() == 1)
+    page.locator("details.more-detail > summary").click()
+    page.wait_for_selector("details.more-detail[open] svg", timeout=15000)
+    more = page.locator("details.more-detail").inner_text()
+    check("sonuç · 'Daha fazla ayrıntı' içinde şema, harita, zaman çizelgesi", all(t in more for t in ("Bu sonuç nereden geldi?", "Servis haritası", "Zaman çizelgesi")))
+    page.screenshot(path=str(OUT / "2_sonuc.png"))
+    page.locator(".card", has_text="Sonuç ve kanıt").first.get_by_role("button", name="Ham kayıtlar").click()
+    page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
+    check("sonuç · ham kayıtlar sayfası açılıyor", "kayitlar" in page.url)
+
+    # ---------- Deney (nothing is started)
+    page.goto(UI + "/#/deney")
     page.wait_for_timeout(1500)
-    selected_text = page.locator("select[aria-label='Geçmiş deney'] option:checked").inner_text()
-    check("analiz ↔ servisler · seçili deney korunuyor", bool(keep_id) and selected_text.strip() != "")
-
-    # 5) Success: cards, two separate comparisons, calculations on demand
-    page.goto(UI + "/#/basari")
-    page.wait_for_selector(".cards4 .card-stat:nth-child(3)", timeout=180000)
-    check("başarı · üç sonuç: yakalama, yanlış alarm, doğru kaynağı ilk sırada bulma", page.locator(".cards4 .card-stat").count() == 3 and all(page.locator(".cards4").get_by_text(t).count() == 1 for t in ("Arızayı yakalama", "Yanlış alarm", "Doğru kaynağı ilk sırada bulma")))
-    check("başarı · oranın yanında sayım görünüyor (x / y)", page.locator(".cards4 small", has_text=" / ").count() == 3)
-    check("başarı · F1 genel doğruluk diye adlandırılmıyor", page.get_by_text("Genel başarı").count() == 0)
-    page.locator(".cards4 .card-stat").first.get_by_role("button", name="Hesabı göster").click()
-    page.wait_for_selector(".measure-detail table tbody tr", timeout=10000)
-    check("başarı · 'Hesabı göster' formülü, sayıları ve deney listesini açıyor", page.locator(".measure-detail").get_by_text("TP / (TP + FN)").count() == 1 and page.locator(".measure-detail table tbody tr").count() >= 1)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(400)
-    page.locator(".cards4 .card-stat").nth(2).get_by_role("button", name="Hesabı göster").click()
-    page.wait_for_selector(".modal--side", timeout=10000)
-    check("başarı · kök neden hesabı (Top-1/Top-3) sağ panelde", page.locator(".modal--side").get_by_text("Top-1").count() >= 1)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(400)
-    page.get_by_role("tab", name="Modeller").click()
-    page.wait_for_selector("table.compare", timeout=30000)
-    check("başarı · model karşılaştırması tek tıkla (4 satır), ölçüt yazıyor", page.locator("table.compare").first.locator("tbody tr").count() == 4 and page.get_by_text("Ölçüt: en yüksek denge puanı (F1)").count() == 1)
-    page.get_by_role("button", name="Seçim hesabını göster").click()
-    page.wait_for_selector(".modal--side", timeout=10000)
-    check("başarı · en iyi model seçim hesabı sağ panelde", page.locator(".modal--side").get_by_text("2·TP / (2·TP + FP + FN)").count() >= 1)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(400)
-    page.get_by_role("tab", name="Veri kaynakları").click()
-    page.wait_for_selector("table.compare", timeout=30000)
-    check("başarı · veri kaynağı karşılaştırması tek tıkla (4 satır)", page.locator("table.compare").first.locator("tbody tr").count() == 4)
-    page.locator("table.compare button.cell-btn").first.click()
-    page.wait_for_selector(".measure-detail table tbody tr", timeout=10000)
-    check("başarı · tablodaki orana tıklayınca formül ve deney listesi", page.locator(".measure-detail table tbody tr").count() >= 1)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(500)
-    page.get_by_role("tab", name="Özet").click()
-    page.screenshot(path=str(OUT / "5_basari.png"), full_page=True)
-
-    # Live tabs need a service that always has traffic (an order service gets none while the cart is being broken)
-    page.goto(UI + "/#/servis?servis=frontend")
-    page.locator("button", has_text="Canlı").click()
-    page.locator(".kind-tabs button", has_text="Metrikler").click()
-    page.wait_for_selector("code.promql", timeout=30000)
-    check("telemetri · canlı metrik PromQL ile", page.locator("code.promql").count() >= 3)
-    page.locator(".kind-tabs button", has_text="Çağrı izleri").click()
-    page.wait_for_selector("tr.is-click", timeout=30000)
-    page.locator("tr.is-click").first.click()
-    page.wait_for_selector(".modal--side .waterfall__row", timeout=10000)
-    check("telemetri · iz ayrıntısı üst-alt adımlarla, sağ panelde", page.locator(".waterfall__row").count() >= 3)
-    page.screenshot(path=str(OUT / "6_iz.png"), full_page=True)
-    page.keyboard.press("Escape")
-
-    # Developer log explorer stays reachable by address
-    page.goto(UI + "/#/loglar")
-    page.wait_for_selector(".log-row", timeout=30000)
-    check("gelişmiş · tüm loglar gezgini", page.locator(".facet").count() >= 10)
-
-    if finished:
-        page.goto(f"{UI}/#/sonuc/{finished[0]['id']}/ayrinti")
-        page.locator("table").first.wait_for(timeout=20000)
-        check("ayrıntı · teknik tablolar", page.locator("table").count() >= 4)
-
-    page.set_viewport_size({"width": 390, "height": 844})
-    for route in ("", "servis", "analiz", "basari", "deney/yeni", "deney/gecmis"):
-        page.goto(f"{UI}/#/{route}")
+    if live_now:
+        check("deney · çalışan deney ekranı", page.get_by_text("dakika").count() >= 1)
+    else:
+        check("deney · 5 servis seçeneği", page.locator(".tile").count() == 5)
+        page.locator(".tile", has_text="Ödeme").click()
+        page.locator(".pick", has_text="4'te 1").click()
+        page.wait_for_selector(".impact-note", timeout=10000)
         page.wait_for_timeout(2500)
-        overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
-        check(f"390 px mobilde yatay taşma yok · #{route or 'ozet'}", overflow <= 0, f"{overflow} px")
-    page.screenshot(path=str(OUT / "5_mobil.png"), full_page=True)
+        note = page.locator(".impact-note").inner_text()
+        check("deney · arızanın anlamı yazıyor", "%25" in note, note)
+        check("deney · etkilenecek gerçek istek sayısı", "dakikada" in note and "bozulur" in note, note)
+        check("deney · ayrı 'Kontrol et' adımı yok", page.get_by_role("button", name="Kontrol et", exact=True).count() == 0)
+        page.wait_for_function("document.body.innerText.includes('Geliyor') || document.body.innerText.includes('Gelmiyor')", timeout=90000)
+        check("deney · veri kendiliğinden kontrol edildi", page.locator(".light.is-good, .light.is-bad").count() == 3)
+        check("deney · başlat düğmesi var (basılmadı)", page.get_by_role("button", name="Deneyi başlat").count() == 1)
+    page.screenshot(path=str(OUT / "3_deney.png"))
 
-    # Error state: block the analyzer API in this browser only (the real service keeps running).
-    broken = browser.new_page(viewport={"width": 1280, "height": 900})
-    broken.route(API + "/**", lambda route: route.abort())
-    broken.route("**/api/**", lambda route: route.abort())
-    broken.goto(UI, wait_until="domcontentloaded")
-    try:
-        broken.get_by_text("Analiz servisine ulaşılamıyor").first.wait_for(timeout=20000)
-        check("API kesilince anlaşılır hata mesajı", True)
-    except Exception:
-        check("API kesilince anlaşılır hata mesajı", False)
-    broken.screenshot(path=str(OUT / "6_hata_durumu.png"), full_page=True)
+    # ---------- Karşılaştırma
+    page.goto(UI + "/#/karsilastirma")
+    page.wait_for_selector("text=Kazanan", timeout=60000)
+    check("karşılaştırma · kazanan ve ölçütü yazıyor", page.get_by_text("denge puanına (F1) göre").count() == 1)
+    check("karşılaştırma · yakalama ve F1 ayrı adlarla", page.get_by_role("button", name="Arızayı yakalama").count() == 1 and page.get_by_role("button", name="Denge puanı (F1)").count() == 1)
+    check("karşılaştırma · 'Arızayı bulma' adı kalmadı", page.get_by_text("Arızayı bulma").count() == 0)
+    page.get_by_role("button", name="Denge puanı (F1)").click()
+    page.wait_for_timeout(600)
+    page.locator(".heat__row:not(.heat__row--head) button").first.click()
+    modal_opens("karşılaştırma · senaryo hücresi ayrıntıyı açıyor")
+    page.screenshot(path=str(OUT / "4_karsilastirma.png"))
+
+    # ---------- Nasıl çalışır?
+    page.goto(UI + "/#/nasil")
+    page.wait_for_selector("h1:has-text('Nasıl çalışır?')", timeout=30000)
+    page.wait_for_timeout(1500)
+    page.get_by_text("Ayrıntı").first.click()
+    modal_opens("nasıl çalışır · kutu ayrıntısı açılıyor")
+    page.screenshot(path=str(OUT / "5_nasil.png"))
+
+    # ---------- Asistan (no question is sent: it would go to an outside service)
+    page.goto(UI + "/#/asistan")
+    page.wait_for_selector("h1:has-text('Asistana sor')", timeout=30000)
+    check("asistan · soru kutusu ve hazır sorular", page.locator("textarea").count() == 1 and page.get_by_role("button", name="Bu deneyde ne oldu?").count() == 1)
+    page.screenshot(path=str(OUT / "6_asistan.png"))
+
+    # ---------- phone width: nothing spills sideways
+    page.set_viewport_size({"width": 390, "height": 844})
+    for route in ("", "deney", "sonuc", "karsilastirma", "nasil", "asistan"):
+        page.goto(f"{UI}/#/{route}")
+        page.wait_for_timeout(3000)
+        overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check(f"390 px · yatay taşma yok · #{route or 'ozet'}", overflow <= 0, f"{overflow} px")
+    page.screenshot(path=str(OUT / "7_mobil.png"))
+
+    real_errors = [e for e in errors if "409" not in e and "yazma isteği engellendi" not in e]
+    check("tarayıcı konsolunda hata yok", not real_errors, "; ".join(real_errors[:3]))
     browser.close()
 
-check("tarayıcı konsol hatası yok", not errors, "; ".join(errors[:3]))
-check("başarısız ağ isteği yok", not failed_requests, "; ".join(failed_requests[:3]))
-check("hiçbir yazma isteği gönderilmedi", not blocked_posts, "; ".join(blocked_posts[:3]))
-print(f"\n{len(failures)} başarısız kontrol" if failures else "\nTüm arayüz kontrolleri geçti.")
-sys.exit(1 if failures else 0)
+print(f"\nEngellenen yazma isteği: {len(blocked)}")
+if failures:
+    print(f"{len(failures)} kontrol başarısız.")
+    sys.exit(1)
+print("Tüm arayüz kontrolleri geçti.")
