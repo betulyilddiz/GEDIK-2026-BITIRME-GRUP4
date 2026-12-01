@@ -9,6 +9,8 @@ import { useStudy } from "../state/StudyContext";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import { RunPicker } from "./parts";
+import ResultCard from "./ResultCard";
+import { getSelectedRun, setSelectedRun } from "../lib/selected";
 import { DetectionDetail, ModelDecision, RunFacts, VerdictDetail } from "./details";
 
 import TraceLink from "../ui/TraceLink";
@@ -101,14 +103,15 @@ export default function Analiz({ go, runId }) {
   const { runs } = useStudy();
   const { openModal, closeModal } = useModal();
   const options = useMemo(() => (runs || []).filter((r) => r.phase === "complete" && r.service !== "normal"), [runs]);
-  const [picked, setPicked] = useState(runId || "");
+  const [picked, setPickedRaw] = useState(runId || getSelectedRun());
+  const setPicked = (id) => { setSelectedRun(id); setPickedRaw(id); };
   // Nobody picked a run yet: open the newest one that actually produced a ranking, so the first view is not empty.
   const [auto, setAuto] = useState(0);
   const chosen = options.find((r) => r.id === picked) || options[Math.min(auto, Math.max(0, options.length - 1))] || null;
   const [run, setRun] = useState(null);
   const [failed, setFailed] = useState(null);
 
-  useEffect(() => { if (runId) setPicked(runId); }, [runId]);
+  useEffect(() => { if (runId) setPicked(runId); }, [runId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setRun(null); setFailed(null);
     if (!chosen) return undefined;
@@ -157,34 +160,22 @@ export default function Analiz({ go, runId }) {
     <>
       {head}
 
-      <section className="cards4" aria-label="Sonuç">
-        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Uygulanan arıza", icon: "bolt", side: true, content: <RunFacts run={run} go={go} close={closeModal} /> })}>
-          <span className="label">Arıza uygulanan servis</span><strong>{name(run.service)}</strong><small>{runLabel(run, true)}</small>
-        </button>
-        <button type="button" className="card-stat card-btn" disabled={!lead} onClick={() => openModal({ title: "Model nasıl karar verdi?", icon: "target", side: true, content: <ModelDecision run={run} lead={lead} bucket={bucket} candidate={ranking[0]} /> })}>
-          <span className="label">Modelin bulduğu servis</span><strong>{lead ? name(lead.service) : "—"}</strong>
-        </button>
-        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Sonuç nasıl bulundu?", icon: "check", side: true, content: <VerdictDetail answer={answer} truth={run.service} ranking={ranking} /> })}>
-          <span className="label">Sonuç</span><strong className={verdict === "right" ? "num--ok" : verdict === "wrong" ? "num--bad" : "num--warn"}>{resultText}</strong>
-        </button>
-        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Tespit süresi nasıl hesaplandı?", icon: "clock", side: true, content: <DetectionDetail run={run} seconds={seconds} /> })}>
-          <span className="label">Tespit süresi</span><strong className="num">{seconds == null ? "—" : duration(seconds)}</strong><small>{seconds == null ? "Alarm üretilmedi" : "arıza onayından alarma"}</small>
-        </button>
-      </section>
-
-      <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Etkilenen servisler</h2></header>
-        {affected.length || lead
-          ? <ImpactGraph lead={lead?.service} truth={run.service} affected={affected} edges={bucket?.edges} />
-          : <p className="faint">Etkilenen başka servis yok.</p>}
-        {lead && topFeature && Math.abs(topFeature.value - topFeature.typical) > 0.1 * Math.max(Math.abs(topFeature.typical), 1e-9) && (
-          <p className="plain-sentence">{name(lead.service)}: “{plainName(topFeature.name)}” normalde {signalValue(topFeature.name, topFeature.typical)} iken {signalValue(topFeature.name, topFeature.value)} oldu.</p>
-        )}
-      </section>
+      <ResultCard run={run} title="Sonuç ve kanıt" actions={<>
+        <button type="button" className="btn btn--sm" disabled={!lead} onClick={() => openModal({ title: "Model nasıl karar verdi?", icon: "target", side: true, content: <ModelDecision run={run} lead={lead} bucket={bucket} candidate={ranking[0]} /> })}>Hesabı göster</button>
+        <button type="button" className="btn btn--sm" onClick={() => go(`servis?servis=${run.service}&deney=${run.id}`)}>Ham kayıtları gör</button>
+        <button type="button" className="btn btn--sm" onClick={() => openModal({ title: "Tespit süresi nasıl hesaplandı?", icon: "clock", side: true, content: <DetectionDetail run={run} seconds={seconds} /> })}>Tespit süresi hesabı</button>
+        <button type="button" className="btn btn--sm" onClick={() => openModal({ title: "Uygulanan arıza", icon: "bolt", side: true, content: <RunFacts run={run} go={go} close={closeModal} /> })}>Deney bilgisi</button>
+      </>} />
 
       <details className="fold">
-        <summary>Kanıtlar</summary>
+        <summary>Puanlar ve alarm veren servisler</summary>
         <div className="stack">
+          <section className="panel-plain">
+            <header className="panel-plain__head"><h2>Alarm veren servisler</h2></header>
+            <p className="faint">Oklar çağrı yönünü gösterir. Aynı dakikada alarm vermek, arızanın yayıldığını kanıtlamaz.</p>
+            {affected.length || lead ? <ImpactGraph lead={lead?.service} truth={run.service} affected={affected} edges={bucket?.edges} /> : <p className="faint">Başka alarm yok.</p>}
+          </section>
+
           <section className="panel-plain">
             <header className="panel-plain__head"><h2>Anomali skoru</h2></header>
             <p className="faint">Servisin kendi normalinden ne kadar saptığı. 1’in üstü alarmdır.</p>
@@ -209,14 +200,6 @@ export default function Analiz({ go, runId }) {
             </ol>
           </section>
 
-          <section className="panel-plain origin">
-            <header className="panel-plain__head"><h2>Gerçek kayıtlar</h2></header>
-            <div className="origin__row">
-              {failed && <div><span className="label">İlk hatalı çağrı</span><strong className="num">{formatTime(failed.time)}</strong></div>}
-              <div>{failed?.trace_id && <TraceLink id={failed.trace_id}>Çağrı izini aç</TraceLink>}</div>
-              <div><button type="button" className="btn btn--sm btn--primary" onClick={() => go(`servis?servis=${run.service}&deney=${run.id}`)}>Servisin kayıtlarını aç</button></div>
-            </div>
-          </section>
         </div>
       </details>
     </>

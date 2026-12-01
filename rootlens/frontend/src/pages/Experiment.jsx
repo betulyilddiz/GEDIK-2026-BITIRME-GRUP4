@@ -43,11 +43,14 @@ export default function Experiment({ go, tab }) {
     <>
       <h1 className="page-title">Deney Laboratuvarı</h1>
       {issue && <Banner tone="bad">{issue}</Banner>}
-      <nav className="lab-tabs" role="tablist" aria-label="Deney">
+      <nav className="lab-tabs lab-tabs--mobile" role="tablist" aria-label="Deney">
         {tabsDef.map(([key, label]) => (
           <button type="button" role="tab" key={key} aria-selected={current === key} onClick={() => go("deney/" + key)}>{label}{key === "calisan" && liveEntry ? " ●" : ""}</button>
         ))}
       </nav>
+      {(current === "gecmis" || current === "kuyruk") && (
+        <button type="button" className="link-btn lab-back" onClick={() => go("deney")}>← {liveEntry ? "Çalışan deney" : "Yeni deney"}</button>
+      )}
       {body}
     </>
   );
@@ -183,7 +186,7 @@ function Running({ run }) {
   const headline = run.phase === "baseline" ? "Normal davranış ölçülüyor"
     : run.phase === "ready" ? (ready ? "Şimdi arızayı açabilirsin" : "Veri eksik, deney durdurulmalı") : "Arıza açık, ölçülüyor";
   const timing = run.phase === "ready" ? "Normal ölçüm bitti."
-    : remaining ? `Tahmini bitiş saati ${formatTime(new Date(end).toISOString())}` : "Ölçümler işleniyor…";
+    : remaining ? `Tahmini kalan süre ${Math.max(1, Math.ceil(remaining / 60))} dk · bitiş saati ${formatTime(new Date(end).toISOString())}` : "Ölçümler işleniyor…";
 
   const confirmStop = () => openModal({
     title: "Deney durdurulsun mu?", icon: "stop",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { formatDate, number, percent } from "../lib/format";
 import { runLabel } from "../lib/labels";
@@ -8,6 +8,8 @@ import LogPanel from "./LogPanel";
 import SamplePanel from "./SamplePanel";
 import { LiveMetrics, LiveTraces } from "./LivePanel";
 import { experimentRange } from "./LogExplorer";
+import PeriodTable from "./PeriodTable";
+import { getSelectedRun, setSelectedRun } from "../lib/selected";
 
 const INJECTABLE = ["payment", "cart", "shipping", "ad"];
 const INFRA = ["flagd", "flagd-ui", "load-generator", "telemetry-docs"];
@@ -20,7 +22,8 @@ export default function Home({ go }) {
   const [service, setService] = useState(() => query().get("servis") || "payment");
   const [kind, setKind] = useState("logs");
   const [mode, setMode] = useState("run"); // "run" = a past experiment, "live" = the system right now
-  const [runId, setRunId] = useState(() => query().get("deney") || "");
+  const [runId, setRunIdRaw] = useState(() => query().get("deney") || getSelectedRun());
+  const setRunId = (id) => { setSelectedRun(id); setRunIdRaw(id); };
   const [detail, setDetail] = useState(null);
   const [onlyBad, setOnlyBad] = useState(true);
   const [live, setLive] = useState(null);
@@ -34,6 +37,15 @@ export default function Home({ go }) {
     const timer = setInterval(load, 15000);
     return () => { alive = false; clearInterval(timer); };
   }, [service, mode]);
+
+  // Opened from the menu with an experiment already selected elsewhere: show that experiment's service.
+  const askedService = useRef(!!query().get("servis"));
+  useEffect(() => {
+    if (askedService.current || !runs?.length) return;
+    askedService.current = true;
+    const chosen = runs.find((item) => item.id === getSelectedRun() && item.service !== "normal");
+    if (chosen) setService(chosen.service);
+  }, [runs]);
 
   const info = serviceCard(service) || { key: service, name: service };
   const mine = useMemo(() => (runs || []).filter((run) => run.phase === "complete" && run.service === service), [runs, service]);
@@ -52,7 +64,7 @@ export default function Home({ go }) {
   }, [mineKey]);
   const deciding = mode === "run" && mine.length > 0 && !runId && asked !== mineKey;
   const run = deciding ? null : mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === 2) || mine.find((item) => valid[item.id] === 1) || mine.find((item) => valid[item.id] !== 0) || mine[0] || null;
-  const pickService = (key) => { setService(key); setRunId(""); setValid({}); setAsked(""); setLive(null); };
+  const pickService = (key) => { setService(key); setRunIdRaw(""); setValid({}); setAsked(""); setLive(null); };
 
   useEffect(() => {
     setDetail(null);
@@ -93,13 +105,20 @@ export default function Home({ go }) {
       </div>
       {info.what && <p className="faint">{info.what}</p>}
 
+      {mode === "run" && run && !deciding && (
+        <section className="panel-plain" aria-label="Normal dönem ve arıza dönemi">
+          <header className="panel-plain__head"><h2>Normal dönem ve arıza dönemi</h2></header>
+          {detail ? <PeriodTable runId={run.id} service={service} healthy={healthy} fault={fault} /> : <p className="faint">Okunuyor…</p>}
+        </section>
+      )}
+
       <div className="toolbar">
         <nav className="kind-tabs" aria-label="Veri türü">
           {kinds.map(([key, label]) => <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
         </nav>
         <span className="grow" />
         {mode === "run" && (kind === "logs" || kind === "traces") && (
-          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Arızalı dönemde yalnız hatalar</label>
+          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Arıza döneminde yalnız hatalar</label>
         )}
         {mode === "run" && run && <button type="button" className="btn btn--sm" onClick={() => go("analiz/" + run.id)}>Analizi aç</button>}
       </div>
@@ -119,13 +138,13 @@ export default function Home({ go }) {
         : !mine.length ? <p className="faint">Bu servis için kayıtlı deney yok. <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Deney başlat →</button></p>
         : kind === "logs" ? (
           <div className="two-up">
-            <LogPanel title="Sağlıklı dönem" service={service} range={healthy} missing={!!detail && !healthy} empty="Bu dönemde bu servisten kayıt yok." />
-            <LogPanel title="Arızalı dönem" service={service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad} empty="Bu dönemde bu servisten kayıt yok." />
+            <LogPanel title="Normal dönem" service={service} range={healthy} missing={!!detail && !healthy} empty="Bu dönemde bu servisten kayıt yok." />
+            <LogPanel title="Arıza dönemi" service={service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad} empty="Bu dönemde bu servisten kayıt yok." />
           </div>
         ) : (
           <div className="two-up">
-            <SamplePanel title="Sağlıklı dönem" source={source} runId={run?.id} service={service} group="healthy" empty="Kayıt yok." />
-            <SamplePanel title="Arızalı dönem" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty="Kayıt yok." />
+            <SamplePanel title="Normal dönem" source={source} runId={run?.id} service={service} group="healthy" empty="Kayıt yok." />
+            <SamplePanel title="Arıza dönemi" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty="Kayıt yok." />
           </div>
         )}
       {mode === "run" && run && valid[run.id] === 0 && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}

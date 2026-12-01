@@ -311,3 +311,24 @@
 .modal__body .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px var(--s5); margin: 0; }
 .modal__body .kv dt { color: var(--text-3); }
 .modal__body .kv dd { margin: 0; overflow-wrap: anywhere; }
+
+/* sub-links under "Deney Laboratuvarı" in the side menu; the in-page tabs take over on small screens */
+.nav__group { display: grid; gap: 2px; }
+.nav__sub { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 12px 6px 46px; font-size: var(--fs-sm); color: var(--text-2); border-radius: var(--radius); }
+.nav__sub:hover, .nav__sub:focus-visible { background: var(--surface-2); color: var(--text); }
+.nav__sub[aria-current="page"] { color: var(--text); font-weight: 600; }
+.lab-back { justify-self: start; }
+@media (min-width: 761px) { .lab-tabs--mobile { display: none; } }
+@media (max-width: 760px) { .nav__sub, .lab-back { display: none; } .nav__group { display: contents; } }
+
+/* "Result and evidence" card: one question, the answer first */
+.result-card { display: grid; gap: var(--s4); padding: var(--s5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.result-card__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+.result-card__head h2 { margin: 0; font-size: var(--fs-lg, 1.15rem); }
+.result-card__verdict { font-weight: 700; font-size: 1.1rem; }
+.result-card__rows { display: grid; gap: var(--s3); margin: 0; }
+.result-card__rows > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--s3); }
+.result-card__rows dt { color: var(--text-3); }
+.result-card__rows dd { margin: 0; }
+@media (max-width: 760px) { .result-card__rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.card-stat > .btn { justify-self: start; margin-top: var(--s2); }

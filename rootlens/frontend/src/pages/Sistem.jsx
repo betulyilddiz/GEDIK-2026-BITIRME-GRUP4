@@ -9,6 +9,7 @@ import { serviceIcons } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { useModal } from "../ui/Modal";
 import { ServiceListDetail } from "./details";
+import ResultCard, { useLatestAnalysis } from "./ResultCard";
 import { Detail } from "./LogExplorer";
 
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
@@ -46,6 +47,7 @@ function FaultTypes({ name, variants, go, close }) {
 export default function Sistem({ go }) {
   const { runs, liveEntry } = useStudy();
   const { openModal, closeModal } = useModal();
+  const latest = useLatestAnalysis(runs);
   const [state, setState] = useState({ data: null, error: null });
   const [faults, setFaults] = useState({});
   const [showMap, setShowMap] = useState(false);
@@ -81,7 +83,6 @@ export default function Sistem({ go }) {
   const count = (name) => data.services.filter((s) => s.state === name).length;
   const injectable = ["payment", "cart", "shipping", "ad"];
   const byName = Object.fromEntries(data.services.map((s) => [s.name, s]));
-  const lastRun = (runs || []).find((run) => run.phase === "complete" && run.service !== "normal");
   const others = rows.filter((s) => !injectable.includes(s.name));
 
   return (
@@ -89,14 +90,20 @@ export default function Sistem({ go }) {
       <h1 className="page-title">Genel Bakış</h1>
       <p className="faint">RootLens, servislerin bozulup bozulmadığını izler ve bozulmanın kaynağını bulur.</p>
 
-      <section className="kpi-row" aria-label="Özet">
+      {latest.run ? (
+        <ResultCard run={latest.run} title="Son deney"
+          actions={<button type="button" className="btn btn--primary btn--sm" onClick={() => go("analiz/" + latest.run.id)}>Analizi aç</button>} />
+      ) : latest.done ? <p className="faint">Henüz tamamlanmış arıza deneyi yok.</p> : <p className="faint">Son deney okunuyor…</p>}
+
+      <h2 className="section-title">Şimdiki durum <small className="live-tag">Canlı</small></h2>
+      <section className="kpi-row" aria-label="Canlı özet">
         {[["Toplam servis", null, ""], ["Sağlıklı", "normal", " num--ok"], ["Sorunlu", "hata var", " num--bad"], ["Veri alınamayan", "veri yok", " num--warn"]].map(([label, state, tone]) => (
-          <button type="button" key={label} className="kpi card-btn"
-            onClick={() => openModal({ title: label, icon: "layers", side: true, content: <ServiceListDetail services={state ? data.services.filter((s) => s.state === state) : rows} go={go} close={closeModal} /> })}>
-            <span className="label">{label}</span><strong className={"num" + tone}>{state ? count(state) : data.service_count}</strong>
-          </button>
+          <div className="kpi" key={label}><span className="label">{label}</span><strong className={"num" + tone}>{state ? count(state) : data.service_count}</strong></div>
         ))}
       </section>
+      <div className="row-actions">
+        <button type="button" className="btn btn--sm" onClick={() => openModal({ title: "Tüm servisler", icon: "layers", side: true, content: <ServiceListDetail services={rows} go={go} close={closeModal} /> })}>Servis listesini aç</button>
+      </div>
 
       {data.services.some((s) => s.state !== "normal") && (
         <p className="plain-sentence" role="status">
@@ -111,24 +118,15 @@ export default function Sistem({ go }) {
           const s = byName[name];
           const kinds = Object.keys(faults[name]?.variants || {}).length;
           return (
-            <button type="button" key={name} className="svc-card" onClick={() => openModal({ title: nameOf[name] || name, icon: serviceIcons[name] || "layers", side: true, content: <FaultTypes name={name} variants={faults[name]?.variants || {}} go={go} close={closeModal} /> })}>
+            <div key={name} className="svc-card">
               <span className="svc-card__top"><Icon name={serviceIcons[name] || "layers"} size={22} /><span className="svc-card__name">{nameOf[name] || name}</span></span>
               <span className={"status status--" + stateTone(s.state)}>{stateWord(s.state)}{s.state === "hata var" && s.error_rate != null ? ` · %${Math.round(s.error_rate * 1000) / 10}` : ""}</span>
-              <span className="svc-card__foot"><span>{kinds ? `${kinds} arıza türü` : ""}{liveEntry?.service === name ? " · deneniyor" : ""}</span><span>İncele →</span></span>
-            </button>
+              <span className="svc-card__foot"><span>{kinds ? `${kinds} arıza türü` : ""}{liveEntry?.service === name ? " · deneniyor" : ""}</span>
+                <button type="button" className="btn btn--sm" onClick={() => openModal({ title: nameOf[name] || name, icon: serviceIcons[name] || "layers", side: true, content: <FaultTypes name={name} variants={faults[name]?.variants || {}} go={go} close={closeModal} /> })}>Arıza türleri</button></span>
+            </div>
           );
         })}
       </section>
-
-      {lastRun && (
-        <>
-          <h2 className="section-title">Son deney</h2>
-          <button type="button" className="last-run" onClick={() => go("analiz/" + lastRun.id)}>
-            <span className="svc-card__top"><Icon name="flask" size={22} /><span className="svc-card__name">{runLabel(lastRun, true)}</span></span>
-            <span className="svc-card__foot"><span className="num">{formatTime(lastRun.completed_at || lastRun.started_at)}</span><span>Yapay zekâ analizini aç →</span></span>
-          </button>
-        </>
-      )}
 
       <h2 className="section-title">Diğer servisler</h2>
       <section className="chips" aria-label="Diğer servisler">

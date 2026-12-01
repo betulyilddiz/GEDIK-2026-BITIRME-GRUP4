@@ -63,11 +63,16 @@ function Shell() {
         <Brand />
         <nav className="nav" aria-label="Ana menü">
           {menu.map((item) => (
-            <button key={item.path} type="button" className="nav__item" aria-current={active === item.path ? "page" : undefined} onClick={() => go(item.path)}>
-              <Icon name={item.icon} />
-              <span className="nav__num" aria-hidden="true">{item.step}</span><span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span></span>
-              {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
-            </button>
+            <div key={item.path} className="nav__group">
+              <button type="button" className="nav__item" aria-current={active === item.path && !(item.subs || []).some((sub) => sub.path === parts.join("/")) ? "page" : undefined} onClick={() => go(item.path)}>
+                <Icon name={item.icon} />
+                <span className="nav__num" aria-hidden="true">{item.step}</span><span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span></span>
+                {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
+              </button>
+              {(item.subs || []).map((sub) => (
+                <button key={sub.path} type="button" className="nav__sub" aria-current={parts.join("/") === sub.path ? "page" : undefined} onClick={() => go(sub.path)}>{sub.label}</button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="sidebar__foot"><SourcePill /></div>
@@ -76,7 +81,7 @@ function Shell() {
         <div className="main__inner">
           <div className="mobile-top"><Brand /><SourcePill /></div>
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
-          {live && !(page === "deney" && parts[1] === "calisan") && (
+          {live && !(page === "deney" && (!parts[1] || parts[1] === "calisan")) && (
             <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney/calisan")}>Çalışan deney <Icon name="arrow-right" size={14} /></button>}>
               {live.phase === "baseline" ? `Normal ölçüm sürüyor: ${runLabel(live, true)} (arıza henüz uygulanmadı)`
                 : live.phase === "ready" ? `Normal ölçüm bitti: ${runLabel(live, true)} için arıza bekleniyor`

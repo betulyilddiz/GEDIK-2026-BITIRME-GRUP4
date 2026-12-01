@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useReport, useSources } from "../hooks/usePooled";
 import { duration, integer, number, percent, formatDate } from "../lib/format";
 import { PRIMARY_MODEL, conditionRank, conditionTitle, matrixColumns, methods, runLabel } from "../lib/labels";
@@ -23,7 +24,7 @@ const falseWord = (v) => (v == null ? "" : v <= 0.1 ? "Az" : v <= 0.2 ? "Orta" :
 const cells = (run, model, column) => run.rows?.[model]?.[column];
 
 /** Popup: the formula, the real counts and the experiments those counts came from. */
-function MeasureDetail({ measure, model, column, total, byRun, go, close }) {
+function MeasureDetail({ measure, model, column, total, byRun, excluded, go, close }) {
   const rows = byRun.map((run) => ({ run, cell: cells(run, model, column) })).filter((item) => item.cell);
   return (
     <div className="measure-detail">
@@ -44,6 +45,12 @@ function MeasureDetail({ measure, model, column, total, byRun, go, close }) {
           </tr>
         ))}</tbody>
       </table></div>
+      {excluded.length > 0 && (
+        <>
+          <h3 className="sub-title">Hesaba katılmayan deneyler</h3>
+          <ul className="plain-list">{excluded.map((item) => <li key={item.id}><b>{runLabel(item, true)}</b> · {formatDate(item.started_at)}: {item.reason}</li>)}</ul>
+        </>
+      )}
     </div>
   );
 }
@@ -52,12 +59,13 @@ function MeasureDetail({ measure, model, column, total, byRun, go, close }) {
 export default function Basari({ go }) {
   const { completedCount } = useStudy();
   const { openModal, closeModal } = useModal();
+  const [tab, setTab] = useState("ozet");
   const version = completedCount || null;
   const sources = useSources(version);
   const report = useReport(version);
   const head = (
     <header className="page-head-plain">
-      <h1 className="page-title">Başarı ve Karşılaştırma</h1>
+      <h1 className="page-title">Başarı Karşılaştırması</h1>
     </header>
   );
   const row = sources.data?.rows?.[PRIMARY_MODEL];
@@ -66,7 +74,7 @@ export default function Basari({ go }) {
   const byRun = sources.data.by_run || [];
   const open = (measure, column, model = PRIMARY_MODEL) => openModal({
     title: `${measure.name} · ${methods[model] || model} · ${column === "Hepsi" ? "üçü birlikte" : column}`, icon: "bars", wide: true,
-    content: <MeasureDetail measure={measure} model={model} column={column} total={sources.data.rows[model][column]} byRun={byRun} go={go} close={closeModal} />,
+    content: <MeasureDetail measure={measure} model={model} column={column} total={sources.data.rows[model][column]} byRun={byRun} excluded={sources.data.excluded_runs || []} go={go} close={closeModal} />,
   });
   const conditions = Object.entries(report.data?.conditions || {})
     .filter(([cond]) => !cond.startsWith("normal /"))
@@ -81,7 +89,7 @@ export default function Basari({ go }) {
   const rootStats = report.data?.comparisons?.all?.including_one_class_svm;
   const rootOf = (key) => rootStats?.methods?.[key];
   const rootBest = rootOf(best);
-  const rootCount = rootStats?.labeled_root_windows;
+  const rootCount = rootStats?.common_root_windows;
   const singles = ["Prometheus", "OpenSearch", "Jaeger"].map((src) => ({ src, f1: measures[2].value(sources.data.rows[best]?.[src === "Prometheus" ? "Metrik" : src === "OpenSearch" ? "Log" : "Trace"]) }))
     .filter((item) => item.f1 != null);
   const bestSingle = singles.reduce((top, item) => (!top || item.f1 > top.f1 ? item : top), null);
@@ -110,47 +118,47 @@ export default function Basari({ go }) {
     </table></div>
   );
 
+  const tabs = [["ozet", "Özet"], ["model", "Modeller"], ["veri", "Veri kaynakları"], ["ariza", "Arıza türleri"]];
+  const nExcluded = (sources.data.excluded_runs || []).length;
+  const answer = (label, value, count, onClick, tone) => (
+    <div className="card-stat">
+      <span className="label">{label}</span>
+      <strong className={"num " + (tone || "")}>{value}</strong>
+      <small className="num">{count}</small>
+      <button type="button" className="btn btn--sm" onClick={onClick}>Hesabı göster</button>
+    </div>
+  );
+
   return (
     <>
       {head}
+      <nav className="lab-tabs" role="tablist" aria-label="Başarı bölümleri">
+        {tabs.filter(([key]) => key !== "ariza" || conditions.length > 0).map(([key, label]) => (
+          <button type="button" role="tab" key={key} aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </nav>
 
-      <button type="button" className="link-btn" onClick={() => openModal({ title: "Hesaba giren deneyler", icon: "flask", side: true, content: <RunsUsedDetail byRun={byRun} excluded={sources.data.excluded_runs || []} go={go} close={closeModal} /> })}>
-        {integer(sources.data.runs)} deney üzerinden hesaplandı{(sources.data.excluded_runs || []).length ? ` · ${(sources.data.excluded_runs || []).length} deney dışarıda` : ""} →
-      </button>
+      {tab === "ozet" && (
+        <>
+          <p className="faint">{methods[best]} · {integer(sources.data.runs)} deney{nExcluded ? `, ${nExcluded} deney dışarıda` : ""} · metrik, log ve çağrı izi birlikte.</p>
+          <section className="cards4" aria-label="Özet">
+            {answer("Arızayı yakalama", percent(measures[1].value(bestRow)), `${bestRow.tp} / ${bestRow.tp + bestRow.fn} arıza dakikası`, () => open(measures[1], "Hepsi", best))}
+            {answer("Yanlış alarm", percent(measures[3].value(bestRow)), `${bestRow.fp} / ${bestRow.fp + bestRow.tn} sağlıklı dakika`, () => open(measures[3], "Hepsi", best))}
+            {rootBest && rootBest.top1 != null && answer("Doğru kaynağı ilk sırada bulma", percent(rootBest.top1), `${Math.round(rootBest.top1 * rootCount)} / ${rootCount} arıza dakikası`,
+              () => openModal({ title: "Doğru kaynağı bulma (Top-1 ve Top-3)", icon: "target", side: true, content: <RootCauseDetail stats={rootStats} models={["Autoencoder", "OneClassSVM", "LocalOutlierFactor"]} /> }))}
+          </section>
+          <div className="row-actions">
+            <button type="button" className="btn btn--sm" onClick={() => setTab("model")}>Modelleri karşılaştır</button>
+            <button type="button" className="btn btn--sm" onClick={() => setTab("veri")}>Veri kaynaklarını karşılaştır</button>
+          </div>
+        </>
+      )}
 
-      <section className="cards4" aria-label="Özet">
-        <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "En başarılı model nasıl seçildi?", icon: "bars", side: true, content: <BestModelDetail rows={sources.data.rows} best={best} thresholdKey="Eşik kuralı" /> })}>
-          <span className="label">En başarılı yapay zekâ modeli</span>
-          <strong>{methods[best]}</strong>
-          <small>Ölçüt: en yüksek denge puanı (F1): yakalama ile boşuna alarmın dengesi</small>
-          {thresholdRow && measures[2].value(thresholdRow) >= measures[2].value(bestRow) && <small className="num--warn">Yapay zekâsız eşik kuralı daha yüksek: {percent(measures[2].value(thresholdRow))}</small>}
-        </button>
-        <button type="button" className="card-stat card-btn" onClick={() => open(measures[1], "Hepsi", best)}>
-          <span className="label">Arızayı yakalama</span>
-          <strong className="num">{percent(measures[1].value(bestRow))}</strong>
-          <small className="num">{bestRow.tp} / {bestRow.tp + bestRow.fn} arıza dakikası</small>
-        </button>
-        <button type="button" className="card-stat card-btn" onClick={() => open(measures[3], "Hepsi", best)}>
-          <span className="label">Boşuna alarm</span>
-          <strong className="num">{percent(measures[3].value(bestRow))}</strong>
-          <small className="num">{bestRow.fp} / {bestRow.fp + bestRow.tn} sağlıklı dakika</small>
-        </button>
-        {rootBest && rootBest.top1 != null && (
-          <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Kök neden Top-1 ve Top-3", icon: "target", side: true, content: <RootCauseDetail stats={rootStats} models={["Autoencoder", "OneClassSVM", "LocalOutlierFactor"]} /> })}>
-            <span className="label">Kök neden: ilk tahmin</span>
-            <strong className="num">{percent(rootBest.top1)}</strong>
-            <small className="num">İlk 3 tahminde {percent(rootBest.top3)}</small>
-          </button>
-        )}
-        {gain && (
-          <button type="button" className="card-stat card-btn" onClick={() => openModal({ title: "Birleşik veri katkısı", icon: "layers", side: true, content: <CombinedDetail row={sources.data.rows[best]} model={best} /> })}>
-            <span className="label">Birleşik veri katkısı</span>
-            <strong className={"num " + (gain.better ? "num--ok" : "num--warn")}>{gain.better ? "+" : ""}{number(Math.round((gain.fused - gain.single) * 1000) / 10)} puan</strong>
-            <small>Denge puanı: birlikte {percent(gain.fused)}, en iyi tek veri ({gain.name}) {percent(gain.single)}</small>
-          </button>
-        )}
-      </section>
-
+      {tab === "model" && (
+        <>
+          <p className="plain-sentence">En başarılı yapay zekâ modeli: <b>{methods[best]}</b>. Ölçüt: en yüksek denge puanı (F1) = {percent(measures[2].value(bestRow))}.
+            {thresholdRow && measures[2].value(thresholdRow) >= measures[2].value(bestRow) && <> Yapay zekâsız eşik kuralı da aynı düzeyde: {percent(measures[2].value(thresholdRow))}.</>}
+            {" "}<button type="button" className="link-btn" onClick={() => openModal({ title: "En başarılı model nasıl seçildi?", icon: "bars", side: true, content: <BestModelDetail rows={sources.data.rows} best={best} thresholdKey="Eşik kuralı" /> })}>Seçim hesabını göster</button></p>
       <section className="panel-plain">
         <header className="panel-plain__head"><h2>Model karşılaştırması</h2></header>
         <div className="table-wrap"><table className="table compare">
@@ -172,45 +180,10 @@ export default function Basari({ go }) {
         </table></div>
       </section>
 
-      <details className="panel-plain fold">
-        <summary><h2>Hesaplamalar</h2></summary>
-        
-        <div className="confusion-wrap">
-          <table className="confusion">
-            <thead><tr><td /><th>Alarm verdi</th><th>Sessiz kaldı</th></tr></thead>
-            <tbody>
-              <tr><th>Arıza vardı</th><td className="is-hit"><b className="num">{integer(all.tp)}</b><small>TP · yakaladı</small></td><td><b className="num">{integer(all.fn)}</b><small>FN · kaçırdı</small></td></tr>
-              <tr><th>Arıza yoktu</th><td><b className="num">{integer(all.fp)}</b><small>FP · boşuna alarm</small></td><td><b className="num">{integer(all.tn)}</b><small>TN · doğru sessiz</small></td></tr>
-            </tbody>
-          </table>
-          <ul className="formulas">
-            {measures.map((measure) => (
-              <li key={measure.key}>
-                <button type="button" className="formula-btn" onClick={() => open(measure, "Hepsi")} title="Formülü ve deneyleri göster">
-                  <span className="label">{measure.name}</span>
-                  <span className="num">{measure.formula(all)[1]}</span>
-                  <strong className="num">{percent(measure.value(all))}</strong>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        {rootBest && rootBest.top1 != null && rootCount > 0 && (
-          <ul className="formulas">
-            <li><span className="formula-btn"><span className="label">Top-1: kök neden ilk tahminde doğru</span><span className="num">{Math.round(rootBest.top1 * rootCount)} / {rootCount}</span><strong className="num">{percent(rootBest.top1)}</strong></span></li>
-            <li><span className="formula-btn"><span className="label">Top-3: kök neden ilk üç tahminden biri</span><span className="num">{Math.round(rootBest.top3 * rootCount)} / {rootCount}</span><strong className="num">{percent(rootBest.top3)}</strong></span></li>
-          </ul>
-        )}
-        {(sources.data.excluded_runs || []).length > 0 && (
-          <>
-            <h3 className="sub-title">Hesaba katılmayan deneyler</h3>
-            <ul className="plain-list">
-              {sources.data.excluded_runs.map((item) => <li key={item.id}><b>{runLabel(item, true)}</b> · {formatDate(item.started_at)} — {item.reason}</li>)}
-            </ul>
-          </>
-        )}
-      </details>
+        </>
+      )}
 
+      {tab === "veri" && (
       <section className="panel-plain">
         <header className="panel-plain__head"><h2>Veri kaynağı karşılaştırması <small className="faint">({methods[PRIMARY_MODEL]})</small></h2></header>
         <SourceTable list={[measures[1], measures[3]]} />
@@ -219,10 +192,11 @@ export default function Basari({ go }) {
           <SourceTable list={measures} counts />
         </details>
       </section>
+      )}
 
-      {conditions.length > 0 && (
-        <details className="panel-plain fold">
-          <summary><h2>Arıza türüne göre kök neden bulma</h2></summary>
+      {tab === "ariza" && conditions.length > 0 && (
+        <section className="panel-plain">
+          <header className="panel-plain__head"><h2>Arıza türüne göre kök neden bulma</h2></header>
           <div className="table-wrap"><table className="table compare">
             <thead><tr><th>Arıza</th><th>İlk tahmin doğru</th><th>İlk 3 tahminde doğru</th><th className="num">Bulma süresi</th></tr></thead>
             <tbody>{conditions.map(([cond, cohorts]) => {
@@ -237,7 +211,7 @@ export default function Basari({ go }) {
               );
             })}</tbody>
           </table></div>
-        </details>
+        </section>
       )}
     </>
   );
