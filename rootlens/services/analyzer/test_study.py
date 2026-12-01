@@ -72,7 +72,8 @@ def test_study_collects_aligned_windows_and_exports_reproducible_comparison(monk
             "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "payment"}}]},
             "scopeSpans": [{"spans": [{
                 "traceId": "trace-" + lower.isoformat(), "spanId": "payment-span", "parentSpanId": "",
-                "name": "private operation", "attributes": [{"key": "private", "value": {"stringValue": "secret"}}],
+                "name": "private operation", "kind": 2,
+                "attributes": [{"key": "private", "value": {"stringValue": "secret"}}, {"key": "rpc.method", "value": {"stringValue": "oteldemo.PaymentService/Charge"}}],
                 "status": {"code": status, "message": "private status"}, "startTimeUnixNano": str(start),
                 "endTimeUnixNano": str(start + (3000 if status == 2 else 20) * 1_000_000),
             }]}],

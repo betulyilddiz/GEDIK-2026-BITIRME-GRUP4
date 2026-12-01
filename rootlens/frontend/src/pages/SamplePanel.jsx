@@ -81,13 +81,13 @@ function MetricAverages({ items }) {
     return { metric, count: values.length, mean: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null, max: values.length ? Math.max(...values) : null };
   }).filter((row) => row.count);
   return (
-    <table className="table metrics-table">
+    <div className="table-wrap"><table className="table metrics-table">
       <thead><tr><th>Ölçüm</th><th className="num">Ortalama</th><th className="num">En yüksek</th></tr></thead>
       <tbody>{rows.map((row) => (
         <tr key={row.metric}><th scope="row">{metricNames[row.metric][0]}</th>
           <td className="num">{number(row.mean)} <small>{metricNames[row.metric][1]}</small></td>
           <td className="num">{number(row.max)}</td></tr>
       ))}</tbody>
-    </table>
+    </table></div>
   );
 }

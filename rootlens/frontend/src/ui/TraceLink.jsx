@@ -20,8 +20,8 @@ function TraceView({ id }) {
     );
   }
   if (state.trace.found === false) return <div className="stack"><p className="plain-sentence">{state.trace.message}</p><p className="faint num">İz no: {id}</p></div>;
-  return <>{state.trace.source === "saved" && <p className="faint">Jaeger bu izi silmiş; RootLens’in deney sırasında sakladığı kopya gösteriliyor.</p>}
-    {state.trace.source === "recorded" && <p className="faint">Jaeger bu izi silmiş. RootLens’in deney sırasında kaydettiği adımlar gösteriliyor; kayıt dışı kalan adımlar olabilir.</p>}<Waterfall trace={state.trace} /></>;
+  return <>{state.trace.source === "saved" && <p className="faint">Asıl iz kaydı silinmiş; RootLens’in deney sırasında sakladığı kopya gösteriliyor.</p>}
+    {state.trace.source === "recorded" && <p className="faint">Asıl iz kaydı silinmiş. RootLens’in deney sırasında kaydettiği adımlar gösteriliyor; kaydedilmemiş adımlar eksik olabilir.</p>}<Waterfall trace={state.trace} /></>;
 }
 
 /** Opens the real trace in the side panel; if neither Jaeger nor RootLens still has it, the panel says so instead of a dead page. */

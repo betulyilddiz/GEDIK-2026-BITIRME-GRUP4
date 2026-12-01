@@ -223,7 +223,7 @@ export default function LogExplorer({ go }) {
 }
 
 const operationKeys = ["code.function", "rpc.method", "http.route", "http.target", "operation", "span.name", "app.operation"];
-const causeKeys = ["exception.message", "exception.type", "error.message", "error.type", "exception.stacktrace"];
+const causeKeys = ["exception.message", "exception.type", "error.message", "error.type"];
 const pick = (attributes, keys) => keys.map((key) => [key, attributes?.[key]]).filter(([, value]) => value != null && value !== "");
 
 /** One log record, answered in the order a newcomer asks: where, when, which step, what it says, why, which trace. Raw data stays one click away. */
@@ -239,7 +239,7 @@ export function Detail({ item }) {
       <dl className="log-detail__grid">
         <dt>Nerede</dt><dd>{item.service}</dd>
         <dt>Ne zaman</dt><dd className="num">{formatDateSec(item.time)}</dd>
-        <dt>Hangi işlem</dt><dd>{operation ? String(operation[1]) : "Kayıtta işlem bilgisi yok"}</dd>
+        {operation && <><dt>Hangi işlem</dt><dd>{String(operation[1])}</dd></>}
         <dt>Seviye</dt><dd>{item.level_text || "—"} ({levelNames[item.level]})</dd>
         <dt>Nedeni</dt><dd>{cause.length ? cause.map(([key, value]) => <div key={key}><b>{key}:</b> {String(value).slice(0, 300)}</div>) : "Kayıtta nedeni yazmıyor"}</dd>
         <dt>İlgili iz</dt><dd>{item.trace_id ? <TraceLink id={item.trace_id}>{item.trace_id}</TraceLink> : "Bu kayıtta iz numarası yok"}</dd>

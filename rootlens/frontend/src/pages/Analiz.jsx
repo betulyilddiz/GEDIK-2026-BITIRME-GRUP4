@@ -214,7 +214,7 @@ export default function Analiz({ go, runId }) {
           <section className="panel-plain origin">
             <header className="panel-plain__head"><h2>Gerçek kayıtlar</h2></header>
             <div className="origin__row">
-              <div><span className="label">İlk hatalı çağrı</span><strong className="num">{failed ? formatTime(failed.time) : "—"}</strong></div>
+              {failed && <div><span className="label">İlk hatalı çağrı</span><strong className="num">{formatTime(failed.time)}</strong></div>}
               <div>{failed?.trace_id && <TraceLink id={failed.trace_id}>Çağrı izini aç</TraceLink>}</div>
               <div><button type="button" className="btn btn--sm btn--primary" onClick={() => go(`servis?servis=${run.service}&deney=${run.id}`)}>Servisin kayıtlarını aç</button></div>
             </div>

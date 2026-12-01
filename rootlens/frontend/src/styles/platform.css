@@ -301,3 +301,5 @@
 .panel-plain .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--s5); margin: 0; }
 .panel-plain .kv dt { color: var(--text-3); }
 .panel-plain .kv dd { margin: 0; }
+
+.plain-list { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s2); color: var(--text-2); }

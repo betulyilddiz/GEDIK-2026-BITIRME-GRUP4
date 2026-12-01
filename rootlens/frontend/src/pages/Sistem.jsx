@@ -70,6 +70,7 @@ export default function Sistem({ go }) {
   return (
     <>
       <h1 className="page-title">Genel Bakış</h1>
+      <p className="faint">RootLens, servislerin bozulup bozulmadığını izler ve bozulmanın kaynağını bulur.</p>
 
       <section className="kpi-row" aria-label="Özet">
         <div className="kpi"><span className="label">Toplam servis</span><strong className="num">{data.service_count}</strong></div>
@@ -77,6 +78,13 @@ export default function Sistem({ go }) {
         <div className="kpi"><span className="label">Sorunlu</span><strong className="num num--bad">{count("hata var")}</strong></div>
         <div className="kpi"><span className="label">Veri alınamayan</span><strong className="num num--warn">{count("veri yok")}</strong></div>
       </section>
+
+      {data.services.some((s) => s.state !== "normal") && (
+        <p className="plain-sentence" role="status">
+          {data.services.filter((s) => s.state === "hata var").length > 0 && <>Sorunlu: {data.services.filter((s) => s.state === "hata var").map((s) => nameOf[s.name] || s.name).join(", ")}. </>}
+          {data.services.filter((s) => s.state === "veri yok").length > 0 && <>Veri gelmeyen: {data.services.filter((s) => s.state === "veri yok").map((s) => nameOf[s.name] || s.name).join(", ")}.</>}
+        </p>
+      )}
 
       <h2 className="section-title">Arıza uygulanabilen servisler</h2>
       <section className="svc-cards" aria-label="Arıza uygulanabilen servisler">

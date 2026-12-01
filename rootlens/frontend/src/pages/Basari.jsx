@@ -1,6 +1,6 @@
 import { useReport, useSources } from "../hooks/usePooled";
 import { duration, integer, number, percent, formatDate } from "../lib/format";
-import { PRIMARY_MODEL, conditionRank, conditionTitle, matrixColumns, methods } from "../lib/labels";
+import { PRIMARY_MODEL, conditionRank, conditionTitle, matrixColumns, methods, runLabel } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { useModal } from "../ui/Modal";
 import { Pct } from "./Compare";
@@ -84,7 +84,7 @@ export default function Basari({ go }) {
   const singles = ["Prometheus", "OpenSearch", "Jaeger"].map((src) => ({ src, f1: measures[2].value(sources.data.rows[best]?.[src === "Prometheus" ? "Metrik" : src === "OpenSearch" ? "Log" : "Trace"]) }))
     .filter((item) => item.f1 != null);
   const bestSingle = singles.reduce((top, item) => (!top || item.f1 > top.f1 ? item : top), null);
-  const gain = bestSingle ? { single: bestSingle.f1, fused: measures[2].value(bestRow), better: measures[2].value(bestRow) > bestSingle.f1, name: { Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "Trace" }[bestSingle.src] } : null;
+  const gain = bestSingle ? { single: bestSingle.f1, fused: measures[2].value(bestRow), better: measures[2].value(bestRow) > bestSingle.f1, name: { Prometheus: "metrik", OpenSearch: "log", Jaeger: "çağrı izi" }[bestSingle.src] } : null;
 
   const SourceTable = ({ list, counts }) => (
     <div className="table-wrap"><table className="table compare">
@@ -113,11 +113,13 @@ export default function Basari({ go }) {
     <>
       {head}
 
+      <p className="faint num">{integer(sources.data.runs)} deney üzerinden hesaplandı{(sources.data.excluded_runs || []).length ? ` · ${(sources.data.excluded_runs || []).length} deney dışarıda (gerekçeleri “Hesaplamalar” içinde)` : ""}</p>
+
       <section className="cards4" aria-label="Özet">
         <div className="card-stat">
           <span className="label">En başarılı model</span>
           <strong>{methods[best]}</strong>
-          <small>Ölçüt: en yüksek denge puanı (F1)</small>
+          <small>Ölçüt: en yüksek denge puanı (F1): yakalama ile boşuna alarmın dengesi</small>
         </div>
         <button type="button" className="card-stat card-btn" onClick={() => open(measures[1], "Hepsi", best)}>
           <span className="label">Arızayı yakalama</span>
@@ -155,7 +157,7 @@ export default function Basari({ go }) {
             const root = rootOf(key);
             return (
               <tr key={key}>
-                <th scope="row">{key === "Eşik kuralı" ? "Eşik kuralı (yapay zekâsız)" : methods[key] || key}{key === best && <small className="best-mark">en başarılı</small>}</th>
+                <th scope="row">{key === "Eşik kuralı" ? "Eşik kuralı (yapay zekâsız)" : key === "Autoencoder" ? "Autoencoder (yapay sinir ağı)" : key === "OneClassSVM" ? "One-Class SVM (normal sınırını öğrenir)" : key === "LocalOutlierFactor" ? "LOF (komşu yoğunluğuna bakar)" : methods[key] || key}{key === best && <small className="best-mark">en başarılı</small>}</th>
                 <td><button type="button" className="cell-btn" onClick={() => open(measures[1], "Hepsi", key)}><Pct value={measures[1].value(r)} best={key === best} /></button></td>
                 <td><button type="button" className="cell-btn" onClick={() => open(measures[3], "Hepsi", key)}><Pct value={measures[3].value(r)} invert /></button></td>
                 <td>{root && root.top1 != null ? <Pct value={root.top1} best={key === best} /> : <span className="faint">—</span>}</td>
@@ -189,6 +191,20 @@ export default function Basari({ go }) {
             ))}
           </ul>
         </div>
+        {rootBest && rootBest.top1 != null && rootCount > 0 && (
+          <ul className="formulas">
+            <li><span className="formula-btn"><span className="label">Top-1: kök neden ilk tahminde doğru</span><span className="num">{Math.round(rootBest.top1 * rootCount)} / {rootCount}</span><strong className="num">{percent(rootBest.top1)}</strong></span></li>
+            <li><span className="formula-btn"><span className="label">Top-3: kök neden ilk üç tahminden biri</span><span className="num">{Math.round(rootBest.top3 * rootCount)} / {rootCount}</span><strong className="num">{percent(rootBest.top3)}</strong></span></li>
+          </ul>
+        )}
+        {(sources.data.excluded_runs || []).length > 0 && (
+          <>
+            <h3 className="sub-title">Hesaba katılmayan deneyler</h3>
+            <ul className="plain-list">
+              {sources.data.excluded_runs.map((item) => <li key={item.id}><b>{runLabel(item, true)}</b> · {formatDate(item.started_at)} — {item.reason}</li>)}
+            </ul>
+          </>
+        )}
       </details>
 
       <section className="panel-plain">

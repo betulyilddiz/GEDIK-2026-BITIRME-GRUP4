@@ -621,6 +621,9 @@ def _study_report():
             excluded.append({"id": run["id"], "reason": "Geç trace kontrolü bekliyor veya eksik"})
         elif policies != {COLLECTION_POLICY}:
             excluded.append({"id": run["id"], "reason": "Farklı veri toplama politikası"})
+        elif run["service"] != NO_FAULT and fault_stats(run)["effective"] is False:
+            # Same label-validity rule as the confusion counts: one set of experiments behind every number on the page.
+            excluded.append({"id": run["id"], "reason": fault_stats(run)["invalid_reason"]})
         else:
             included.append(run)
     if not included:

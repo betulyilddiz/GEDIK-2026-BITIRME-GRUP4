@@ -73,15 +73,17 @@ export default function Home({ go }) {
       <h1 className="page-title">Servisler</h1>
 
       <div className="toolbar">
+        <label className="picker">Servis
         <select value={service} onChange={(event) => pickService(event.target.value)} aria-label="Servis">
           <optgroup label="Arıza uygulanabilen">{group(INJECTABLE).map((card) => <option key={card.key} value={card.key}>{card.name}</option>)}</optgroup>
           <optgroup label="Diğer servisler">{shop.map((card) => <option key={card.key} value={card.key}>{card.name}</option>)}</optgroup>
           <optgroup label="Altyapı">{group(INFRA).map((card) => <option key={card.key} value={card.key}>{card.name}</option>)}</optgroup>
-        </select>
+        </select></label>
         {mode === "run" && mine.length > 0 && (
+          <label className="picker">Geçmiş deney
           <select value={run?.id || ""} onChange={(event) => setRunId(event.target.value)} aria-label="Geçmiş deney">
-            {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === 0 ? " · hata görülmedi" : ""}</option>)}
-          </select>
+            {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === 0 ? " · arıza doğrulanamadı" : ""}</option>)}
+          </select></label>
         )}
         <span className="grow" />
         <div className="seg" role="group" aria-label="Dönem">
