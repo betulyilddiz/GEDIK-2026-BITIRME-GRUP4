@@ -124,7 +124,9 @@ class ExperimentQueue:
         durations = []
         for item in items:
             if item["status"] == "done" and item["started_at"] and item["finished_at"]:
-                durations.append((datetime.fromisoformat(item["finished_at"]) - datetime.fromisoformat(item["started_at"])).total_seconds() / 60)
+                minutes = (datetime.fromisoformat(item["finished_at"]) - datetime.fromisoformat(item["started_at"])).total_seconds() / 60
+                if minutes <= 60:  # an overnight stop must not inflate the estimate
+                    durations.append(minutes)
         average = sum(durations) / len(durations) if durations else TYPICAL_MINUTES
         running = next((item for item in items if item["status"] == "running"), None)
         current = 0.0
