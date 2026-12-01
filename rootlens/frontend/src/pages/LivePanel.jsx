@@ -55,7 +55,7 @@ export function LiveMetrics({ service }) {
 
 const time = (ms) => (ms == null ? "—" : ms >= 1000 ? `${number(ms / 1000)} sn` : `${number(ms)} ms`);
 
-function Waterfall({ trace }) {
+export function Waterfall({ trace }) {
   const total = Math.max(trace.duration_ms, 1);
   const parents = new Set(trace.spans.map((span) => span.parent_id));
   const leaves = trace.spans.filter((span) => !parents.has(span.span_id));

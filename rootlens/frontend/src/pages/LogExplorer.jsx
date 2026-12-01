@@ -11,7 +11,7 @@ const presets = [
   ["m:15", "Son 15 dakika"], ["m:60", "Son 1 saat"], ["m:360", "Son 6 saat"], ["m:1440", "Son 24 saat"], ["m:10080", "Son 7 gün"],
 ];
 export const levelNames = { error: "HATA", warn: "UYARI", info: "BİLGİ" };
-const JAEGER = "http://localhost:8080/jaeger/ui/trace/";
+import TraceLink from "../ui/TraceLink";
 
 /** The time range of one experiment's healthy minutes (normal) or fault minutes. */
 export function experimentRange(run, kind) {
@@ -242,7 +242,7 @@ export function Detail({ item }) {
         <dt>Hangi işlem</dt><dd>{operation ? String(operation[1]) : "Kayıtta işlem bilgisi yok"}</dd>
         <dt>Seviye</dt><dd>{item.level_text || "—"} ({levelNames[item.level]})</dd>
         <dt>Nedeni</dt><dd>{cause.length ? cause.map(([key, value]) => <div key={key}><b>{key}:</b> {String(value).slice(0, 300)}</div>) : "Kayıtta nedeni yazmıyor"}</dd>
-        <dt>İlgili iz</dt><dd>{item.trace_id ? <a href={JAEGER + item.trace_id} target="_blank" rel="noreferrer">{item.trace_id} ↗</a> : "Bu kayıtta iz numarası yok"}</dd>
+        <dt>İlgili iz</dt><dd>{item.trace_id ? <TraceLink id={item.trace_id}>{item.trace_id}</TraceLink> : "Bu kayıtta iz numarası yok"}</dd>
       </dl>
       <details className="more"><summary>Tüm alanlar ve ham JSON</summary>
         {rows.length > 0 && (

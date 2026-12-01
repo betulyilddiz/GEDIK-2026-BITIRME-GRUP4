@@ -66,6 +66,7 @@ export default function Sistem({ go }) {
   return (
     <>
       <h1 className="page-title">Genel Bakış</h1>
+      <p className="faint">RootLens, servislerin bozulduğunu fark eder ve bozulmanın nereden başladığını bulur.</p>
 
       <section className="kpi-row" aria-label="Özet">
         <div className="kpi"><span className="label">Toplam servis</span><strong className="num">{data.service_count}</strong></div>
@@ -80,7 +81,7 @@ export default function Sistem({ go }) {
           <tbody>{rows.map((s) => (
             <tr key={s.name}>
               <th scope="row">{nameOf[s.name] || s.name}{liveEntry?.service === s.name && <small>deneniyor</small>}</th>
-              <td><span className={"state-word state-word--" + stateTone(s.state)}>{stateWord(s.state)}</span></td>
+              <td><span className={"state-word state-word--" + stateTone(s.state)}>{stateWord(s.state)}{s.state === "hata var" && s.error_rate != null ? ` · %${Math.round(s.error_rate * 1000) / 10} hata` : ""}</span></td>
               <td className="faint">{faultsOf(s.name).join(", ") || "—"}</td>
               <td><button type="button" className="btn btn--sm" onClick={() => go("servis?servis=" + s.name)}>İncele</button></td>
             </tr>

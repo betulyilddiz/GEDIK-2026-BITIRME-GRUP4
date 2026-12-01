@@ -10,7 +10,7 @@ import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import { RunPicker } from "./parts";
 
-const JAEGER = "http://localhost:8080/jaeger/ui/trace/";
+import TraceLink from "../ui/TraceLink";
 const name = (key) => serviceCard(key)?.name || key;
 const palette = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
 
@@ -131,9 +131,9 @@ export default function Analiz({ go, runId }) {
           <div><dt>Arıza uygulanan servis</dt><dd>{name(run.service)} <span className="faint">· {runLabel(run, true)}</span></dd></div>
           <div><dt>Etkilenen servisler</dt><dd>{affected.length ? affected.map(name).join(", ") : "Başka servis etkilenmedi"}</dd></div>
           <div><dt>Sonuç</dt><dd className={answer.verdict === "right" ? "is-right-text" : ""}><b>{resultText}</b></dd></div>
-          <div><dt>Tespit süresi</dt><dd className="num">{seconds == null ? "Arıza sırasında alarm üretilmedi" : duration(seconds)}</dd></div>
+          <div><dt>Tespit süresi</dt><dd className="num">{seconds == null ? "Arıza sırasında alarm üretilmedi" : `${duration(seconds)} (arıza açıldıktan sonra)`}</dd></div>
         </dl>
-        {lead && topFeature && (
+        {lead && topFeature && Math.abs(topFeature.value - topFeature.typical) > 0.1 * Math.max(Math.abs(topFeature.typical), 1e-9) && (
           <p className="plain-sentence">
             Neden: {name(lead.service)} servisinde “{plainName(topFeature.name)}” normalde {signalValue(topFeature.name, topFeature.typical)} iken {signalValue(topFeature.name, topFeature.value)} oldu.
             Model yalnız normal dakikaları öğrendiği için bu sapmayı olağandışı saydı.
@@ -184,7 +184,7 @@ export default function Analiz({ go, runId }) {
             <header className="panel-plain__head"><h2>Gerçek kayıtlar</h2></header>
             <div className="origin__row">
               <div><span className="label">İlk hatalı çağrı</span><strong className="num">{failed ? formatTime(failed.time) : "—"}</strong></div>
-              <div>{failed?.trace_id && <a className="btn btn--sm" href={JAEGER + failed.trace_id} target="_blank" rel="noreferrer">İzi aç <Icon name="external" size={14} /></a>}</div>
+              <div>{failed?.trace_id && <TraceLink id={failed.trace_id}>İzi aç</TraceLink>}</div>
               <div><button type="button" className="btn btn--sm btn--primary" onClick={() => go("servis?servis=" + run.service)}>Servisin loglarını aç</button></div>
             </div>
           </section>

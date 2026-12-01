@@ -9,7 +9,7 @@ const metricNames = {
   request_latency_ms: ["Yanıt süresi", "ms"],
   payment_success_rate: ["Başarılı ödeme oranı", "/sn"],
 };
-const JAEGER = "http://localhost:8080/jaeger/ui/trace/";
+import TraceLink from "../ui/TraceLink";
 const SHOWN = 8;
 
 /**
@@ -57,7 +57,7 @@ export default function SamplePanel({ title, hint, tone, source, runId, service,
                 <span className={`lvl lvl--${item.failed ? "error" : "info"}`}>{item.failed ? "Hata" : "Normal"}</span>
                 <span className="logline__body">
                   {callName(item.name)} · <span className="num">{number(item.value)} ms</span>
-                  {item.trace_id && <> · <a href={JAEGER + item.trace_id} target="_blank" rel="noreferrer">iz ↗</a></>}
+                  {item.trace_id && <> · <TraceLink id={item.trace_id}>iz</TraceLink></>}
                 </span>
                 <span />
               </div>

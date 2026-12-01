@@ -139,6 +139,26 @@ async def service_traces(cfg, service, minutes=15, limit=20, only_failed=False):
         response = await client.get(_jaeger(cfg) + "/v3/traces", params=params)
         response.raise_for_status()
         text = response.text
+    items = _build_traces(text)
+    if only_failed:
+        items = [t for t in items if t["failed"]]
+    items.sort(key=lambda t: -t["duration_ms"] if not t["failed"] else -1e12)
+    return {"service": service, "minutes": minutes, "traces": items[:limit]}
+
+
+async def trace_by_id(cfg, trace_id):
+    """One trace by number, or None when Jaeger no longer holds it (its memory store drops old traces)."""
+    async with httpx.AsyncClient(timeout=25, trust_env=False) as client:
+        response = await client.get(_jaeger(cfg) + "/v3/traces/" + trace_id)
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        text = response.text
+    items = _build_traces(text)
+    return items[0] if items else None
+
+
+def _build_traces(text):
     traces = {}
     for resource in trace_resources(text):
         name = _resource_service(resource)
@@ -162,7 +182,4 @@ async def service_traces(cfg, service, minutes=15, limit=20, only_failed=False):
         items.append({"trace_id": trace_id, "span_count": len(spans), "duration_ms": end, "failed": bool(failing),
                       "failing_span": origin_span["span_id"] if origin_span else None, "spans": spans,
                       "services": sorted({s["service"] for s in spans})})
-    if only_failed:
-        items = [t for t in items if t["failed"]]
-    items.sort(key=lambda t: -t["duration_ms"] if not t["failed"] else -1e12)
-    return {"service": service, "minutes": minutes, "traces": items[:limit]}
+    return items

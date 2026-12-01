@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -789,6 +790,20 @@ async def telemetry_metrics(service: str, minutes: int = Query(30, ge=5, le=360)
         return await telemetry.service_metrics(settings(), service, minutes)
     except httpx.HTTPError as error:
         raise HTTPException(502, f"Prometheus'a ulaşılamadı: {error}") from error
+
+
+@app.get("/telemetry/trace/{trace_id}")
+async def telemetry_trace(trace_id: str):
+    """One real trace with its steps; 404 with a plain reason when Jaeger no longer has it."""
+    if not re.fullmatch(r"[0-9a-fA-F]{16,32}", trace_id):
+        raise HTTPException(422, "İz numarası 16-32 haneli onaltılık sayı olmalı.")
+    try:
+        trace = await telemetry.trace_by_id(settings(), trace_id.lower())
+    except (httpx.HTTPError, ValueError) as error:
+        raise HTTPException(502, f"Jaeger'a ulaşılamadı: {error}") from error
+    if trace is None:
+        raise HTTPException(404, "Bu iz Jaeger'da artık yok. Jaeger izleri yalnız bellekte tutar ve eski izleri siler.")
+    return trace
 
 
 @app.get("/telemetry/service/{service}/traces")

@@ -108,15 +108,15 @@ export default function Home({ go }) {
           : kind === "traces" && when === "now" ? <LiveTraces service={service} />
           : kind === "logs" ? (
           <div className="two-up">
-            <LogPanel title="Sağlıklı" service={service} range={healthy}
+            <LogPanel title="Sağlıklı dönem" service={service} range={healthy}
               fallback={{ minutes: 15, label: "Şu anki loglar" }} empty="Kayıt yok." />
-            <LogPanel title="Bozuk" service={service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad}
+            <LogPanel title="Bozuk dönem" service={service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad}
               empty={run ? "Bu dönemde bu servisten kayıt yok." : never} />
           </div>
         ) : (
           <div className="two-up">
-            <SamplePanel title="Sağlıklı" source={source} runId={run?.id} service={service} group="healthy" empty={run ? "Kayıt yok." : never} />
-            <SamplePanel title="Bozuk" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty={run ? "Kayıt yok." : never} />
+            <SamplePanel title="Sağlıklı dönem" source={source} runId={run?.id} service={service} group="healthy" empty={run ? "Kayıt yok." : never} />
+            <SamplePanel title="Bozuk dönem" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty={run ? "Kayıt yok." : never} />
           </div>
         )}
         {run && valid[run.id] === 0 && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}

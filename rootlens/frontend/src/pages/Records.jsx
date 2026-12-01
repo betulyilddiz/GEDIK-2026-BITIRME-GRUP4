@@ -6,6 +6,7 @@ import { useStudy } from "../state/StudyContext";
 import LogsView from "./LogsView";
 import { Banner, Button, Chip, EmptyState, LoadingCard, PageHead, Segmented } from "../ui";
 import Icon from "../ui/Icon";
+import TraceLink from "../ui/TraceLink";
 
 // The export holds every collected record of a finished run (several MB). Keep only the last one.
 let cached = { id: null, data: null };
@@ -213,7 +214,7 @@ function SpanRows({ rows }) {
             <td className="note">{p.name || spanKinds[p.kind] || "—"}</td>
             <td><span className="records__dur"><span style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} className={failed ? "is-bad" : ""} /></span><span className="num">{number(r.value)} ms</span></td>
             <td><Chip tone={failed ? "bad" : "good"}>{failed ? "Hatalı" : "Başarılı"}</Chip></td>
-            <td>{p.trace_id ? <a href={`http://localhost:8080/jaeger/ui/trace/${p.trace_id}`} target="_blank" rel="noreferrer" title="Jaeger'de aç"><code>{p.trace_id.slice(0, 10)}</code> <Icon name="external" size={13} /></a> : "—"}</td>
+            <td>{p.trace_id ? <TraceLink id={p.trace_id}><code>{p.trace_id.slice(0, 10)}</code></TraceLink> : "—"}</td>
           </tr>
         );
       })}</tbody>

@@ -76,6 +76,7 @@ export default function Basari({ go }) {
   const best = aiKeys.reduce((top, key) => ((measures[2].value(sources.data.rows[key].Hepsi) ?? 0) > (measures[2].value(sources.data.rows[top].Hepsi) ?? 0) ? key : top), aiKeys[0] || PRIMARY_MODEL);
   const bestRow = sources.data.rows[best]?.Hepsi || all;
   const PRIMARY_ROW = row.Hepsi;
+  const thresholdRow = sources.data.rows["Eşik kuralı"]?.Hepsi;
   const rootStats = report.data?.comparisons?.all?.including_one_class_svm;
   const rootOf = (key) => rootStats?.methods?.[key];
   const rootBest = rootOf(best);
@@ -129,13 +130,16 @@ export default function Basari({ go }) {
               : `Birleşik veri katkı sağlamadı. Denge puanı (F1): en iyi tek veri (${gain.name}) ${percent(gain.single)}, metrik + log + trace birlikte ${percent(gain.fused)}.`}
           </p>
         )}
+        {thresholdRow && (
+          <p className="faint">Yapay zekâsız eşik kuralı: yakalama {percent(measures[1].value(thresholdRow))}, boşuna alarm {percent(measures[3].value(thresholdRow))}.</p>
+        )}
         {best !== PRIMARY_MODEL && PRIMARY_ROW && (
           <p className="faint">Ana model {methods[PRIMARY_MODEL]}: yakalama {percent(measures[1].value(PRIMARY_ROW))}, boşuna alarm {percent(measures[3].value(PRIMARY_ROW))}.</p>
         )}
       </section>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Yapay zekâ modelleri</h2></header>
+        <header className="panel-plain__head"><h2>Yapay zekâ modelleri</h2><span className="faint">Yakalama: yüksek iyi · Boşuna alarm: düşük iyi</span></header>
         <div className="table-wrap"><table className="table compare">
           <thead><tr><th>Model</th><th>Arızayı yakaladı</th><th>Boşuna alarm</th><th>Kök nedeni ilk tahminde buldu</th></tr></thead>
           <tbody>{modelKeys.map((key) => {
