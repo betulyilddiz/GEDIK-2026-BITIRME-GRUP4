@@ -73,6 +73,29 @@ export default function Basari({ go }) {
     .filter(([cond]) => !cond.startsWith("normal /"))
     .sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
 
+  const SourceTable = ({ list, counts }) => (
+    <div className="table-wrap"><table className="table compare">
+      <thead><tr><th>Veri</th>{list.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
+      <tbody>{matrixColumns.map((column) => {
+        const c = row[column.key];
+        const best = matrixColumns.reduce((top, item) => ((measures[2].value(row[item.key]) ?? 0) > (measures[2].value(row[top.key]) ?? 0) ? item : top), matrixColumns[0]);
+        return (
+          <tr key={column.key}>
+            <th scope="row">{dataName(column)}{best.key === column.key && <small className="best-mark">en dengeli</small>}</th>
+            {list.map((m) => (
+              <td key={m.key}>
+                <button type="button" className="cell-btn" onClick={() => open(m, column.key)}>
+                  <Pct value={m.value(c)} best={column.key === "Hepsi" && !m.invert} invert={m.invert} />
+                  {counts && <small className="num cell-count">{m.formula(c)[1].replace(/[()]/g, "")}</small>}
+                </button>
+              </td>
+            ))}
+          </tr>
+        );
+      })}</tbody>
+    </table></div>
+  );
+
   return (
     <>
       {head}
@@ -119,26 +142,11 @@ export default function Basari({ go }) {
 
       <section className="panel-plain">
         <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2></header>
-        <div className="table-wrap"><table className="table compare">
-          <thead><tr><th>Veri</th>{measures.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
-          <tbody>{matrixColumns.map((column) => {
-            const c = row[column.key];
-            const best = matrixColumns.reduce((top, item) => ((measures[2].value(row[item.key]) ?? 0) > (measures[2].value(row[top.key]) ?? 0) ? item : top), matrixColumns[0]);
-            return (
-              <tr key={column.key}>
-                <th scope="row">{dataName(column)}{best.key === column.key && <small className="best-mark">en dengeli</small>}</th>
-                {measures.map((m) => (
-                  <td key={m.key}>
-                    <button type="button" className="cell-btn" onClick={() => open(m, column.key)}>
-                      <Pct value={m.value(c)} best={column.key === "Hepsi" && !m.invert} invert={m.invert} />
-                      <small className="num cell-count">{m.formula(c)[1].replace(/[()]/g, "")}</small>
-                    </button>
-                  </td>
-                ))}
-              </tr>
-            );
-          })}</tbody>
-        </table></div>
+        <SourceTable list={[measures[1], measures[3]]} />
+        <details className="fold">
+          <summary>Tüm ölçüler</summary>
+          <SourceTable list={measures} counts />
+        </details>
       </section>
 
       {conditions.length > 0 && (

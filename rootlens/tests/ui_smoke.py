@@ -70,7 +70,7 @@ with sync_playwright() as p:
     check("sol menüde yalnız 5 öğe var", page.locator(".nav__item").count() == 5)
 
     check("üstte konum (breadcrumb) ve arama kutusu", page.locator(".crumbs").count() == 1 and page.locator(".qsearch input").count() == 1)
-    check("sayfa açıklaması ve sıradaki adım", page.locator(".page-help").count() == 1 and page.locator(".next-step button").count() == 1)
+    check("sıradaki adım düğmesi (sayfa başında açıklama satırı yok)", page.locator(".page-help").count() == 0 and page.locator(".next-step button").count() == 1)
     page.locator(".qsearch input").fill("ödeme")
     page.wait_for_selector(".qsearch__list li", timeout=5000)
     check("arama · servis ve deney bulunuyor", page.locator(".qsearch__list li").count() >= 2)
@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # 4) Success: how the numbers are counted
     page.goto(UI + "/#/basari")
     page.wait_for_selector(".result-big", timeout=30000)
-    page.locator(".fold > summary").click()
+    page.locator(".fold > summary").first.click()
     page.wait_for_selector(".confusion", timeout=10000)
     check("başarı · alarm sayımı (4 hücre)", page.locator(".confusion tbody td").count() == 4)
     check("başarı · precision, recall, F1, yanlış alarm, accuracy", page.locator(".formulas li").count() == 5)

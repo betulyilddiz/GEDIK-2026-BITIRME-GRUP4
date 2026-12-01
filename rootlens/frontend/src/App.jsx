@@ -5,7 +5,7 @@ import { StudyProvider, useStudy } from "./state/StudyContext";
 import { Banner } from "./ui";
 import Icon from "./ui/Icon";
 import { sections, sectionOf, isMainPage } from "./lib/nav";
-import { Breadcrumb, NextStep, PageHelp, QuickSearch } from "./ui/Wayfinding";
+import { Breadcrumb, NextStep, QuickSearch } from "./ui/Wayfinding";
 import { ModalProvider, useModal } from "./ui/Modal";
 import Compare from "./pages/Compare";
 import Analiz from "./pages/Analiz";
@@ -84,7 +84,6 @@ function Shell() {
             </Banner>
           )}
           <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>
-          {isMainPage(page) && <PageHelp page={page} />}
           <div className="page stack" key={hash || "/"}>{content}</div>
           {isMainPage(page) && <NextStep page={page} go={go} />}
         </div>

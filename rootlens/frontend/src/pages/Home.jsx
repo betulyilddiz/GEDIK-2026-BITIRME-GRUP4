@@ -10,6 +10,7 @@ import { LiveMetrics, LiveTraces } from "./LivePanel";
 import { experimentRange } from "./LogExplorer";
 import { faultSentence } from "./parts";
 
+const HELPERS = ["flagd", "flagd-ui", "load-generator", "telemetry-docs"];
 const kinds = [["logs", "Kayıtlar"], ["metrics", "Metrikler"], ["traces", "Çağrı izleri"], ["history", "Deney geçmişi"]];
 
 /** Left: services. Right: the chosen service when healthy | when broken. */
@@ -60,7 +61,7 @@ export default function Home({ go }) {
   return (
     <div className="home-split">
       <nav className="svc-list" aria-label="Servisler">
-        {serviceCards.map((card) => (
+        {serviceCards.filter((card) => !HELPERS.includes(card.key) || card.key === service).map((card) => (
           <button type="button" key={card.key} aria-current={service === card.key ? "true" : undefined} onClick={() => setService(card.key)}>{card.name}</button>
         ))}
       </nav>
@@ -124,7 +125,6 @@ export default function Home({ go }) {
         {run && valid[run.id] === false && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}
         <div className="home-links">
           {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
-          {canBreak && <><button type="button" className="link-btn" onClick={() => go("deney/yeni?servis=" + service)}>Bu parçaya test hatası ver →</button></>}
         </div>
       </div>
     </div>
