@@ -34,14 +34,19 @@ export default function Home({ go }) {
   const mine = useMemo(() => (runs || []).filter((run) => run.phase === "complete" && run.service === service), [runs, service]);
   // Experiments whose fault never showed up are marked, and the newest working one is opened first.
   const [valid, setValid] = useState({});
+  // The run list is refreshed in the background every few seconds; only a real change of the experiments may restart the check.
+  const mineKey = mine.slice(0, 8).map((item) => item.id).join(",");
+  const [asked, setAsked] = useState("");
   useEffect(() => {
     let alive = true;
-    setValid({});
-    mine.slice(0, 8).forEach((item) => api.faultStats(item.id).then((d) => alive && setValid((current) => ({ ...current, [item.id]: d.effective === false ? 0 : d.failed > 0 ? 2 : 1 }))).catch(() => {}));
+    const ids = mineKey ? mineKey.split(",") : [];
+    Promise.all(ids.map((id) => api.faultStats(id).then((d) => [id, d.effective === false ? 0 : d.failed > 0 ? 2 : 1]).catch(() => [id, 1])))
+      .then((pairs) => { if (!alive) return; setValid((current) => ({ ...current, ...Object.fromEntries(pairs) })); setAsked(mineKey); });
     return () => { alive = false; };
-  }, [mine]);
-  const run = mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === 2) || mine.find((item) => valid[item.id] === 1) || mine.find((item) => valid[item.id] !== 0) || mine[0] || null;
-  useEffect(() => { setRunId(""); }, [service]);
+  }, [mineKey]);
+  const deciding = mine.length > 0 && !runId && asked !== mineKey;
+  const run = deciding ? null : mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === 2) || mine.find((item) => valid[item.id] === 1) || mine.find((item) => valid[item.id] !== 0) || mine[0] || null;
+  useEffect(() => { setRunId(""); setValid({}); setAsked(""); }, [service]);
   useEffect(() => {
     setDetail(null);
     if (!run) return undefined;
@@ -98,7 +103,7 @@ export default function Home({ go }) {
         {(kind === "logs" || kind === "traces") && when === "run" && (
           <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Bozuk tarafta yalnız hatalıları göster</label>
         )}
-        {kind === "history" ? (
+        {deciding ? <p className="faint">Yükleniyor…</p> : kind === "history" ? (
           mine.length ? (
             <ul className="choice-list" aria-label="Bu servisin deneyleri">
               {mine.map((item) => (
