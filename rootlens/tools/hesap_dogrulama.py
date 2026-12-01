@@ -85,26 +85,37 @@ for column, key in COLUMNS.items():
     for k, mine in (("tp", tp), ("fp", fp), ("fn", fn), ("tn", tn)):
         check(f"Eşik kuralı / {column} / {k}", mine, shown[k])
 
-# 3) root cause Top-1 / Top-3 from the per-minute rankings (an equal score never counts as a correct first place)
+# 3) root cause Top-1 / Top-3 as documented: only minutes every method could assess ("common"), and an exact tie counts
+#    against the method (position = number of services with a score at least as high, using the tie strength as second key)
 report = get("/study/report")
 pooled = report["comparisons"]["all"]["including_one_class_svm"]
+every_method = list(pooled["methods"])
+
+
+def position(ranking, truth):
+    for item in ranking:
+        if item["service"] == truth:
+            key = (item["rank_score"], item["tie_strength"])
+            return sum((other["rank_score"], other["tie_strength"]) >= key for other in ranking)
+    return None
+
+
 for model in MODELS:
     first = third = total = 0
     for result in runs.values():
         for bucket in result["time_buckets"]:
             truth = bucket.get("expected_root")
-            ranking = (bucket.get("rankings") or {}).get(model) or []
-            if not truth or not ranking:
+            if not truth or not all((bucket.get("assessed") or {}).get(m) for m in every_method):
                 continue
+            where = position((bucket.get("rankings") or {}).get(model) or [], truth)
             total += 1
-            top = ranking[0]
-            tied = len(ranking) > 1 and abs(ranking[0]["rank_score"] - ranking[1]["rank_score"]) < 1e-12
-            first += (top["service"] == truth) and not tied
-            third += truth in [item["service"] for item in ranking[:3]]
+            first += where is not None and where <= 1
+            third += where is not None and where <= 3
     shown = pooled["methods"][model]
     print(f"{model:20s} Top-1 {first}/{total} = {first / max(1, total):.4f} (ekranda {shown['top1']:.4f}) · Top-3 {third}/{total} = {third / max(1, total):.4f} (ekranda {shown['top3']:.4f})")
-    if abs(first / max(1, total) - shown["top1"]) > 0.02 or abs(third / max(1, total) - shown["top3"]) > 0.02:
-        bad.append(f"{model}: Top-1/Top-3 kendi hesabımla ekrandakinden 2 puandan fazla ayrışıyor")
+    check(f"{model} / ortak arıza dakikası sayısı", total, pooled["common_root_windows"])
+    check(f"{model} / Top-1", first / max(1, total), shown["top1"])
+    check(f"{model} / Top-3", third / max(1, total), shown["top3"])
 
 print()
 if bad:

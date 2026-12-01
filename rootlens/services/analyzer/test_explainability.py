@@ -77,3 +77,16 @@ def test_a_rate_fault_whose_target_operation_never_appeared_is_not_counted():
     assert fault_stats(run("100%", ["not_observed", "observed", "not_observed"]))["effective"] is None   # something was seen: cannot tell
     assert fault_stats(run("10%", ["not_observed"]))["effective"] is None                                  # small fault: never judged
     assert fault_stats({"service": "payment", "configuration": {"fault_variant": "unreachable"}, "windows": [{"stage": "fault", "start": "t", "collection": {"operation_audit": {"state": "not_observed"}}}]})["effective"] is None
+
+
+def test_one_eligibility_rule_decides_which_experiments_enter_the_pooled_numbers():
+    import main
+
+    def run(policy, late="done", service="payment", variant="100%", state="observed"):
+        audit = {"state": state, "observed_server_spans": 3, "error_server_spans": 1, "expected_operation": "Charge"}
+        return {"service": service, "configuration": {"fault_variant": variant}, "late_arrivals": {"state": late},
+                "windows": [{"stage": "fault", "start": "t", "collection": {"policy": policy, "operation_audit": audit}}]}
+    assert main.pool_exclusion(run(main.COLLECTION_POLICY)) is None
+    assert "politikası" in main.pool_exclusion(run("older-policy"))
+    assert "Geç trace" in main.pool_exclusion(run(main.COLLECTION_POLICY, late="pending"))
+    assert "gözlenmedi" in main.pool_exclusion(run(main.COLLECTION_POLICY, state="not_observed"))

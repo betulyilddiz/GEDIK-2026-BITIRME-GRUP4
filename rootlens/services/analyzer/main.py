@@ -557,6 +557,19 @@ def study_sources():
     return cached("sources", _study_sources)
 
 
+def pool_exclusion(run):
+    """Why a finished experiment does not enter the pooled numbers, or None. One rule for every number on the success page."""
+    if (run.get("late_arrivals") or {}).get("state") in ("pending", "partial"):
+        return "Geç trace kontrolü bekliyor veya eksik"
+    if {(w["collection"] or {}).get("policy", "legacy") for w in run["windows"]} != {COLLECTION_POLICY}:
+        return "Farklı veri toplama politikası"
+    if run["service"] != NO_FAULT:
+        validity = fault_stats(run)
+        if validity["effective"] is False:
+            return validity["invalid_reason"]
+    return None
+
+
 def _study_sources():
     """Pooled over all finished fault experiments: how well each data source works alone and combined."""
     pooled, runs, by_run, excluded = {}, 0, [], []
@@ -567,10 +580,10 @@ def _study_sources():
         matrix = ((full.get("result") or {}).get("model_matrix"))
         if not matrix:
             continue
-        validity = fault_stats(full)
-        if validity["effective"] is False:
+        reason = pool_exclusion(full)
+        if reason:
             excluded.append({"id": entry["id"], "service": entry["service"], "fault_variant": entry.get("fault_variant"),
-                             "started_at": entry.get("started_at"), "reason": validity["invalid_reason"]})
+                             "started_at": entry.get("started_at"), "reason": reason})
             continue
         runs += 1
         # Every pooled number can be traced back to these per-experiment counts.
@@ -616,14 +629,9 @@ def _study_report():
         if entry["phase"] != "complete":
             continue
         run = study.get(entry["id"])
-        policies = {(w["collection"] or {}).get("policy", "legacy") for w in run["windows"]}
-        if (run.get("late_arrivals") or {}).get("state") in ("pending", "partial"):
-            excluded.append({"id": run["id"], "reason": "Geç trace kontrolü bekliyor veya eksik"})
-        elif policies != {COLLECTION_POLICY}:
-            excluded.append({"id": run["id"], "reason": "Farklı veri toplama politikası"})
-        elif run["service"] != NO_FAULT and fault_stats(run)["effective"] is False:
-            # Same label-validity rule as the confusion counts: one set of experiments behind every number on the page.
-            excluded.append({"id": run["id"], "reason": fault_stats(run)["invalid_reason"]})
+        reason = pool_exclusion(run)
+        if reason:
+            excluded.append({"id": run["id"], "reason": reason})
         else:
             included.append(run)
     if not included:
