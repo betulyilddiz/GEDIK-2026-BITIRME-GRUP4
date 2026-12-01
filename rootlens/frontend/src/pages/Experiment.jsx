@@ -27,7 +27,7 @@ export default function Experiment({ go }) {
   else view = <Setup stopped={finishedRun?.phase === "cancelled"} />;
   return (
     <>
-      <PageHead title="Deney Laboratuvarı" text="Bir servisi bozalım, RootLens bulabilecek mi görelim." />
+      <PageHead title="Yeni deney" text="Bir servisi bozalım, RootLens bulabilecek mi görelim." />
       {issue && <Banner tone="bad">{issue}</Banner>}
       {view}
       <QueuePanel />
@@ -87,7 +87,7 @@ function Setup({ stopped }) {
       {stopped && <Banner tone="mid">Son deney durduruldu. Yeni bir deney başlatabilirsin.</Banner>}
       <Card title="1. Hangi parçaya test hatası verelim?" icon="target">
         <ChoiceList label="Parça" value={service} disabled={working || s.busy} onPick={s.setService}
-          items={Object.entries(services).map(([key, label]) => ({ key, label, note: key === "normal" ? "Hata verme, sağlam hâli ölç" : serviceCard(key)?.what || "" }))} />
+          items={Object.entries(services).map(([key, label]) => ({ key, label, note: "" }))} />
       </Card>
 
       {service !== "normal" && (
@@ -110,7 +110,7 @@ function Setup({ stopped }) {
         <Button variant="primary" size="lg" icon="play" disabled={working || s.busy || !!s.liveEntry} onClick={begin}>
           {working || s.busy ? "Hazırlanıyor…" : "Deneyi başlat"}
         </Button>
-        <span className="faint">Başlayınca yaklaşık 7 dakika normal davranış ölçülür, sonra arızayı açman istenir.</span>
+        
       </div>
     </>
   );

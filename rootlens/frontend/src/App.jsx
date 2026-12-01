@@ -15,6 +15,7 @@ import Sistem from "./pages/Sistem";
 import LogExplorer from "./pages/LogExplorer";
 import CompareDetail from "./pages/CompareDetail";
 import Experiment from "./pages/Experiment";
+import Deneyler from "./pages/Deneyler";
 import Records from "./pages/Records";
 import Results from "./pages/Results";
 import ResultsDetail from "./pages/ResultsDetail";
@@ -48,7 +49,8 @@ function Shell() {
   else if (page === "karsilastirma" && parts[1] === "ayrinti") content = <CompareDetail go={go} />;
   else if (page === "karsilastirma") content = <Compare go={go} />;
   else if (page === "servisler") content = <Services go={go} />;
-  else if (page === "deney") content = <Experiment go={go} />;
+  else if (page === "deney" && parts[1] === "yeni") content = <Experiment go={go} />;
+  else if (page === "deney") content = <Deneyler go={go} runId={parts[1]} />;
   else if (page === "loglar") content = <LogExplorer go={go} />;
   else if (page === "servis") content = <Home go={go} />;
   else if (page === "analiz") content = <Analiz go={go} runId={parts[1]} />;
@@ -65,7 +67,7 @@ function Shell() {
           {menu.map((item) => (
             <button key={item.path} type="button" className="nav__item" aria-current={active === item.path ? "page" : undefined} onClick={() => go(item.path)}>
               <Icon name={item.icon} />
-              <span className="nav__num" aria-hidden="true">{item.step}</span><span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span><small>{item.hint}</small></span>
+              <span className="nav__num" aria-hidden="true">{item.step}</span><span className="nav__text"><span className="nav__full">{item.label}</span><span className="nav__short">{item.short}</span></span>
               {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
             </button>
           ))}
@@ -76,9 +78,9 @@ function Shell() {
         <div className="main__inner">
           <div className="mobile-top"><Brand /><SourcePill /></div>
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
-          {live && page !== "deney" && (
-            <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
-              Şu an “{services[live.service] || live.service}” bilerek bozuluyor (deneme, gerçek müşteri yok). Bittiğinde “Kökü bul” adımına geç.
+          {live && !(page === "deney" && parts[1] === "yeni") && (
+            <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney/yeni")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
+              “{services[live.service] || live.service}” deneniyor
             </Banner>
           )}
           <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>

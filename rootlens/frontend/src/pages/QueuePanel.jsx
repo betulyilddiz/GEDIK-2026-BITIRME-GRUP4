@@ -31,7 +31,7 @@ function LiveCounters({ runId, service }) {
   if (!stats) return null;
   return (
     <section className="panel-plain">
-      <header className="panel-plain__head"><h2>Şu anki deney sayaçları</h2><span className="faint">{stats.operation || service} işlemi · her dakika güncellenir</span></header>
+      <header className="panel-plain__head"><h2>Şu anki deney sayaçları</h2></header>
       <dl className="counters">
         <div><dt>Toplam istek</dt><dd className="num">{integer(stats.requests)}</dd></div>
         <div><dt>Başarılı</dt><dd className="num">{integer(stats.success)}</dd></div>
@@ -39,7 +39,7 @@ function LiveCounters({ runId, service }) {
         <div><dt>Ayarlanan hata oranı</dt><dd className="num">{stats.configured_rate == null ? "—" : percent(stats.configured_rate)}</dd></div>
         <div><dt>Gözlenen hata oranı</dt><dd className="num">{stats.observed_rate == null ? "—" : percent(stats.observed_rate)}</dd></div>
       </dl>
-      <p className="faint">{stats.note}</p>
+      
       <h3 className="sub-title">Canlı hatalı istekler (Jaeger)</h3>
       <LiveTraces service={service} initialFailed />
     </section>
@@ -97,7 +97,7 @@ export default function QueuePanel() {
             </table></div>
           </details>
         )}
-        <p className="faint">Gecikme (netem) senaryosu elle koşulur; kuyruğa alınamaz.</p>
+        
       </section>
       {current?.run_id && <LiveCounters runId={current.run_id} service={current.service === "normal" ? "checkout" : current.service} />}
     </>

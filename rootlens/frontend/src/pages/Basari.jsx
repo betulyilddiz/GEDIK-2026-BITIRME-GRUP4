@@ -17,8 +17,8 @@ const measures = [
   { key: "accuracy", name: "Genel doğru karar oranı (Accuracy)", sentence: "Tüm dakikaların ne kadarında doğru karar verdi?", formula: (c) => ["(TP + TN) / (TP + TN + FP + FN)", `(${c.tp} + ${c.tn}) / ${c.tp + c.tn + c.fp + c.fn}`], value: (c) => div(c.tp + c.tn, c.tp + c.tn + c.fp + c.fn) },
 ];
 
-const caughtWord = (v) => (v == null ? "" : v >= 0.75 ? "İyi: arızaların çoğunu yakaladı" : v >= 0.5 ? "Orta: yarıdan fazlasını yakaladı" : "Zayıf: yarısından azını yakaladı");
-const falseWord = (v) => (v == null ? "" : v <= 0.1 ? "Düşük: çok az boşuna alarm" : v <= 0.2 ? "Orta: arada boşuna alarm veriyor" : "Yüksek: sık boşuna alarm veriyor");
+const caughtWord = (v) => (v == null ? "" : v >= 0.75 ? "İyi" : v >= 0.5 ? "Orta" : "Zayıf");
+const falseWord = (v) => (v == null ? "" : v <= 0.1 ? "Az" : v <= 0.2 ? "Orta" : "Çok");
 const cells = (run, model, column) => run.rows?.[model]?.[column];
 
 /** Popup: the formula, the real counts and the experiments those counts came from. */
@@ -76,28 +76,25 @@ export default function Basari({ go }) {
   return (
     <>
       {head}
-      <p className="faint num">{sources.data.runs} deneme (hepsi canlı sistemde yapıldı) · {integer(all.tp + all.fn + all.fp + all.tn)} dakika ölçüldü</p>
-
-      <p className="plain-sentence">RootLens {all.tp + all.fn} arızalı dakikanın {all.tp}'ini yakaladı, {all.fn}'ini kaçırdı. {all.fp + all.tn} sağlam dakikada {all.fp} kez boşuna alarm verdi.</p>
 
       <section className="result-pair" aria-label="Özet">
         <button type="button" className="result-big" onClick={() => open(measures[1], "Hepsi")}>
-          <span className="label">Arıza varken alarm verdi</span>
+          <span className="label">Arızayı yakaladı</span>
           <strong className="num">{percent(measures[1].value(all))}</strong>
           <em className="verdict-word">{caughtWord(measures[1].value(all))}</em>
-          <small className="num">{all.tp} / {all.tp + all.fn} arızalı dakika</small>
+          <small className="num">{all.tp} / {all.tp + all.fn}</small>
         </button>
         <button type="button" className="result-big" onClick={() => open(measures[3], "Hepsi")}>
-          <span className="label">Arıza yokken boşuna alarm verdi</span>
+          <span className="label">Boşuna alarm</span>
           <strong className="num">{percent(measures[3].value(all))}</strong>
           <em className="verdict-word">{falseWord(measures[3].value(all))}</em>
-          <small className="num">{all.fp} / {all.fp + all.tn} sağlam dakika</small>
+          <small className="num">{all.fp} / {all.fp + all.tn}</small>
         </button>
       </section>
 
       <details className="panel-plain fold">
         <summary><h2>Gelişmiş: diğer ölçüler ve sayılar</h2></summary>
-        <p className="faint">Accuracy sağlam dakikalar çok olduğu için olduğundan iyi görünebilir; asıl bakılacak olan yukarıdaki iki sayıdır.</p>
+        
         <div className="confusion-wrap">
           <table className="confusion">
             <thead><tr><td /><th>Alarm verdi</th><th>Sessiz kaldı</th></tr></thead>
@@ -121,7 +118,7 @@ export default function Basari({ go }) {
       </details>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2><span className="faint">aynı dakikalar, dört yolla · yüksek = iyi, yalnız “boşuna alarm” için düşük = iyi</span></header>
+        <header className="panel-plain__head"><h2>Hangi veri daha iyi?</h2></header>
         <div className="table-wrap"><table className="table compare">
           <thead><tr><th>Veri</th>{measures.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
           <tbody>{matrixColumns.map((column) => {
@@ -146,7 +143,7 @@ export default function Basari({ go }) {
 
       {conditions.length > 0 && (
         <section className="panel-plain">
-          <header className="panel-plain__head"><h2>Kök neden bulma</h2><span className="faint">her arıza türünde · tespit süresi = arıza uygulanması → ilk doğru alarm</span></header>
+          <header className="panel-plain__head"><h2>Kök neden bulma</h2></header>
           <div className="table-wrap"><table className="table compare">
             <thead><tr><th>Arıza</th><th>İlk sırada</th><th>İlk 3'te</th><th className="num">Bulma süresi</th></tr></thead>
             <tbody>{conditions.map(([cond, cohorts]) => {

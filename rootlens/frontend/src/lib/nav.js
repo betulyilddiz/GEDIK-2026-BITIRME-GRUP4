@@ -2,20 +2,20 @@
 // what the section is for, and what the sensible next step is.
 export const sections = [
   { path: "", step: 1, label: "Genel Bakış", short: "Genel", icon: "layers",
-    name: "Siteyi tanı", hint: "Sistem nedir? Kim kimi çağırıyor?", help: "Bu, örnek bir alışveriş sitesi. İçine bilerek hata sokuyoruz; RootLens hatanın yerini bulabiliyor mu diye bakıyoruz. Aşağıda sitenin parçaları ve birbirini nasıl çağırdığı var.",
+    name: "Siteyi tanı", hint: "Sistem nedir? Kim kimi çağırıyor?", help: "Örnek bir alışveriş sitesi. Bilerek bozuyoruz, RootLens bulsun.",
     next: { path: "servis", text: "Bir servisin gerçek verisine bak" } },
   { path: "servis", step: 2, label: "Servisler ve Telemetri", short: "Veri", icon: "route",
-    name: "Veriye bak", hint: "Olay kaydı, ölçüm ve istek yolculuğu", help: "Seçtiğin parçanın gerçek verisi: sağlamken ve bozukken yan yana. Bir satıra tıklayınca ayrıntısı açılır.",
-    next: { path: "deney", text: "Bu parçaya test hatası ver" } },
+    name: "Veriye bak", hint: "Olay kaydı, ölçüm ve istek yolculuğu", help: "Sağlam ve bozuk hâli yan yana.",
+    next: { path: "deney/yeni", text: "Test hatası ver" } },
   { path: "deney", step: 3, label: "Deney Laboratuvarı", short: "Deney", icon: "flask",
-    name: "Test hatası ver", hint: "Kontrollü hata ver", help: "Bir parçaya deneme amaçlı hata ver. Gerçek müşteri yok, etkilenen kimse olmaz. Gerisini sistem kendisi yapar: ölçer, geri alır, kaydeder.",
-    next: { path: "analiz", text: "Deneyin sonucunu incele" } },
+    name: "Test hatası ver", hint: "Kontrollü hata ver", help: "Bir parça seç, test hatası ver.",
+    next: { path: "analiz", text: "Sonucu incele" } },
   { path: "analiz", step: 4, label: "Anomali ve Kök Neden Analizi", short: "Analiz", icon: "target",
-    name: "Kökü bul", hint: "Arıza nerede başladı?", help: "Anomali, olağandışı bir durum demek. RootLens hatanın nereden başladığını söyler; bir satıra tıklayınca nedenini görürsün.",
+    name: "Kökü bul", hint: "Arıza nerede başladı?", help: "Hata nereden başladı?",
     next: { path: "basari", text: "Başarı sayılarına bak" } },
   { path: "basari", step: 5, label: "Başarı ve Karşılaştırma", short: "Başarı", icon: "bars",
-    name: "Sonucu ölç", hint: "Ne kadar doğru buldu?", help: "RootLens kaç arızayı yakaladı, kaç kez boşuna alarm verdi? Bir sayıya tıklayınca nasıl hesaplandığını görürsün.",
-    next: { path: "deney", text: "Yeni bir deney yap" } },
+    name: "Sonucu ölç", hint: "Ne kadar doğru buldu?", help: "RootLens ne kadar doğru buldu?",
+    next: { path: "deney/yeni", text: "Yeni deney" } },
 ];
 
 const legacy = {
@@ -42,6 +42,8 @@ export function crumbsFor(parts, serviceTitle) {
     if (sub) trail.push({ label: sub });
   } else if (page === "analiz" && parts[1]) {
     trail.push({ label: "Deney " + parts[1].slice(0, 6) });
+  } else if (page === "deney" && parts[1] === "yeni") {
+    trail.push({ label: "Yeni deney", path: undefined });
   } else if (page === "servis" && serviceTitle) {
     trail.push({ label: serviceTitle });
   }

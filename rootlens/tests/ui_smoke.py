@@ -97,7 +97,7 @@ with sync_playwright() as p:
     page.locator(".two-up .logpanel").first.locator(".logline").first.click()
     page.wait_for_timeout(700)
     check("servis · satıra tıklayınca ayrıntı açılıyor", page.locator(".log-detail").count() == 1)
-    page.locator(".kind-tabs button", has_text="İstek yolculukları").click()
+    page.locator(".kind-tabs button", has_text="Çağrı izleri").click()
     page.wait_for_selector(".two-up .logpanel:nth-child(2) .logline", timeout=20000)
     page.wait_for_timeout(800)
     check("servis · bozukken hatalı çağrılar işaretli", page.locator(".two-up .logpanel").nth(1).locator(".lvl--error").count() >= 1)
@@ -137,16 +137,16 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / "4_basari.png"), full_page=True)
 
     # 5) Experiment page opens (nothing is started)
-    page.goto(UI + "/#/deney")
+    page.goto(UI + "/#/deney/yeni")
     page.wait_for_timeout(1500)
     check("deney · servis seçimi" if not live_now else "deney · sürüyor görünümü", page.locator(".choice-list button").count() >= 4 if not live_now else page.get_by_role("button", name="Durdur").count() >= 1)
     check("deney · tek büyük başlat düğmesi", page.get_by_role("button", name="Deneyi başlat").count() == 1 if not live_now else True)
     check("deney · otomatik kuyruk paneli", page.get_by_text("Otomatik deney kuyruğu").count() == 1)
     page.goto(UI + "/#/servis?servis=payment")
-    page.locator(".kind-tabs button", has_text="Canlı ölçüm").click()
+    page.locator(".kind-tabs button", has_text="Canlı metrik").click()
     page.wait_for_selector("code.promql", timeout=30000)
     check("telemetri · canlı metrik PromQL ile", page.locator("code.promql").count() >= 3)
-    page.locator(".kind-tabs button", has_text="Canlı yolculuk").click()
+    page.locator(".kind-tabs button", has_text="Canlı iz").click()
     page.wait_for_selector("tr.is-click", timeout=30000)
     page.locator("tr.is-click").first.click()
     page.wait_for_selector(".waterfall__row", timeout=10000)
@@ -165,7 +165,7 @@ with sync_playwright() as p:
         check("ayrıntı · teknik tablolar", page.locator("table").count() >= 4)
 
     page.set_viewport_size({"width": 390, "height": 844})
-    for route in ("", "servis", "analiz", "basari", "deney"):
+    for route in ("", "servis", "analiz", "basari", "deney", "deney/yeni"):
         page.goto(f"{UI}/#/{route}")
         page.wait_for_timeout(2500)
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")

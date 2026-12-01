@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { formatDate } from "../lib/format";
+import { formatDate, number, percent } from "../lib/format";
 import { runLabel, services } from "../lib/labels";
 import { serviceCard, serviceCards } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
@@ -10,7 +10,7 @@ import { LiveMetrics, LiveTraces } from "./LivePanel";
 import { experimentRange } from "./LogExplorer";
 import { faultSentence } from "./parts";
 
-const kinds = [["logs", "Olay kayıtları"], ["traces", "İstek yolculukları"], ["metrics", "Ölçümler"], ["live-metrics", "Canlı ölçüm"], ["live-traces", "Canlı yolculuk"]];
+const kinds = [["logs", "Kayıtlar"], ["metrics", "Metrikler"], ["traces", "Çağrı izleri"], ["live-metrics", "Canlı metrik"], ["live-traces", "Canlı iz"], ["history", "Deney geçmişi"]];
 
 /** Left: services. Right: the chosen service when healthy | when broken. */
 export default function Home({ go }) {
@@ -20,6 +20,13 @@ export default function Home({ go }) {
   const [runId, setRunId] = useState("");
   const [detail, setDetail] = useState(null);
   const [onlyBad, setOnlyBad] = useState(true);
+  const [live, setLive] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setLive(null);
+    api.overview().then((d) => alive && setLive(d.services.find((item) => item.name === service) || false)).catch(() => alive && setLive(false));
+    return () => { alive = false; };
+  }, [service]);
 
   const info = serviceCard(service) || { key: service, name: service };
   const mine = useMemo(() => (runs || []).filter((run) => run.phase === "complete" && run.service === service), [runs, service]);
@@ -47,7 +54,7 @@ export default function Home({ go }) {
   const canBreak = !!services[service] && service !== "normal";
   const source = kind === "traces" ? "Jaeger" : "Prometheus";
   const brokenHint = run ? faultSentence(service, variant) : "";
-  const never = <>Bu servisi henüz bozmadık. {canBreak && <button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bozmayı dene →</button>}</>;
+  const never = <>Bu servisi henüz bozmadık. {canBreak && <button type="button" className="link-btn" onClick={() => go("deney/yeni?servis=" + service)}>Bozmayı dene →</button>}</>;
 
   return (
     <div className="home-split">
@@ -68,33 +75,49 @@ export default function Home({ go }) {
           )}
         </header>
 
+        {live && (
+          <dl className="run-summary" aria-label="Şimdiki durum">
+            <div><dt>Durum</dt><dd className={live.state === "hata var" ? "is-bad" : ""}>{live.state}</dd></div>
+            <div><dt>Hata oranı</dt><dd className="num">{live.error_rate == null ? "—" : percent(live.error_rate)}</dd></div>
+            <div><dt>İstek/sn</dt><dd className="num">{live.requests_per_second == null ? "—" : number(live.requests_per_second)}</dd></div>
+          </dl>
+        )}
+
         <nav className="kind-tabs" aria-label="Veri türü">
           {kinds.map(([key, label]) => <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{label}</button>)}
         </nav>
 
         {(kind === "logs" || kind === "traces") && (
-          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Bozuk tarafta yalnız hatalı satırları göster</label>
+          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Yalnız hatalıları göster</label>
         )}
-        {kind === "live-metrics" ? <LiveMetrics service={service} />
+        {kind === "history" ? (
+          mine.length ? (
+            <ul className="choice-list" aria-label="Bu servisin deneyleri">
+              {mine.map((item) => (
+                <li key={item.id}><button type="button" onClick={() => go("deney/" + item.id)}><span className="choice-list__dot" aria-hidden="true" /><span><strong>{runLabel(item, true)}</strong><small>{formatDate(item.started_at)}</small></span></button></li>
+              ))}
+            </ul>
+          ) : <p className="faint">{never}</p>
+        )
+          : kind === "live-metrics" ? <LiveMetrics service={service} />
           : kind === "live-traces" ? <LiveTraces service={service} />
           : kind === "logs" ? (
           <div className="two-up">
             <LogPanel title="Sağlıklı" service={service} range={healthy}
               fallback={{ minutes: 15, label: "Şu anki loglar" }} empty="Kayıt yok." />
-            <LogPanel title="Bozuk" hint={brokenHint} service={service} range={fault} onlyProblems={onlyBad}
+            <LogPanel title="Bozuk" service={service} range={fault} onlyProblems={onlyBad}
               empty={run ? "Bu deneyin logları artık yok." : never} />
           </div>
         ) : (
           <div className="two-up">
             <SamplePanel title="Sağlıklı" source={source} runId={run?.id} service={service} group="healthy" empty={run ? "Kayıt yok." : never} />
-            <SamplePanel title="Bozuk" hint={brokenHint} source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty={run ? "Kayıt yok." : never} />
+            <SamplePanel title="Bozuk" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty={run ? "Kayıt yok." : never} />
           </div>
         )}
-
-        {run && valid[run.id] === false && <p className="plain-sentence">Bu deneyde hata görülmedi: arıza etkili olmadı. Başka bir deney seç; bu deney başarı hesabına katılmaz.</p>}
+        {run && valid[run.id] === false && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}
         <div className="home-links">
           {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
-          {canBreak && <><button type="button" className="link-btn" onClick={() => go("deney?servis=" + service)}>Bu parçaya test hatası ver →</button><small className="faint">Sadece deneme: gerçek müşteriye zarar vermez, sonra geri alınır.</small></>}
+          {canBreak && <><button type="button" className="link-btn" onClick={() => go("deney/yeni?servis=" + service)}>Bu parçaya test hatası ver →</button></>}
         </div>
       </div>
     </div>

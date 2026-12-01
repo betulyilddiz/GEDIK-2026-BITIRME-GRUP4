@@ -81,7 +81,7 @@ export function QuickSearch({ go }) {
 /** What this page is for, in one line. */
 export function PageHelp({ page }) {
   const section = sectionOf(page);
-  return <p className="page-help"><b>Adım {section.step}/5 · {section.name}</b><br />{section.help}</p>;
+  return <p className="page-help"><b>{section.step}/5 · {section.name}</b> — {section.help}</p>;
 }
 
 /** The sensible next step, so nobody has to guess where to go. */
@@ -90,7 +90,6 @@ export function NextStep({ page, go }) {
   if (!section) return null;
   return (
     <aside className="next-step" aria-label="Sıradaki adım">
-      <span className="faint">Sıradaki adım</span>
       <button type="button" className="btn btn--primary" onClick={() => go(section.next.path)}>{section.next.text} <Icon name="arrow-right" size={16} /></button>
     </aside>
   );

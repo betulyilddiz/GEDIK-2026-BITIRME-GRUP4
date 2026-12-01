@@ -38,7 +38,6 @@ function ScoreDetail({ candidate, explain }) {
   const known = bonus !== undefined;
   return (
     <div className="score-detail">
-      <p className="faint">İki ayrı soru var. Puan: “bu servis normalden farklı mı?”. Sıra: “arıza buradan mı başladı?”.</p>
       <dl className="kv">
         <dt>Olağandışılık puanı</dt><dd className="num">{number(candidate.score)}</dd>
         {known && <><dt>+ Bu servisi çağıran da olağandışı</dt><dd className="num">{number(bonus)}</dd><dt>− Bu servis olağandışı bir servisi çağırıyor</dt><dd className="num">{number(penalty)}</dd></>}
@@ -125,7 +124,7 @@ export default function Analiz({ go, runId }) {
 
       <div className="analysis-grid">
         <section className="panel-plain">
-          <header className="panel-plain__head"><h2>Kök neden sıralaması</h2><span className="faint">{bucket ? formatClock(bucket.window_start) : ""}</span></header>
+          <header className="panel-plain__head"><h2>Kök neden sıralaması</h2></header>
           <ol className="rank">
             {ranking.map((c, i) => (
               <li key={c.service} className={(c.service === run.service ? "is-truth " : "") + "is-click"} tabIndex={0}
@@ -155,7 +154,7 @@ export default function Analiz({ go, runId }) {
       </div>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Arıza skoru</h2><span className="faint">1'in üstü alarm</span></header>
+        <header className="panel-plain__head"><h2>Arıza skoru</h2></header>
         <LineChart xLabels={cols.map((b) => formatClock(b.window_start))} series={series} thresholdLabel="Alarm"
           bandFrom={cols.findIndex((b) => run.fault_start && b.window_start >= run.fault_start)} label="Servislerin arıza skoru" />
       </section>

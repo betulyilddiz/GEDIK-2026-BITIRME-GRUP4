@@ -47,7 +47,7 @@ export default function LogPanel({ title, hint, tone, service, range, fallback, 
       <header className="logpanel__head">
         <div>
           <h2>{title}</h2>
-          <p className="faint">{usedFallback ? fallback.label : hint}</p>
+          {usedFallback && <p className="faint">{fallback.label}</p>}
         </div>
         {data && (
           <div className="logpanel__counts">

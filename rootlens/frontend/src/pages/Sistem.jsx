@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import DependencyMap from "../charts/DependencyMap";
-import { integer, number, percent } from "../lib/format";
+import { formatTime, integer, number, percent } from "../lib/format";
 import { services as injectable } from "../lib/labels";
 import { serviceCards } from "../lib/plain";
 import { useStudy } from "../state/StudyContext";
@@ -31,6 +31,14 @@ export default function Sistem({ go }) {
     return () => { alive = false; controller.abort(); clearInterval(timer); };
   }, []);
   const data = state.data;
+  const [errors, setErrors] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.searchLogs({ level: "error", minutes: 15, limit: 5 }).then((d) => alive && setErrors(d)).catch(() => alive && setErrors({ items: [], total: 0 }));
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { alive = false; clearInterval(timer); };
+  }, []);
   const experiments = useMemo(() => {
     const byService = {};
     (runs || []).filter((r) => r.phase === "complete").forEach((r) => { byService[r.service] = (byService[r.service] || 0) + 1; });
@@ -44,6 +52,27 @@ export default function Sistem({ go }) {
   return (
     <>
       <h1 className="page-title">Genel Bakış</h1>
+
+      <section className="kpi-row" aria-label="Özet">
+        <div className="kpi"><span className="label">Sağlıklı parça</span><strong className="num">{data.services.filter((s) => s.state === "normal").length} / {data.service_count}</strong></div>
+        <div className="kpi"><span className="label">Kayıt (15 dk)</span><strong className="num">{integer(data.services.reduce((sum, s) => sum + (s.logs_15m || 0), 0))}</strong></div>
+        <div className="kpi"><span className="label">Hata kaydı (15 dk)</span><strong className="num">{errors ? integer(errors.total) : "…"}</strong></div>
+      </section>
+
+      <section className="panel-plain">
+        <header className="panel-plain__head"><h2>Son hatalar</h2><button type="button" className="link-btn" onClick={() => go("loglar")}>Hepsi →</button></header>
+        {errors && errors.items.length === 0 && <p className="faint">Son 15 dakikada hata kaydı yok.</p>}
+        {errors && errors.items.length > 0 && (
+          <div className="table-wrap"><table className="table">
+            <thead><tr><th>Saat</th><th>Parça</th><th>Mesaj</th></tr></thead>
+            <tbody>{errors.items.map((item, index) => (
+              <tr key={(item.id || "") + index} className="is-click" onClick={() => go("servis?servis=" + (item.service || ""))}>
+                <td className="num time-cell">{formatTime(item.time)}</td><th scope="row">{nameOf[item.service] || item.service}</th><td>{item.body}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </section>
 
       <section className="flow-strip" aria-label="Verinin yolu">
         <div className="flow-strip__node">
@@ -73,10 +102,8 @@ export default function Sistem({ go }) {
         </div>
       </section>
 
-      <p className="faint num">{broken} serviste hata var · {unknown} serviste veri yok · veri yok, sağlıklı demek değildir</p>
-
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Hangi servis kimi çağırıyor?</h2><span className="faint">gerçek izlerden · son 15 dk · servise tıkla</span></header>
+        <header className="panel-plain__head"><h2>Kim kimi çağırıyor?</h2></header>
         {data.edges_are_from_real_traces
           ? <DependencyMap nodes={data.services} edges={data.edges} selected={picked} onPick={(name) => { setPicked(picked === name ? null : name); }} />
           : <p className="faint">Jaeger yanıt vermiyor, bağlantılar gösterilemiyor.</p>}
@@ -84,17 +111,15 @@ export default function Sistem({ go }) {
       </section>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Servisler</h2><span className="faint">son 5 dakika, canlı</span></header>
+        <header className="panel-plain__head"><h2>Parçalar</h2></header>
         <div className="table-wrap"><table className="table sys-table">
-          <thead><tr><th>Servis</th><th>Durum</th><th className="num">İstek/sn</th><th className="num">Hata oranı</th><th className="num">Olay kaydı (15 dk)</th><th /></tr></thead>
+          <thead><tr><th>Servis</th><th>Durum</th><th className="num">Hata oranı</th><th /></tr></thead>
           <tbody>{data.services.map((s) => (
             <tr key={s.name} className="is-click" onClick={() => go("servis?servis=" + s.name)} tabIndex={0}
               onKeyDown={(event) => { if (event.key === "Enter") go("servis?servis=" + s.name); }}>
-              <th scope="row">{nameOf[s.name] || s.name}<small>{liveEntry?.service === s.name ? "şu an bilerek bozuluyor (deneme)" : notes[s.name] || s.name}</small></th>
+              <th scope="row">{nameOf[s.name] || s.name}{liveEntry?.service === s.name && <small>deneniyor</small>}</th>
               <td><span className={"state-word state-word--" + (s.state === "normal" ? "ok" : s.state === "hata var" ? "bad" : "none")}>{s.state}</span></td>
-              <td className="num">{s.requests_per_second == null ? "—" : number(s.requests_per_second)}</td>
               <td className={"num" + (s.error_rate > 0.01 ? " is-bad" : "")}>{s.error_rate == null ? "—" : percent(s.error_rate)}</td>
-              <td className="num">{s.logs_15m == null ? "—" : integer(s.logs_15m)}</td>
               <td className="sys-table__go"><Icon name="chevron-right" size={16} /></td>
             </tr>
           ))}</tbody>

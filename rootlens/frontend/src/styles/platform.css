@@ -198,3 +198,27 @@
 @media (min-width: 761px) { .nav__item > svg { display: none; } }
 .home-links small { flex-basis: 100%; font-size: var(--fs-sm); color: var(--text-2); }
 .waterfall { max-height: 70vh; overflow-y: auto; }
+
+/* Sade arayüz: hareket yok */
+*, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s4); }
+.kpi { display: grid; gap: var(--s2); padding: var(--s5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.kpi strong { font-size: 2.2rem; line-height: 1; }
+.runs-split { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.runs-list { display: grid; gap: var(--s3); position: sticky; top: var(--s4); }
+.runs-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); max-height: 70vh; overflow-y: auto; }
+.runs-list__search { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; color: var(--text); }
+.runs-list li button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.runs-list li button:hover { background: var(--surface-2); }
+.runs-list li button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.runs-list li em { font-style: normal; color: var(--text-3); font-size: var(--fs-sm); }
+.run-detail { display: grid; gap: var(--s4); min-width: 0; }
+.run-detail__head h2 { margin: 0 0 var(--s3); }
+.run-facts, .run-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s4); margin: 0; }
+.run-facts dt, .run-summary dt { color: var(--text-3); font-size: var(--fs-sm); }
+.run-facts dd, .run-summary dd { margin: 0; font-size: var(--fs-lg, 1.15rem); }
+.run-summary { padding: var(--s4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.run-detail__filter { margin-left: auto; }
+@media (max-width: 860px) { .runs-split { grid-template-columns: minmax(0, 1fr); } .runs-list { position: static; } .runs-list ul { max-height: 240px; } }
+.table td.time-cell { text-align: left; }
