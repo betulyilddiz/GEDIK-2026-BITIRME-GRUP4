@@ -16,12 +16,14 @@ import httpx
 from fastapi import HTTPException
 
 from study import ACTIVE, MANUAL_VARIANTS, SCENARIO_OPTIONS
+from telemetry import entry_traffic
 
 LOGGER = logging.getLogger(__name__)
 COOLDOWN = timedelta(seconds=150)      # the previous fault must leave Prometheus' 2-minute rate window
 TYPICAL_MINUTES = 17                   # used for the estimate until real durations exist
 IGNORED_FLAGS = {"loadGeneratorFloodHomepage", "emitRawPii"}
 MAX_TRIES = 3
+ORDER_FLOW = {"payment", "cart", "shipping"}  # faults that only show up when checkout processes orders
 MAX_PREFLIGHT_FAILURES = 12            # about one hour of retries before an item is marked failed
 NORMAL_USERS, HIGH_USERS = 20, 40
 FINAL = ("done", "failed", "cancelled")
@@ -193,8 +195,17 @@ class ExperimentQueue:
             check = await self.check_system(self.settings(), feature, service=item["service"])
             target = check["targets"][item["service"]]
             flags = [f["flag"] for f in check["features"]["active_flags"] if f["flag"] not in IGNORED_FLAGS]
-            problem = ("Hedef servisin üç veri türü de gelmiyor: " + ", ".join(target["missing_sources"])) if not target["all_sources_observed"] \
+            names = {"Prometheus": "metrik", "OpenSearch": "log", "Jaeger": "çağrı izi"}
+            problem = ("Hedef servisten şu veriler gelmiyor: " + ", ".join(names.get(k, k) for k in target["missing_sources"])) if not target["all_sources_observed"] \
                 else ("Açık arıza ayarı var: " + ", ".join(flags)) if flags else ""
+            if not problem and item["service"] in ORDER_FLOW:
+                # The fault is only exercised if checkout really processes orders; a hung checkout made four cart runs worthless.
+                try:
+                    rate = await entry_traffic(self.settings(), "checkout", 3)
+                except Exception:
+                    rate = None  # cannot tell: the validity rule on the finished run still protects the results
+                if rate is not None and rate <= 0:
+                    problem = "Sipariş akışı (checkout) son 3 dakikada hiç istek almadı; bu arıza sınanamaz, deney başlatılmadı."
         except Exception as error:  # a probe failure is a failed health check, not a crash
             problem = f"Sistem sağlığı kontrol edilemedi: {type(error).__name__}"
         if problem:

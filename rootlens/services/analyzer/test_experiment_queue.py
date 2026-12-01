@@ -128,7 +128,7 @@ def test_unhealthy_system_blocks_start_and_records_why(tmp_path):
     queue, study, *_ = build(tmp_path, healthy=False)
     queue.add([{"service": "payment", "fault_variant": "25%"}])
     run(queue.tick())
-    assert not study.runs and "Jaeger" in queue.summary()["last_error"]
+    assert not study.runs and "çağrı izi" in queue.summary()["last_error"]
     assert queue.summary()["pending"] == 1
 
 
@@ -152,3 +152,15 @@ def test_high_load_is_raised_for_the_run_and_restored_afterwards(tmp_path):
     study.runs["r1"].update(phase="complete", control={"state": "restored"})
     run(queue.tick())
     assert users == [eq.HIGH_USERS, eq.NORMAL_USERS]
+
+
+def test_an_order_flow_fault_does_not_start_while_checkout_gets_no_orders(tmp_path, monkeypatch):
+    queue, study, *_ = build(tmp_path)
+
+    async def silent(cfg, service, minutes):
+        return 0.0
+    monkeypatch.setattr(eq, "entry_traffic", silent)
+    queue.add([{"service": "cart", "fault_variant": "100%"}])
+    run(queue.tick())
+    assert not study.runs and "checkout" in queue.summary()["last_error"]
+    assert queue.summary()["pending"] == 1  # waits, is not thrown away

@@ -63,3 +63,17 @@ def test_a_rate_fault_without_any_failed_request_is_marked_not_effective():
     assert fault_stats(run("50%", 50, 24))["effective"] is True
     assert fault_stats(run("50%", 5, 0))["effective"] is None      # too few requests to judge
     assert fault_stats(run("10%", 50, 0))["effective"] is None     # a 10% fault may legitimately show nothing
+
+
+def test_a_rate_fault_whose_target_operation_never_appeared_is_not_counted():
+    from main import fault_stats
+
+    def run(variant, states):
+        audit = lambda state: {"state": state, "observed_server_spans": 3, "error_server_spans": 1, "expected_operation": "EmptyCart"}
+        return {"service": "cart", "configuration": {"fault_variant": variant},
+                "windows": [{"stage": "fault", "start": "t", "collection": {"operation_audit": audit(state)}} for state in states]}
+    stats = fault_stats(run("100%", ["not_observed", "not_observed", "not_observed"]))
+    assert stats["effective"] is False and "gözlenmedi" in stats["invalid_reason"]
+    assert fault_stats(run("100%", ["not_observed", "observed", "not_observed"]))["effective"] is None   # something was seen: cannot tell
+    assert fault_stats(run("10%", ["not_observed"]))["effective"] is None                                  # small fault: never judged
+    assert fault_stats({"service": "payment", "configuration": {"fault_variant": "unreachable"}, "windows": [{"stage": "fault", "start": "t", "collection": {"operation_audit": {"state": "not_observed"}}}]})["effective"] is None

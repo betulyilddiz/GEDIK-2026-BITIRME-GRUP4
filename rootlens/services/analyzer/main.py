@@ -865,10 +865,15 @@ def fault_stats(run):
     def rate(pair):
         return pair[1] / pair[0] if pair[0] else None
     effective, reason = None, ""
+    fault_states = [((window.get("collection") or {}).get("operation_audit") or {}).get("state") for window in run["windows"] if window.get("stage") == "fault"]
     if configured is not None and configured >= .25 and totals["fault"][0] >= MIN_REQUESTS_TO_JUDGE:
         effective = totals["fault"][1] > 0
         if not effective:
             reason = f"Ayarlanan hata oranı %{round(configured * 100)} ama {totals['fault'][0]} istekte hiç hata görülmedi; arıza etkili olmadı."
+    elif configured is not None and configured >= .25 and fault_states and all(state == "not_observed" for state in fault_states):
+        # The target operation never appeared during the fault minutes, so the fault was never exercised (for example no orders at all).
+        effective = False
+        reason = f"Ayarlanan hata oranı %{round(configured * 100)} ama hedef işlem arıza döneminde hiç gözlenmedi; arızanın uygulandığı doğrulanamadı."
     return {"service": run["service"], "operation": next((((w.get("collection") or {}).get("operation_audit") or {}).get("expected_operation") for w in run["windows"] if (w.get("collection") or {}).get("operation_audit")), None),
             "configured_rate": configured, "observed_rate": rate(totals["fault"]), "control_rate": rate(totals["control"]),
             "requests": totals["fault"][0], "failed": totals["fault"][1], "success": totals["fault"][0] - totals["fault"][1],

@@ -97,6 +97,16 @@ async def overview(cfg, opensearch_count):
             "edges_are_from_real_traces": sources["Jaeger"]["ok"]}
 
 
+async def entry_traffic(cfg, service="checkout", minutes=3):
+    """Requests per second the service handled in the last minutes (None when Prometheus has no series).
+
+    An order-flow fault (payment, cart, shipping) can only show up if checkout is really processing orders.
+    """
+    async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+        result = await _prom(client, cfg, f'sum(rate(traces_span_metrics_calls_total{{service_name="{service}"}}[{int(minutes)}m]))')
+    return _number(result)
+
+
 async def service_metrics(cfg, service, minutes=30):
     """Current value and a short history for each metric that exists, with the exact PromQL used."""
     step = max(15, minutes * 60 // 120)
