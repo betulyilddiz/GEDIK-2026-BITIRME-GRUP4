@@ -58,6 +58,7 @@ with sync_playwright() as p:
     page.route("**/*", refuse_writes)
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.url[:120]}") if r.status >= 500 else None)
     # Polls are cancelled on purpose when the selection changes; only real failures count.
     page.on("requestfailed", lambda r: failed_requests.append(f"{r.method} {r.url} {r.failure}")
             if "ERR_ABORTED" not in (r.failure or "") else None)
@@ -124,7 +125,7 @@ with sync_playwright() as p:
     page.locator(".two-up .logpanel").nth(1).locator(".logline").first.click()
     page.wait_for_selector(".modal--side", timeout=10000)
     page.wait_for_timeout(2500)
-    check("servis · çağrı izi kayıt içinde açılıyor (ölü bağlantı yok)", page.locator(".modal--side .waterfall__row").count() >= 1 or page.locator(".modal--side").get_by_text("artık Jaeger'da yok").count() == 1)
+    check("servis · çağrı izi kayıt içinde açılıyor (ölü bağlantı yok)", page.locator(".modal--side .waterfall__row").count() >= 1 or page.locator(".modal--side").get_by_text("Jaeger'da artık yok").count() == 1)
     page.keyboard.press("Escape")
     page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
     page.screenshot(path=str(OUT / "2_servis.png"), full_page=True)

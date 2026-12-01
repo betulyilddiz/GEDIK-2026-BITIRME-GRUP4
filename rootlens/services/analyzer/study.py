@@ -249,6 +249,29 @@ class Study:
                 db.execute("INSERT OR IGNORE INTO trace_store VALUES (?, ?, ?, ?)",
                            (trace_id, run_id, self.clock().isoformat(), json.dumps(trace, ensure_ascii=False)))
 
+    def partial_trace(self, trace_id):
+        """Steps of this trace that RootLens recorded while the experiment ran (target-service spans only).
+
+        Older experiments saved no full trace; their window snapshots still hold the target service's spans.
+        Returns None when nothing was recorded. Nothing is reconstructed or guessed.
+        """
+        steps = []
+        with self.connection() as db:
+            for row in db.execute("SELECT run_id, snapshot FROM study_windows WHERE snapshot LIKE ?", (f"%{trace_id}%",)):
+                for item in json.loads(row["snapshot"])["rows"]:
+                    if item.get("source") != "Jaeger":
+                        continue
+                    payload = json.loads(item["payload"])
+                    if payload.get("trace_id") != trace_id:
+                        continue
+                    code = (payload.get("status") or {}).get("code")
+                    steps.append({"run_id": row["run_id"], "service": item.get("service"), "operation": payload.get("operation") or item.get("name"),
+                                  "duration_ms": item.get("value"), "failed": code in (2, "2", "STATUS_CODE_ERROR"),
+                                  "span_id": payload.get("span_id"), "parent_id": payload.get("parent_span_id") or None,
+                                  "start_ns": int(payload.get("start_time_unix_nano") or 0)})
+        steps.sort(key=lambda step: step["start_ns"])
+        return steps or None
+
     def saved_trace(self, trace_id):
         with self.connection() as db:
             row = db.execute("SELECT trace, saved_at FROM trace_store WHERE trace_id=?", (trace_id,)).fetchone()
@@ -305,7 +328,7 @@ class Study:
             ).fetchone()
         return (runs, tuple(checks))
 
-    def list(self, limit=30):
+    def list(self, limit=1000):  # every experiment stays visible; the dashboard used to see only the newest 30
         with self.connection() as db:
             rows = [dict(row) for row in db.execute(
                 "SELECT id, service, phase, started_at, completed_at, configuration FROM study_runs ORDER BY CASE WHEN phase IN ('baseline','ready','fault') THEN 0 ELSE 1 END, started_at DESC LIMIT ?", (limit,)

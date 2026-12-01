@@ -810,6 +810,11 @@ async def telemetry_trace(trace_id: str):
     saved = study.saved_trace(trace_id.lower())
     if saved is not None:
         return {**saved, "found": True, "source": "saved"}
+    partial = study.partial_trace(trace_id.lower())
+    if partial:
+        recorded = telemetry.trace_from_steps(trace_id.lower(), partial)
+        if recorded:
+            return {**recorded, "found": True, "source": "recorded"}
     # A trace that is gone is an ordinary answer, not an error: 200 with found=false.
     return {"found": False, "trace_id": trace_id.lower(),
             "message": "Bu iz Jaeger'da artık yok ve RootLens da saklamamış. Jaeger izleri yalnız bellekte tutar ve eski izleri siler; RootLens yeni deneylerde izleri saklıyor."}

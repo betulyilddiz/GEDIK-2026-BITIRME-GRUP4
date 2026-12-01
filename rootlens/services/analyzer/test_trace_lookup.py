@@ -63,3 +63,28 @@ def test_experiment_keeps_traces_after_jaeger_forgets_them(tmp_path):
     asyncio.run(s.store_traces("run1", rows))
     assert s.saved_trace("f" * 32)["span_count"] == 2
     assert s.saved_trace("e" * 32) is None  # Jaeger had no copy: not invented
+
+
+def test_old_trace_still_shows_the_steps_recorded_during_the_experiment(tmp_path):
+    import json as _json
+    import sqlite3
+
+    import study as study_module
+
+    path = tmp_path / "p.db"
+
+    def connection():
+        db = sqlite3.connect(path)
+        db.row_factory = sqlite3.Row
+        return db
+
+    with connection() as db:
+        study_module.create_study_tables(db)
+        payload = {"trace_id": "c" * 32, "span_id": "s1", "parent_span_id": None, "start_time_unix_nano": 5, "operation": "charge", "status": {"code": 2}}
+        snapshot = {"rows": [{"source": "Jaeger", "service": "payment", "name": "span_duration_ms", "value": 1.5, "payload": _json.dumps(payload)},
+                             {"source": "Jaeger", "service": "payment", "name": "x", "value": 9, "payload": _json.dumps({**payload, "trace_id": "d" * 32})}]}
+        db.execute("INSERT INTO study_windows VALUES (?, ?, ?)", ("run1", "2026-01-01T00:00:00+00:00", _json.dumps(snapshot)))
+    s = study_module.Study(connection, None)
+    steps = s.partial_trace("c" * 32)
+    assert len(steps) == 1 and steps[0]["failed"] is True and steps[0]["service"] == "payment" and steps[0]["duration_ms"] == 1.5
+    assert s.partial_trace("e" * 32) is None

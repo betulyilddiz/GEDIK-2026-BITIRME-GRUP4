@@ -165,21 +165,35 @@ def _build_traces(text):
         for scope in resource.get("scopeSpans", []):
             for span in scope.get("spans", []):
                 traces.setdefault(span.get("traceId"), []).append(_span(name, span))
-    items = []
-    for trace_id, spans in traces.items():
-        spans.sort(key=lambda s: s["start_ns"])
-        origin = spans[0]["start_ns"]
-        ids = {s["span_id"] for s in spans}
-        depth = {}
-        for s in spans:
-            depth[s["span_id"]] = (depth.get(s["parent_id"], -1) + 1) if s["parent_id"] in ids else 0
-            s["depth"], s["offset_ms"] = depth[s["span_id"]], (s["start_ns"] - origin) / 1e6
-        failing = [s for s in spans if s["failed"]]
-        # The failing span that has no failing child is where the error began.
-        parents_of_failed = {s["parent_id"] for s in failing}
-        origin_span = next((s for s in failing if s["span_id"] not in parents_of_failed), None)
-        end = max(s["offset_ms"] + (s["duration_ms"] or 0) for s in spans)
-        items.append({"trace_id": trace_id, "span_count": len(spans), "duration_ms": end, "failed": bool(failing),
-                      "failing_span": origin_span["span_id"] if origin_span else None, "spans": spans,
-                      "services": sorted({s["service"] for s in spans})})
-    return items
+    return [_assemble(trace_id, spans) for trace_id, spans in traces.items()]
+
+
+def trace_from_steps(trace_id, steps):
+    """The steps RootLens recorded during an experiment, as the same parent-child shape (no step is invented)."""
+    seen, spans = set(), []
+    for step in steps:
+        if step["span_id"] in seen:
+            continue
+        seen.add(step["span_id"])
+        spans.append({"span_id": step["span_id"], "parent_id": step["parent_id"], "service": step["service"],
+                      "operation": step["operation"] or "iç işlem", "kind": None, "start_ns": step["start_ns"],
+                      "duration_ms": step["duration_ms"], "failed": step["failed"], "message": None, "attributes": {}})
+    return _assemble(trace_id, spans) if spans else None
+
+
+def _assemble(trace_id, spans):
+    spans.sort(key=lambda s: s["start_ns"])
+    origin = spans[0]["start_ns"]
+    ids = {s["span_id"] for s in spans}
+    depth = {}
+    for s in spans:
+        depth[s["span_id"]] = (depth.get(s["parent_id"], -1) + 1) if s["parent_id"] in ids else 0
+        s["depth"], s["offset_ms"] = depth[s["span_id"]], (s["start_ns"] - origin) / 1e6
+    failing = [s for s in spans if s["failed"]]
+    # The failing span that has no failing child is where the error began.
+    parents_of_failed = {s["parent_id"] for s in failing}
+    origin_span = next((s for s in failing if s["span_id"] not in parents_of_failed), None)
+    end = max(s["offset_ms"] + (s["duration_ms"] or 0) for s in spans)
+    return {"trace_id": trace_id, "span_count": len(spans), "duration_ms": end, "failed": bool(failing),
+            "failing_span": origin_span["span_id"] if origin_span else None, "spans": spans,
+            "services": sorted({s["service"] for s in spans})}

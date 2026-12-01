@@ -297,3 +297,7 @@
 
 .card-btn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 4px; padding: var(--s4) var(--s5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .card-btn:hover, .card-btn:focus-visible { border-color: var(--accent); }
+
+.panel-plain .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--s5); margin: 0; }
+.panel-plain .kv dt { color: var(--text-3); }
+.panel-plain .kv dd { margin: 0; }
