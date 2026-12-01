@@ -65,6 +65,7 @@ export const api = {
   report: () => request("/study/report"),
   sources: () => request("/study/sources"),
   studyOptions: () => request("/study/options"),
+  faultImpact: (service, variant) => request(`/study/fault-impact?service=${encodeURIComponent(service)}&variant=${encodeURIComponent(variant)}`),
   check: (service) => request("/system/check?service=" + encodeURIComponent(service)),
   start: (body) => request("/study/runs", json(body)),
   act: (id, action) => request(`/study/runs/${id}/${action}`, { method: "POST" }),

@@ -120,7 +120,7 @@ with sync_playwright() as p:
     # 3) Experiment lab: running/new form first; history and queue one click away in the side menu
     page.goto(UI + "/#/deney")
     page.wait_for_timeout(4000)
-    check("deney · geçmiş deneyler sağ sütunda, kuyruk menüde yok", page.locator(".recent li").count() >= 1 and page.locator(".nav__sub").count() == 0 and page.locator(".nav__item").count() == 4)
+    check("deney · menüde yalnız 4 bölüm, alt bağlantı yok", page.locator(".recent").count() == 0 and page.locator(".nav__sub").count() == 0 and page.locator(".nav__item").count() == 4)
     if live_now:
         check("deney · çalışan deneyin aşaması ve kalan süre doğrudan görünüyor", page.get_by_text("kalan süre").count() >= 1 or page.get_by_text("Kalan süre").count() >= 1)
     page.goto(UI + "/#/deney/yeni")
@@ -129,16 +129,6 @@ with sync_playwright() as p:
         check("deney · üç adım (servis, arıza, başlat)", page.locator(".setup-card").count() == 1 and page.get_by_role("radiogroup").count() == 2 and page.get_by_role("button", name="Deneyi başlat").count() == 1)
     else:
         check("deney · çalışırken yeni deney yerine yönlendirme", page.get_by_text("çalışan bir deney var").count() == 1)
-    page.get_by_role("button", name="Tümünü gör").click()
-    page.wait_for_selector("table tbody tr", timeout=10000)
-    check("deney · geçmiş deneyler tablosu, kayıt listesi yok", page.locator("table tbody tr").count() >= 1 and page.locator(".logline").count() == 0)
-    page.locator("table tbody tr").first.click()
-    page.wait_for_selector(".modal--side", timeout=10000)
-    page.wait_for_timeout(3000)
-    check("deney · satıra tıklayınca deneyin gerçek ayrıntıları sağ panelde", page.locator(".modal--side").get_by_text("Gerçekleşen hata oranı").count() == 1)
-    page.get_by_role("button", name="Servis kayıtlarını aç").click()
-    page.wait_for_selector("select[aria-label='Geçmiş deney'], select[aria-label='Servis']", timeout=20000)
-    check("deney · geçmiş deneyden servis kayıtlarına yönlendiriyor", "servis" in page.url and "deney=" in page.url)
     page.screenshot(path=str(OUT / "3_deney.png"), full_page=True)
 
     # 4) AI analysis: result first, evidence closed

@@ -369,3 +369,5 @@
 .setup-how summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); }
 .setup-how { display: grid; gap: var(--s3); }
 .setup-foot { display: flex; justify-content: flex-end; padding-top: var(--s4); border-top: 1px solid var(--border); }
+.setup-meaning { display: grid; gap: 4px; padding: var(--s4); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }
+.setup-meaning p { margin: 0; }

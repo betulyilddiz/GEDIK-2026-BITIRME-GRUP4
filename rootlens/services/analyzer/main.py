@@ -523,6 +523,32 @@ def study_options():
     return SCENARIO_OPTIONS
 
 
+# The operation each rate fault acts on, and the share of its requests that fail.
+FAULT_TARGETS = {
+    "payment": ("oteldemo.PaymentService/Charge", "ödeme isteği"),
+    "cart": ("POST /oteldemo.CartService/EmptyCart", "sepet boşaltma isteği"),
+    "ad": ("oteldemo.AdService/GetAds", "reklam isteği"),
+}
+FAULT_SHARE = {("payment", "unreachable"): 1.0, ("ad", "on"): .10}
+
+
+@app.get("/study/fault-impact")
+async def study_fault_impact(service: str, variant: str):
+    """How many real requests the chosen fault touches: measured request rate of the target operation x fault duration x failing share."""
+    from study import FAULT_WINDOWS, WINDOW
+    target = FAULT_TARGETS.get(service)
+    share = FAULT_SHARE.get((service, variant), RATE_VARIANTS.get(variant) if service in ("payment", "cart") else None)
+    if not target or share is None:
+        return {"countable": False}
+    rate = await telemetry.operation_rate(settings(), service, target[0])
+    minutes = FAULT_WINDOWS * WINDOW.total_seconds() / 60
+    if rate is None:
+        return {"countable": False}
+    requests = rate * minutes * 60
+    return {"countable": True, "noun": target[1], "operation": target[0], "per_minute": rate * 60, "fault_minutes": minutes,
+            "requests": requests, "share": share, "affected": requests * share}
+
+
 @app.get("/system/check")
 async def system_check(service: Literal["payment", "cart", "ad", "shipping", "normal"] = "payment"):
     return await check_system(settings(), os.getenv("FEATURE_URL", "http://frontend-proxy:8080/feature"), service=service)

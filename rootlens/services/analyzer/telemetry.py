@@ -107,6 +107,13 @@ async def entry_traffic(cfg, service="checkout", minutes=3):
     return _number(result)
 
 
+async def operation_rate(cfg, service, span_name, minutes=10):
+    """Requests per second one operation of a service handled over the last minutes (server spans), None without a series."""
+    async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+        result = await _prom(client, cfg, f'sum(rate(traces_span_metrics_calls_total{{service_name="{service}",span_name="{span_name}",span_kind="SPAN_KIND_SERVER"}}[{int(minutes)}m]))')
+    return _number(result)
+
+
 async def service_metrics(cfg, service, minutes=30):
     """Current value and a short history for each metric that exists, with the exact PromQL used."""
     step = max(15, minutes * 60 // 120)

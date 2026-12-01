@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import DotStrip from "../charts/DotStrip";
 import Ring from "../charts/Ring";
-import { links } from "../api";
+import { api, links } from "../api";
 import { stageCounts } from "../lib/derive";
 import { formatDate, formatTime } from "../lib/format";
 import { dataSources, faultTypes, presets, runLabel, serviceIcons, services } from "../lib/labels";
@@ -16,7 +16,7 @@ import { RunFacts } from "./details";
 
 const IGNORED_FLAGS = ["loadGeneratorFloodHomepage", "emitRawPii"];
 
-const tabsDef = [["yeni", "Yeni deney"], ["calisan", "Çalışan deney"], ["gecmis", "Geçmiş deneyler"]];
+const tabsDef = [["yeni", "Yeni deney"], ["calisan", "Çalışan deney"]];
 
 /** Four separate places: start one, watch the running one, look back, or let the queue run them. */
 export default function Experiment({ go, tab }) {
@@ -51,33 +51,8 @@ export default function Experiment({ go, tab }) {
       {(current === "gecmis" || current === "kuyruk") && (
         <button type="button" className="link-btn lab-back" onClick={() => go("deney")}>← {liveEntry ? "Çalışan deney" : "Yeni deney"}</button>
       )}
-      {current === "yeni" || current === "calisan"
-        ? <div className="lab-split"><div className="lab-split__main">{body}</div><RecentRuns go={go} /></div>
-        : body}
+      {body}
     </>
-  );
-}
-
-/** Right-hand column next to the form: the latest experiments, one click to their analysis. */
-function RecentRuns({ go }) {
-  const { runs } = useStudy();
-  const list = (runs || []).filter((r) => r.phase === "complete").slice(0, 8);
-  return (
-    <aside className="recent" aria-label="Geçmiş deneyler">
-      <h2>Geçmiş deneyler</h2>
-      {!list.length && <p className="faint">Henüz deney yok.</p>}
-      <ul>
-        {list.map((r) => (
-          <li key={r.id}>
-            <button type="button" onClick={() => go("analiz/" + r.id)}>
-              <b>{runLabel(r, true)}</b>
-              <small className="num">{formatDate(r.started_at)}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="link-btn" onClick={() => go("deney/gecmis")}>Tümünü gör →</button>
-    </aside>
   );
 }
 
@@ -120,6 +95,38 @@ function ChoiceList({ label, items, value, onPick, disabled, pills }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const meaning = {
+  payment: { "25%": "Ödeme isteklerinin %25'i hata verir.", "50%": "Ödeme isteklerinin %50'si hata verir.", "100%": "Bütün ödeme istekleri hata verir.",
+    unreachable: "Ödeme servisi hiç yanıt vermez; bütün ödeme istekleri hata verir.", latency: "Ödeme istekleri 500 ms gecikir. Elle uygulanır, kuyruğa eklenemez." },
+  cart: { "25%": "Sepeti boşaltma isteklerinin %25'i hata verir.", "50%": "Sepeti boşaltma isteklerinin %50'si hata verir.", "100%": "Sepeti boşaltma isteklerinin hepsi hata verir." },
+  ad: { on: "Reklam isteklerinin yaklaşık %10'u hata verir.", highcpu: "Reklam servisi işlemciyi aşırı kullanır, yanıtlar yavaşlar." },
+  shipping: { "5sec": "ABD dışındaki siparişlerde kargo teklifi 5 sn gecikir.", "10sec": "ABD dışındaki siparişlerde kargo teklifi 10 sn gecikir." },
+  normal: { none: "Arıza uygulanmaz; sistemin normal hâli ölçülür." },
+};
+
+/** What the chosen fault means in one sentence, and how many real requests it touches (measured rate x fault duration x failing share). */
+function FaultMeaning({ service, variant }) {
+  const [impact, setImpact] = useState(null);
+  useEffect(() => {
+    setImpact(null);
+    let alive = true;
+    api.faultImpact(service, variant).then((d) => alive && setImpact(d)).catch(() => alive && setImpact({ countable: false }));
+    return () => { alive = false; };
+  }, [service, variant]);
+  const round = (n) => Math.max(0, Math.round(n));
+  return (
+    <div className="setup-meaning" aria-live="polite">
+      <p><b>{meaning[service]?.[variant] || ""}</b></p>
+      {impact?.countable && (
+        <p className="faint num">
+          Şu an dakikada ≈{round(impact.per_minute)} {impact.noun} geliyor. Arıza {impact.fault_minutes} dk sürer:
+          ≈{round(impact.requests)} istekten ≈{round(impact.affected)}'{round(impact.affected) === 1 ? "i" : "i"} bozulur.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -168,12 +175,7 @@ function Setup({ stopped }) {
             ? <p className="faint">Arıza uygulanmaz; yanlış alarm oranı ölçülür.</p>
             : <ChoiceList pills label="Arıza" value={variant} disabled={working || s.busy} onPick={s.setVariant} items={variants.map(([key, label]) => ({ key, label }))} />}
         </div>
-        {service !== "normal" && (
-          <details className="setup-how">
-            <summary>Bu arıza nasıl uygulanır?</summary>
-            <FaultExplainer service={service} variant={variant} compact />
-          </details>
-        )}
+        <FaultMeaning service={service} variant={variant} />
         {problem && <Banner tone="bad">{problem}</Banner>}
         <div className="setup-foot">
           <Button variant="primary" size="lg" icon="play" disabled={working || s.busy || !!s.liveEntry} onClick={begin}>
