@@ -103,7 +103,7 @@ export default function Deneyler({ go, runId }) {
                 {tab === "logs" ? (
                   <>
                     <LogPanel title="Sağlıklı dönem" tone="good" service={chosen.service === "normal" ? "checkout" : chosen.service} range={healthy} empty="Kayıt yok." />
-                    <LogPanel title="Arızalı dönem" tone="bad" service={chosen.service === "normal" ? "checkout" : chosen.service} range={fault} onlyProblems={onlyBad} empty={noFault ? "Bu denemede hata verilmedi." : "Kayıt yok."} />
+                    <LogPanel title="Arızalı dönem" tone="bad" service={chosen.service === "normal" ? "checkout" : chosen.service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad} empty={noFault ? "Bu denemede hata verilmedi." : detail && !fault ? "Bu dönemde bu servisten kayıt gelmedi." : "Kayıt yok."} />
                   </>
                 ) : (
                   <>

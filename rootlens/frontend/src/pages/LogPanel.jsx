@@ -13,15 +13,17 @@ const MAX = 200;
  * One list of real log lines for a service and time range.
  * If the range has no lines (e.g. OpenSearch no longer holds that day) and a fallback range is given, the fallback is shown and said so.
  */
-export default function LogPanel({ title, hint, tone, service, range, fallback, onlyProblems, empty }) {
+export default function LogPanel({ title, hint, tone, service, range, fallback, onlyProblems, empty, missing }) {
   const [limit, setLimit] = useState(FIRST);
   const [state, setState] = useState({ loading: true });
   const [open, setOpen] = useState(null);
-  const signature = JSON.stringify([service, range, fallback, onlyProblems]);
+  const signature = JSON.stringify([service, range, fallback, onlyProblems, !!missing]);
   useEffect(() => { setLimit(FIRST); setOpen(null); }, [signature]);
 
   useEffect(() => {
     if (!service) return undefined;
+    // The experiment recorded no minutes for this side (the service sent nothing): say so instead of waiting forever.
+    if (missing && !range) { setState({ data: { total: 0, items: [], histogram: [] } }); return undefined; }
     let alive = true;
     setState((current) => ({ ...current, loading: true }));
     const level = onlyProblems ? "problems" : "";

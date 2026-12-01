@@ -113,8 +113,8 @@ export default function Home({ go }) {
           <div className="two-up">
             <LogPanel title="Sağlıklı" service={service} range={healthy}
               fallback={{ minutes: 15, label: "Şu anki loglar" }} empty="Kayıt yok." />
-            <LogPanel title="Bozuk" service={service} range={fault} onlyProblems={onlyBad}
-              empty={run ? "Bu deneyin logları artık yok." : never} />
+            <LogPanel title="Bozuk" service={service} range={fault} missing={!!detail && !fault} onlyProblems={onlyBad}
+              empty={run ? "Bu dönemde bu servisten kayıt yok." : never} />
           </div>
         ) : (
           <div className="two-up">
