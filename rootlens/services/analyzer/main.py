@@ -37,7 +37,7 @@ def now():
 
 def connection():
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
-    db = sqlite3.connect(DB_PATH)
+    db = sqlite3.connect(DB_PATH, timeout=30)
     db.row_factory = sqlite3.Row
     return db
 

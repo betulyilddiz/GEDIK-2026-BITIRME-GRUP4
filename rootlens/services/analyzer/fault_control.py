@@ -1,12 +1,15 @@
 """User-triggered native demo flags, verified and restored without deleting data."""
 import asyncio
 import copy
+import logging
 import os
 
 import httpx
 from fastapi import HTTPException
 
 from study import MANUAL_VARIANTS
+
+LOGGER = logging.getLogger(__name__)
 
 
 class FaultControl:
@@ -118,5 +121,8 @@ class FaultControl:
 
     async def watch(self):
         while True:
-            await self.cleanup()
+            try:
+                await self.cleanup()
+            except Exception:  # a locked database must never end the restore loop for good
+                LOGGER.exception("Arıza geri alma adımı tamamlanamadı")
             await asyncio.sleep(4)
