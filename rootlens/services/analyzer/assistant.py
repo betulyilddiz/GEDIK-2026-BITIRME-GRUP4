@@ -147,6 +147,11 @@ def summarize_analysis(result, method, window_start):
                     source: {key: item[key] for key in ("signal", "value", "threshold", "direction") if key in item}
                     for source, item in window["evidence"].items()
                 },
+                # The measurements that moved the model's score most: real value, normal value and share of the score.
+                "top_features": [
+                    {key: feature.get(key) for key in ("name", "source", "value", "typical", "share")}
+                    for feature in ((window.get("explain") or {}).get(method) or {}).get("features", [])[:3]
+                ],
             })
 
     # Most anomalous first, so the strongest evidence always fits into the request.
@@ -156,11 +161,13 @@ def summarize_analysis(result, method, window_start):
         "method": method,
         "pipeline": {
             "anomaly_detection": {"OneClassSVM": "One-Class SVM (RBF) normal pencerelerden öğrenir",
+                                  "Autoencoder": "Autoencoder: yalnız normal dakikalardan öğrenir; normalden sapma (yeniden kurma hatası) arttıkça skor yükselir, skor > 1 alarmdır",
+                                  "LocalOutlierFactor": "LOF: normal dakikaların yoğunluğuna göre uzak kalan dakikayı olağandışı sayar",
                                   "Fused": "Metrik+log+trace eşik skorlarının ortalaması",
                                   "Prometheus": "Yalnız metrik eşikleri", "OpenSearch": "Yalnız log eşikleri",
                                   "Jaeger": "Yalnız trace eşikleri"}.get(method, method),
-            "root_cause_ranking": "Anormal servisler sapma skoruna göre sıralanır; trace çağrı grafiği varsa "
-                                  "çağrılan (alt) servis öne alınır, onu çağıran anormal servis etkilenen sayılır.",
+            "root_cause_ranking": "Kök neden puanı = anomali skoru + çağrı zinciri düzeltmesi. Anomali skoru servisin kendi normalinden sapmasıdır; "
+                                  "kök neden puanı ise trace çağrı grafiğine göre çağrılan (alt) servisi öne alır, onu çağıran anormal servis etkilenen sayılır.",
             "ai": "Yalnız açıklama; skor ve sıralamayı değiştirmez.",
         },
         "all_test_windows_by_prediction": scores,

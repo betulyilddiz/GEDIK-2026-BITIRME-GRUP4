@@ -34,3 +34,32 @@ def test_trace_found_has_parent_child_steps_and_failing_span():
 
 def test_trace_gone_from_jaeger_is_reported_not_invented():
     assert run(lambda request: httpx.Response(404, json={"errors": [{"code": 404, "msg": "trace not found"}]})) is None
+
+
+def test_experiment_keeps_traces_after_jaeger_forgets_them(tmp_path):
+    import json as _json
+    import sqlite3
+
+    import study as study_module
+
+    path = tmp_path / "t.db"
+
+    def connection():
+        db = sqlite3.connect(path)
+        db.row_factory = sqlite3.Row
+        return db
+
+    with connection() as db:
+        study_module.create_study_tables(db)
+    served = {"f" * 32: {"trace_id": "f" * 32, "span_count": 2, "spans": []}}
+
+    async def fetch(trace_id):
+        return served.get(trace_id)  # None = Jaeger has nothing: nothing may be stored
+
+    s = study_module.Study(connection, None, fetch_trace=fetch)
+    rows = [{"source": "Jaeger", "payload": _json.dumps({"trace_id": "f" * 32, "status": {"code": 2}})},
+            {"source": "Jaeger", "payload": _json.dumps({"trace_id": "e" * 32, "status": {"code": 0}})},
+            {"source": "OpenSearch", "payload": _json.dumps({})}]
+    asyncio.run(s.store_traces("run1", rows))
+    assert s.saved_trace("f" * 32)["span_count"] == 2
+    assert s.saved_trace("e" * 32) is None  # Jaeger had no copy: not invented

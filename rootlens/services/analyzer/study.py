@@ -69,6 +69,9 @@ def create_study_tables(db):
             run_id TEXT NOT NULL, window_start TEXT NOT NULL, snapshot TEXT NOT NULL,
             PRIMARY KEY (run_id, window_start)
         );
+        CREATE TABLE IF NOT EXISTS trace_store (
+            trace_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, saved_at TEXT NOT NULL, trace TEXT NOT NULL
+        );
     """)
     columns = {row[1] for row in db.execute("PRAGMA table_info(study_runs)")}
     if "configuration" not in columns:
@@ -211,11 +214,45 @@ def stored_windows(db, run_id):
 
 
 class Study:
-    def __init__(self, connection, collect, clock=utc_now, *, late_collect=None):
+    def __init__(self, connection, collect, clock=utc_now, *, late_collect=None, fetch_trace=None):
         self.connection = connection
         self.collect = collect
         self.clock = clock
         self.late_collect = late_collect
+        self.fetch_trace = fetch_trace  # async (trace_id) -> full trace or None; Jaeger forgets old traces, we keep these
+
+    async def store_traces(self, run_id, rows):
+        """Keep the full step-by-step trace of a few failed and a few normal requests of this window.
+
+        Never raises: a missing trace must not disturb the experiment. Nothing is invented when Jaeger has none.
+        """
+        if self.fetch_trace is None:
+            return
+        failed, normal = [], []
+        for row in rows:
+            if row["source"] != "Jaeger":
+                continue
+            payload = json.loads(row["payload"])
+            trace_id = payload.get("trace_id")
+            if not trace_id or trace_id in failed or trace_id in normal:
+                continue
+            code = (payload.get("status") or {}).get("code")
+            (failed if code in (2, "2", "STATUS_CODE_ERROR") else normal).append(trace_id)
+        for trace_id in failed[:8] + normal[:4]:
+            try:
+                trace = await self.fetch_trace(trace_id)
+            except Exception:
+                continue
+            if not trace:
+                continue
+            with self.connection() as db:
+                db.execute("INSERT OR IGNORE INTO trace_store VALUES (?, ?, ?, ?)",
+                           (trace_id, run_id, self.clock().isoformat(), json.dumps(trace, ensure_ascii=False)))
+
+    def saved_trace(self, trace_id):
+        with self.connection() as db:
+            row = db.execute("SELECT trace, saved_at FROM trace_store WHERE trace_id=?", (trace_id,)).fetchone()
+        return {**json.loads(row["trace"]), "saved_at": row["saved_at"]} if row else None
 
     def start(self, service, *, fault_variant=None, load_profile="normal", operator_note=""):
         if service not in SCENARIOS:
@@ -342,6 +379,7 @@ class Study:
                 "issues": ["Kaynak sorguları zaman aşımına uğradı."], "sample_limits_reached": [],
             }
         await asyncio.to_thread(self.save_window, run, start, stage, snapshot)
+        await self.store_traces(run["id"], window_rows(snapshot, start))
 
     def save_window(self, run, start, stage, snapshot):
         rows = window_rows(snapshot, start)

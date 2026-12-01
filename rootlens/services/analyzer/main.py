@@ -183,7 +183,11 @@ async def collect_late_traces(start, end, service):
     return base
 
 
-study = Study(connection, collect_study_window, late_collect=collect_late_traces)
+async def fetch_trace(trace_id):
+    return await telemetry.trace_by_id(settings(), trace_id)
+
+
+study = Study(connection, collect_study_window, late_collect=collect_late_traces, fetch_trace=fetch_trace)
 fault_controls = FaultControl(connection, lambda run_id: study.get(run_id))
 experiment_queue = ExperimentQueue(connection, study, fault_controls, settings, check_system)
 
@@ -801,9 +805,12 @@ async def telemetry_trace(trace_id: str):
         trace = await telemetry.trace_by_id(settings(), trace_id.lower())
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(502, f"Jaeger'a ulaşılamadı: {error}") from error
-    if trace is None:
-        raise HTTPException(404, "Bu iz Jaeger'da artık yok. Jaeger izleri yalnız bellekte tutar ve eski izleri siler.")
-    return trace
+    if trace is not None:
+        return {**trace, "source": "jaeger"}
+    saved = study.saved_trace(trace_id.lower())
+    if saved is not None:
+        return {**saved, "source": "saved"}
+    raise HTTPException(404, "Bu iz Jaeger'da artık yok ve RootLens da saklamamış. Jaeger izleri yalnız bellekte tutar ve eski izleri siler; RootLens bu sürümden sonraki deneylerde izleri saklar.")
 
 
 @app.get("/telemetry/service/{service}/traces")
