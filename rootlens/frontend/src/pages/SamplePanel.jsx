@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { formatTime, integer, number } from "../lib/format";
 import { callName } from "../lib/plain";
+import Icon from "../ui/Icon";
 
 const metricNames = {
   request_rate: ["İstek hızı", "istek/sn"],
@@ -9,8 +10,8 @@ const metricNames = {
   request_latency_ms: ["Yanıt süresi", "ms"],
   payment_success_rate: ["Başarılı ödeme oranı", "/sn"],
 };
-import TraceLink from "../ui/TraceLink";
-const SHOWN = 8;
+import { useOpenTrace } from "../ui/TraceLink";
+const SHOWN = 5;
 
 /**
  * Traces or metrics saved with the experiment, for one service and one period (healthy or fault).
@@ -19,6 +20,7 @@ const SHOWN = 8;
 export default function SamplePanel({ title, hint, tone, source, runId, service, group, onlyProblems, empty }) {
   const [state, setState] = useState({ loading: true });
   const [more, setMore] = useState(false);
+  const openTrace = useOpenTrace();
   useEffect(() => {
     if (!runId) return undefined;
     let alive = true;
@@ -52,15 +54,14 @@ export default function SamplePanel({ title, hint, tone, source, runId, service,
         <ul className="loglines">
           {items.slice(0, more ? items.length : SHOWN).map((item, index) => (
             <li key={index}>
-              <div className={`logline logline--${item.failed ? "error" : "info"}`}>
+              <button type="button" className={`logline logline--${item.failed ? "error" : "info"}`} disabled={!item.trace_id} onClick={() => openTrace(item.trace_id)}>
                 <span className="logline__time num">{formatTime(item.time)}</span>
                 <span className={`lvl lvl--${item.failed ? "error" : "info"}`}>{item.failed ? "Hata" : "Normal"}</span>
                 <span className="logline__body">
                   {callName(item.name)} · <span className="num">{number(item.value)} ms</span>
-                  {item.trace_id && <> · <TraceLink id={item.trace_id}>iz</TraceLink></>}
                 </span>
-                <span />
-              </div>
+                <Icon name="chevron-right" size={14} className="logline__chev" />
+              </button>
             </li>
           ))}
           {!items.length && <li className="logpanel__empty">Hatalı çağrı yok.</li>}

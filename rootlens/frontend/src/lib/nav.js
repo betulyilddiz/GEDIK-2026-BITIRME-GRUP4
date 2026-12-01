@@ -4,18 +4,18 @@ export const sections = [
   { path: "", step: 1, label: "Genel Bakış", short: "Genel", icon: "layers",
     name: "Siteyi tanı", hint: "Sistem nedir? Kim kimi çağırıyor?", help: "Örnek bir alışveriş sitesi. Bilerek bozuyoruz, RootLens bulsun.",
     next: { path: "servis", text: "Bir servisin gerçek verisine bak" } },
-  { path: "servis", step: 2, label: "Servisler ve Telemetri", short: "Veri", icon: "route",
+  { path: "servis", step: 2, label: "Servisler", short: "Servisler", icon: "route",
     name: "Veriye bak", hint: "Olay kaydı, ölçüm ve istek yolculuğu", help: "Sağlam ve bozuk hâli yan yana.",
-    next: { path: "deney/yeni", text: "Test hatası ver" } },
+    next: { path: "deney", text: "Test hatası ver" } },
   { path: "deney", step: 3, label: "Deney Laboratuvarı", short: "Deney", icon: "flask",
     name: "Test hatası ver", hint: "Kontrollü hata ver", help: "Bir parça seç, test hatası ver.",
     next: { path: "analiz", text: "Sonucu incele" } },
-  { path: "analiz", step: 4, label: "Anomali ve Kök Neden Analizi", short: "Analiz", icon: "target",
+  { path: "analiz", step: 4, label: "Yapay Zekâ Analizi", short: "Analiz", icon: "target",
     name: "Kökü bul", hint: "Arıza nerede başladı?", help: "Hata nereden başladı?",
     next: { path: "basari", text: "Başarı sayılarına bak" } },
-  { path: "basari", step: 5, label: "Başarı ve Karşılaştırma", short: "Başarı", icon: "bars",
+  { path: "basari", step: 5, label: "Başarı Karşılaştırması", short: "Başarı", icon: "bars",
     name: "Sonucu ölç", hint: "Ne kadar doğru buldu?", help: "RootLens ne kadar doğru buldu?",
-    next: { path: "deney/yeni", text: "Yeni deney" } },
+    next: { path: "deney", text: "Yeni deney" } },
 ];
 
 const legacy = {

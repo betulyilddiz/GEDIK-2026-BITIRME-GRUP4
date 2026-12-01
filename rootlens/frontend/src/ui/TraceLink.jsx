@@ -14,20 +14,22 @@ function TraceView({ id }) {
   if (state.error) {
     return (
       <div className="stack">
-        <p className="plain-sentence">{state.error.status === 404 ? "Bu iz artık Jaeger'da yok. Jaeger izleri yalnız bellekte tutar, yeni izler gelince eskilerini siler." : state.error.message}</p>
+        <p className="plain-sentence">{state.error.status === 404 ? "Bu iz artık Jaeger'da yok ve RootLens da saklamamış. Jaeger izleri yalnız bellekte tutar, yeni izler gelince eskilerini siler; RootLens yeni deneylerde izleri saklıyor." : state.error.message}</p>
         <p className="faint num">İz no: {id}</p>
       </div>
     );
   }
-  return <Waterfall trace={state.trace} />;
+  if (state.trace.found === false) return <div className="stack"><p className="plain-sentence">{state.trace.message}</p><p className="faint num">İz no: {id}</p></div>;
+  return <>{state.trace.source === "saved" && <p className="faint">Jaeger bu izi silmiş; RootLens’in deney sırasında sakladığı kopya gösteriliyor.</p>}<Waterfall trace={state.trace} /></>;
 }
 
-/** A trace number that opens the real trace inside RootLens; if Jaeger has already dropped it, it says so instead of a dead page. */
-export default function TraceLink({ id, children }) {
+/** Opens the real trace in the side panel; if neither Jaeger nor RootLens still has it, the panel says so instead of a dead page. */
+export function useOpenTrace() {
   const { openModal } = useModal();
-  return (
-    <button type="button" className="link-btn" onClick={() => openModal({ title: `İz ${id.slice(0, 8)}`, icon: "route", wide: true, content: <TraceView id={id} /> })}>
-      {children || id}
-    </button>
-  );
+  return (id) => openModal({ title: `Çağrı izi ${id.slice(0, 8)}`, icon: "route", side: true, content: <TraceView id={id} /> });
+}
+
+export default function TraceLink({ id, children }) {
+  const open = useOpenTrace();
+  return <button type="button" className="link-btn" onClick={() => open(id)}>{children || id}</button>;
 }

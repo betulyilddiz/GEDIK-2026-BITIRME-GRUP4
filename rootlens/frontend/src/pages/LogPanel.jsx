@@ -1,11 +1,12 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { formatDateSec, formatTime, integer } from "../lib/format";
 import Icon from "../ui/Icon";
 import { explainLog, friendlyLevel } from "../lib/plain";
+import { useModal } from "../ui/Modal";
 import { Detail } from "./LogExplorer";
 
-const FIRST = 8;
+const FIRST = 5;
 const MORE = 50;
 const MAX = 200;
 
@@ -16,9 +17,9 @@ const MAX = 200;
 export default function LogPanel({ title, hint, tone, service, range, fallback, onlyProblems, empty, missing }) {
   const [limit, setLimit] = useState(FIRST);
   const [state, setState] = useState({ loading: true });
-  const [open, setOpen] = useState(null);
+  const { openModal } = useModal();
   const signature = JSON.stringify([service, range, fallback, onlyProblems, !!missing]);
-  useEffect(() => { setLimit(FIRST); setOpen(null); }, [signature]);
+  useEffect(() => { setLimit(FIRST); }, [signature]);
 
   useEffect(() => {
     if (!service) return undefined;
@@ -66,19 +67,16 @@ export default function LogPanel({ title, hint, tone, service, range, fallback, 
         <ul className="loglines">
           {data.items.map((item, index) => {
             const key = (item.id || "") + index;
-            const expanded = open === key;
             return (
-              <Fragment key={key}>
-                <li>
-                  <button type="button" className={`logline logline--${item.level}${expanded ? " is-open" : ""}`} onClick={() => setOpen(expanded ? null : key)} aria-expanded={expanded}>
+              <li key={key}>
+                  <button type="button" className={`logline logline--${item.level}`}
+                    onClick={() => openModal({ title: `${item.service} · ${formatTime(item.time)}`, icon: "doc", side: true, content: <Detail item={item} /> })}>
                     <span className="logline__time num">{stamp(item.time)}</span>
                     <span className={`lvl lvl--${item.level}`}>{friendlyLevel[item.level]}</span>
                     <span className="logline__body">{item.body || <span className="faint">(mesaj yok)</span>}{explainLog(item.body).original && <small className="logline__orig">{explainLog(item.body).text}</small>}</span>
                     <Icon name="chevron-right" size={14} className="logline__chev" />
                   </button>
-                </li>
-                {expanded && <li className="logline__detail"><Detail item={item} /></li>}
-              </Fragment>
+              </li>
             );
           })}
         </ul>

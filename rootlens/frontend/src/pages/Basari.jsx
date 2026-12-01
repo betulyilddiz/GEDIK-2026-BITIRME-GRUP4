@@ -1,5 +1,5 @@
 import { useReport, useSources } from "../hooks/usePooled";
-import { duration, integer, percent, formatDate } from "../lib/format";
+import { duration, integer, number, percent, formatDate } from "../lib/format";
 import { PRIMARY_MODEL, conditionRank, conditionTitle, matrixColumns, methods } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { useModal } from "../ui/Modal";
@@ -113,35 +113,42 @@ export default function Basari({ go }) {
     <>
       {head}
 
-      <section className="hero" aria-label="Özet">
-        <span className="label">En başarılı yapay zekâ modeli</span>
-        <h2 className="hero__title">{methods[best]}</h2>
-        <p className="plain-sentence">
-          Gerçek arızaları yakalama oranı: <b>{percent(measures[1].value(bestRow))}</b> ({bestRow.tp} / {bestRow.tp + bestRow.fn}).
-          Arıza yokken boşuna alarm oranı: <b>{percent(measures[3].value(bestRow))}</b> ({bestRow.fp} / {bestRow.fp + bestRow.tn}).
-        </p>
+      <section className="cards4" aria-label="Özet">
+        <div className="card-stat">
+          <span className="label">En başarılı model</span>
+          <strong>{methods[best]}</strong>
+          <small>Ölçüt: en yüksek denge puanı (F1)</small>
+        </div>
+        <button type="button" className="card-stat card-btn" onClick={() => open(measures[1], "Hepsi", best)}>
+          <span className="label">Arızayı yakalama</span>
+          <strong className="num">{percent(measures[1].value(bestRow))}</strong>
+          <small className="num">{bestRow.tp} / {bestRow.tp + bestRow.fn} arıza dakikası</small>
+        </button>
+        <button type="button" className="card-stat card-btn" onClick={() => open(measures[3], "Hepsi", best)}>
+          <span className="label">Boşuna alarm</span>
+          <strong className="num">{percent(measures[3].value(bestRow))}</strong>
+          <small className="num">{bestRow.fp} / {bestRow.fp + bestRow.tn} sağlıklı dakika</small>
+        </button>
         {rootBest && rootBest.top1 != null && (
-          <p className="plain-sentence">Kök nedeni doğru bulma oranı: ilk tahminde <b>{percent(rootBest.top1)}</b>, ilk üç tahminde <b>{percent(rootBest.top3)}</b> ({rootCount} arıza dakikası).</p>
+          <div className="card-stat">
+            <span className="label">Kök neden: ilk tahmin</span>
+            <strong className="num">{percent(rootBest.top1)}</strong>
+            <small className="num">İlk 3 tahminde {percent(rootBest.top3)}</small>
+          </div>
         )}
         {gain && (
-          <p className="plain-sentence">
-            {gain.better
-              ? `Birleşik veri katkı sağladı. Denge puanı (F1): en iyi tek veri (${gain.name}) ${percent(gain.single)}, metrik + log + trace birlikte ${percent(gain.fused)}.`
-              : `Birleşik veri katkı sağlamadı. Denge puanı (F1): en iyi tek veri (${gain.name}) ${percent(gain.single)}, metrik + log + trace birlikte ${percent(gain.fused)}.`}
-          </p>
-        )}
-        {thresholdRow && (
-          <p className="faint">Yapay zekâsız eşik kuralı: yakalama {percent(measures[1].value(thresholdRow))}, boşuna alarm {percent(measures[3].value(thresholdRow))}.</p>
-        )}
-        {best !== PRIMARY_MODEL && PRIMARY_ROW && (
-          <p className="faint">Ana model {methods[PRIMARY_MODEL]}: yakalama {percent(measures[1].value(PRIMARY_ROW))}, boşuna alarm {percent(measures[3].value(PRIMARY_ROW))}.</p>
+          <div className="card-stat">
+            <span className="label">Birleşik veri katkısı</span>
+            <strong className={"num " + (gain.better ? "num--ok" : "num--warn")}>{gain.better ? "+" : ""}{number(Math.round((gain.fused - gain.single) * 1000) / 10)} puan</strong>
+            <small>Denge puanı: birlikte {percent(gain.fused)}, en iyi tek veri ({gain.name}) {percent(gain.single)}</small>
+          </div>
         )}
       </section>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Yapay zekâ modelleri</h2><span className="faint">Yakalama: yüksek iyi · Boşuna alarm: düşük iyi</span></header>
+        <header className="panel-plain__head"><h2>Model karşılaştırması</h2></header>
         <div className="table-wrap"><table className="table compare">
-          <thead><tr><th>Model</th><th>Arızayı yakaladı</th><th>Boşuna alarm</th><th>Kök nedeni ilk tahminde buldu</th></tr></thead>
+          <thead><tr><th>Model</th><th>Arızayı yakalama</th><th>Boşuna alarm</th><th>Kök neden ilk tahmin</th><th>Kök neden ilk 3</th></tr></thead>
           <tbody>{modelKeys.map((key) => {
             const r = sources.data.rows[key]?.Hepsi;
             if (!r) return null;
@@ -152,6 +159,7 @@ export default function Basari({ go }) {
                 <td><button type="button" className="cell-btn" onClick={() => open(measures[1], "Hepsi", key)}><Pct value={measures[1].value(r)} best={key === best} /></button></td>
                 <td><button type="button" className="cell-btn" onClick={() => open(measures[3], "Hepsi", key)}><Pct value={measures[3].value(r)} invert /></button></td>
                 <td>{root && root.top1 != null ? <Pct value={root.top1} best={key === best} /> : <span className="faint">—</span>}</td>
+                <td>{root && root.top3 != null ? <Pct value={root.top3} /> : <span className="faint">—</span>}</td>
               </tr>
             );
           })}</tbody>
@@ -159,7 +167,7 @@ export default function Basari({ go }) {
       </section>
 
       <details className="panel-plain fold">
-        <summary><h2>Ayrıntılar: Precision, Recall, F1, Accuracy ve gerçek sayılar</h2></summary>
+        <summary><h2>Hesaplamalar</h2></summary>
         
         <div className="confusion-wrap">
           <table className="confusion">
@@ -184,7 +192,7 @@ export default function Basari({ go }) {
       </details>
 
       <section className="panel-plain">
-        <header className="panel-plain__head"><h2>Hangi veri daha iyi? <small className="faint">({methods[PRIMARY_MODEL]})</small></h2></header>
+        <header className="panel-plain__head"><h2>Veri kaynağı karşılaştırması <small className="faint">({methods[PRIMARY_MODEL]})</small></h2></header>
         <SourceTable list={[measures[1], measures[3]]} />
         <details className="fold">
           <summary>Tüm ölçüler</summary>

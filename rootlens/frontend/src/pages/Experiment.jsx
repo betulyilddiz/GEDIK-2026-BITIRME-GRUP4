@@ -15,27 +15,67 @@ import { useModal } from "../ui/Modal";
 
 const IGNORED_FLAGS = ["loadGeneratorFloodHomepage", "emitRawPii"];
 
-/** Choose a service and a fault, press one button. Everything else happens on its own. */
-export default function Experiment({ go }) {
+const tabsDef = [["yeni", "Yeni deney"], ["calisan", "Çalışan deney"], ["gecmis", "Geçmiş deneyler"], ["kuyruk", "Otomatik kuyruk"]];
+
+/** Four separate places: start one, watch the running one, look back, or let the queue run them. */
+export default function Experiment({ go, tab }) {
   const { liveRun, liveEntry, finishedRun, issue } = useStudy();
+  const current = tabsDef.some(([key]) => key === tab) ? tab : liveEntry ? "calisan" : "yeni";
   const expired = !!liveRun?.integrity?.expired;
-  let view;
-  if (liveEntry && !liveRun) view = <Card><p className="muted">Açık deney yükleniyor…</p></Card>;
-  else if (liveRun && expired) view = <Expired run={liveRun} />;
-  else if (liveRun) view = <Running run={liveRun} />;
-  else if (finishedRun?.phase === "complete") view = <Finished run={finishedRun} go={go} />;
-  else view = <Setup stopped={finishedRun?.phase === "cancelled"} />;
+  let body;
+  if (current === "yeni") {
+    body = liveEntry
+      ? <div className="empty-state"><p>Şu anda çalışan bir deney var. Yeni deney, çalışan bitince başlatılabilir.</p><Button variant="primary" onClick={() => go("deney/calisan")}>Çalışan deneye git</Button></div>
+      : <Setup stopped={finishedRun?.phase === "cancelled"} />;
+  } else if (current === "calisan") {
+    if (liveEntry && !liveRun) body = <p className="faint">Çalışan deney yükleniyor…</p>;
+    else if (liveRun && expired) body = <Expired run={liveRun} />;
+    else if (liveRun) body = <Running run={liveRun} />;
+    else if (finishedRun?.phase === "complete") body = <Finished run={finishedRun} go={go} />;
+    else body = <div className="empty-state"><p>Çalışan deney yok.</p><Button variant="primary" onClick={() => go("deney/yeni")}>Yeni deney</Button></div>;
+  } else if (current === "gecmis") {
+    body = <History go={go} />;
+  } else {
+    body = <QueuePanel />;
+  }
   return (
     <>
-      <PageHead title="Yeni deney" text="Bir servisi bozalım, RootLens bulabilecek mi görelim." />
+      <h1 className="page-title">Deney Laboratuvarı</h1>
       {issue && <Banner tone="bad">{issue}</Banner>}
-      {view}
-      <details className="fold">
-        <summary>Otomatik deney kuyruğu ve geçmiş deneyler</summary>
-        <QueuePanel />
-        <button type="button" className="link-btn" onClick={() => go("deney")}>Geçmiş deneyleri aç →</button>
-      </details>
+      <nav className="lab-tabs" role="tablist" aria-label="Deney">
+        {tabsDef.map(([key, label]) => (
+          <button type="button" role="tab" key={key} aria-selected={current === key} onClick={() => go("deney/" + key)}>{label}{key === "calisan" && liveEntry ? " ●" : ""}</button>
+        ))}
+      </nav>
+      {body}
     </>
+  );
+}
+
+/** Every finished experiment, newest first. Its records live on the service page; this only points there. */
+function History({ go }) {
+  const { runs } = useStudy();
+  const [shown, setShown] = useState(15);
+  const list = (runs || []).filter((r) => r.phase === "complete" || (r.phase === "cancelled" && r.started_at));
+  if (!list.length) return <div className="empty-state"><p>Henüz deney yok.</p></div>;
+  return (
+    <div className="stack">
+      <div className="table-wrap"><table className="table">
+        <thead><tr><th>Deney</th><th>Başlangıç</th><th>Durum</th><th /></tr></thead>
+        <tbody>{list.slice(0, shown).map((r) => (
+          <tr key={r.id}>
+            <th scope="row">{runLabel(r, true)}</th>
+            <td className="num">{formatDate(r.started_at)}</td>
+            <td>{r.phase === "complete" ? "Tamamlandı" : "Durduruldu"}</td>
+            <td className="row-actions">
+              {r.service !== "normal" && <button type="button" className="btn btn--sm" onClick={() => go(`servis?servis=${r.service}&deney=${r.id}`)}>Kayıtlar</button>}
+              {r.phase === "complete" && <button type="button" className="btn btn--sm" onClick={() => go("analiz/" + r.id)}>Analiz</button>}
+            </td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+      {list.length > shown && <button type="button" className="link-btn" onClick={() => setShown(shown + 15)}>Daha fazla ({shown} / {list.length})</button>}
+    </div>
   );
 }
 
@@ -58,9 +98,6 @@ function ChoiceList({ label, items, value, onPick, disabled }) {
 function Setup({ stopped }) {
   const s = useStudy();
   const { service, variant } = s.form;
-  const preset = presets[service];
-  const types = faultTypes[service] || [];
-  const type = types.find((item) => item.variants.some(([key]) => key === variant)) || types[0];
   const [problem, setProblem] = useState("");
   const [working, setWorking] = useState(false);
   useEffect(() => {
@@ -86,35 +123,30 @@ function Setup({ stopped }) {
     } finally { setWorking(false); }
   }
 
+  const variants = Object.entries(presets[service]?.variants || {});
   return (
     <>
       {stopped && <Banner tone="mid">Son deney durduruldu. Yeni bir deney başlatabilirsin.</Banner>}
-      <Card title="1. Hangi parçaya test hatası verelim?" icon="target">
-        <ChoiceList label="Parça" value={service} disabled={working || s.busy} onPick={s.setService}
-          items={Object.entries(services).map(([key, label]) => ({ key, label, note: "" }))} />
-      </Card>
-
-      {service !== "normal" && (
-        <Card title="2. Nasıl bir hata olsun?" icon="bolt">
-          <ChoiceList label="Hata türü" value={type?.key} disabled={working || s.busy} onPick={(key) => s.setVariant(types.find((item) => item.key === key).variants[0][0])}
-            items={types.map((item) => ({ key: item.key, label: item.label, note: item.note || "" }))} />
-          {type && type.variants.length > 1 && (
-            <>
-              <p className="label">Ne kadar şiddetli?</p>
-              <ChoiceList label="Şiddet" value={variant} disabled={working || s.busy} onPick={s.setVariant}
-                items={type.variants.map(([key, label]) => ({ key, label, note: "" }))} />
-            </>
-          )}
-          <FaultExplainer service={service} variant={variant} compact />
-        </Card>
-      )}
-
-      {problem && <Banner tone="bad">{problem}</Banner>}
-      <div className="start-row">
-        <Button variant="primary" size="lg" icon="play" disabled={working || s.busy || !!s.liveEntry} onClick={begin}>
-          {working || s.busy ? "Hazırlanıyor…" : "Deneyi başlat"}
-        </Button>
-        
+      <div className="steps3">
+        <section className="step-col">
+          <h2><span>1</span>Servis</h2>
+          <ChoiceList label="Servis" value={service} disabled={working || s.busy} onPick={s.setService}
+            items={Object.entries(services).map(([key, label]) => ({ key, label: key === "normal" ? "Arıza yok (kontrol)" : label }))} />
+        </section>
+        <section className="step-col">
+          <h2><span>2</span>Arıza</h2>
+          {service === "normal"
+            ? <p className="faint">Arıza uygulanmaz; boşuna alarm oranı ölçülür.</p>
+            : <ChoiceList label="Arıza" value={variant} disabled={working || s.busy} onPick={s.setVariant} items={variants.map(([key, label]) => ({ key, label }))} />}
+        </section>
+        <section className="step-col">
+          <h2><span>3</span>Başlat</h2>
+          {service !== "normal" && <FaultExplainer service={service} variant={variant} compact />}
+          {problem && <Banner tone="bad">{problem}</Banner>}
+          <Button variant="primary" size="lg" icon="play" disabled={working || s.busy || !!s.liveEntry} onClick={begin}>
+            {working || s.busy ? "Hazırlanıyor…" : "Deneyi başlat"}
+          </Button>
+        </section>
       </div>
     </>
   );

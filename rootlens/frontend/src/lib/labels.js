@@ -15,10 +15,10 @@ export const serviceIcons = { payment: "card", cart: "cart", ad: "megaphone", sh
 export const presets = {
   payment: {
     variants: {
-      "25%": "4 ödemeden 1'i reddedilir", "50%": "Ödemelerin yarısı reddedilir", "100%": "Hiçbir ödeme yapılamaz",
-      latency: "Ödeme çok yavaşlar (elle)", unreachable: "Ödeme servisi çöker",
+      "25%": "%25 ödeme hatası", "50%": "%50 ödeme hatası", "100%": "%100 ödeme hatası",
+      latency: "Ödeme gecikmesi (500 ms, elle)", unreachable: "Ödeme servisi erişilemez",
     },
-    short: { "25%": "4'te 1 reddedilir", "50%": "Yarısı reddedilir", "100%": "Hiçbiri geçmez", latency: "Çok yavaşlar", unreachable: "Servis çöker" },
+    short: { "25%": "%25 ödeme hatası", "50%": "%50 ödeme hatası", "100%": "%100 ödeme hatası", latency: "Ödeme gecikmesi", unreachable: "Ödeme erişilemez" },
     default: "25%",
     note: "Ödeme çağrıları başarısız olur veya yavaşlar; sipariş akışına etkisi izlenir. Yavaşlatma ODEME-YAVASLAT.cmd ile elle uygulanır.",
   },
@@ -29,20 +29,20 @@ export const presets = {
     note: "Arıza açmadan aynı ölçüm yapılır. Tüm servisler normal kabul edilir; modellerin boşuna alarm verip vermediği ölçülür.",
   },
   cart: {
-    variants: { "25%": "Sepet boşaltma 4'te 1 başarısız", "50%": "Sepet boşaltmanın yarısı başarısız", "100%": "Sepet hiç boşaltılamaz" },
-    short: { "25%": "4'te 1 başarısız", "50%": "Yarısı başarısız", "100%": "Hiç boşaltılamaz" },
+    variants: { "25%": "%25 sepet boşaltma hatası", "50%": "%50 sepet boşaltma hatası", "100%": "%100 sepet boşaltma hatası" },
+    short: { "25%": "%25 sepet hatası", "50%": "%50 sepet hatası", "100%": "%100 sepet hatası" },
     default: "100%",
     note: "Yalnız sepeti boşaltma işlemi etkilenir; görüntüleme ve ürün ekleme etkilenmez.",
   },
   ad: {
-    variants: { on: "Reklam arada hata verir (~%10)", highcpu: "Reklam servisi aşırı yüklenir (CPU)" },
-    short: { on: "Arada hata verir", highcpu: "Aşırı yüklenir" },
+    variants: { on: "Reklam hatası (yaklaşık %10)", highcpu: "Reklam yüksek CPU yükü" },
+    short: { on: "Reklam hatası (~%10)", highcpu: "Reklam yüksek CPU" },
     default: "on",
     note: "Rastlantısal hata: çağrı başına ~%10 olasılık, her dakikada garanti yok. Yüksek CPU: reklam servisi yavaşlar (kaynak darboğazı).",
   },
   shipping: {
-    variants: { "5sec": "Kargo 5 saniye gecikir", "10sec": "Kargo 10 saniye gecikir" },
-    short: { "5sec": "5 sn gecikir", "10sec": "10 sn gecikir" },
+    variants: { "5sec": "Kargo gecikmesi (5 sn)", "10sec": "Kargo gecikmesi (10 sn)" },
+    short: { "5sec": "Kargo gecikmesi 5 sn", "10sec": "Kargo gecikmesi 10 sn" },
     default: "5sec",
     note: "Yalnız ABD dışı gönderimler yavaşlar. Bu trafik yoksa etki gözlenmez.",
   },
@@ -146,13 +146,14 @@ export function runLabel(item, short = false) {
   const variant = item.fault_variant ?? item.configuration?.fault_variant;
   const load = item.load_profile ?? item.configuration?.load_profile;
   const text = variantLabel(item.service, variant, short);
-  return `${services[item.service] || serviceName(item.service)}${text && item.service !== "normal" ? " · " + text : ""}${load === "high" ? " · yüksek yük" : ""}`;
+  // The fault names already contain the service ("%100 ödeme hatası"), so the service is not repeated.
+  return `${text && item.service !== "normal" ? text : services[item.service] || serviceName(item.service)}${load === "high" ? " · yüksek yük" : ""}`;
 }
 
 export function conditionTitle(condition, short = false) {
   const [service, variant, load] = condition.split(" / ");
   const text = variantLabel(service, variant, short);
-  return `${services[service] || service}${service !== "normal" && text ? " · " + text : ""}${load === "high" ? " · yüksek yük" : ""}`;
+  return `${service !== "normal" && text ? text : services[service] || service}${load === "high" ? " · yüksek yük" : ""}`;
 }
 
 /** Display order of the scenario rows in comparisons. */

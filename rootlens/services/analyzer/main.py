@@ -806,11 +806,13 @@ async def telemetry_trace(trace_id: str):
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(502, f"Jaeger'a ulaşılamadı: {error}") from error
     if trace is not None:
-        return {**trace, "source": "jaeger"}
+        return {**trace, "found": True, "source": "jaeger"}
     saved = study.saved_trace(trace_id.lower())
     if saved is not None:
-        return {**saved, "source": "saved"}
-    raise HTTPException(404, "Bu iz Jaeger'da artık yok ve RootLens da saklamamış. Jaeger izleri yalnız bellekte tutar ve eski izleri siler; RootLens bu sürümden sonraki deneylerde izleri saklar.")
+        return {**saved, "found": True, "source": "saved"}
+    # A trace that is gone is an ordinary answer, not an error: 200 with found=false.
+    return {"found": False, "trace_id": trace_id.lower(),
+            "message": "Bu iz Jaeger'da artık yok ve RootLens da saklamamış. Jaeger izleri yalnız bellekte tutar ve eski izleri siler; RootLens yeni deneylerde izleri saklıyor."}
 
 
 @app.get("/telemetry/service/{service}/traces")

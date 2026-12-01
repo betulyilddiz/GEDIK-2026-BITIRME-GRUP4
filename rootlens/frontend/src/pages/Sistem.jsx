@@ -4,13 +4,15 @@ import DependencyMap from "../charts/DependencyMap";
 import { formatTime, integer } from "../lib/format";
 import { runLabel } from "../lib/labels";
 import { serviceCards } from "../lib/plain";
+import Icon from "../ui/Icon";
+import { serviceIcons } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { useModal } from "../ui/Modal";
 import { Detail } from "./LogExplorer";
 
 const nameOf = Object.fromEntries(serviceCards.map((card) => [card.key, card.name]));
 const order = Object.fromEntries(serviceCards.map((card, index) => [card.key, index]));
-const stateTone = (state) => (state === "normal" ? "ok" : state === "hata var" ? "bad" : "none");
+const stateTone = (state) => (state === "normal" ? "ok" : state === "hata var" ? "bad" : "warn");
 const stateWord = (state) => (state === "normal" ? "Sağlıklı" : state === "hata var" ? "Sorunlu" : "Veri yok");
 
 function ErrorDetail({ item, runs }) {
@@ -61,32 +63,43 @@ export default function Sistem({ go }) {
   if (!data) return <><h1 className="page-title">Genel Bakış</h1><p className="faint">{state.error ? state.error.message : "Canlı veri okunuyor…"}</p></>;
 
   const count = (name) => data.services.filter((s) => s.state === name).length;
-  const faultsOf = (name) => Object.values(faults[name]?.variants || {});
+  const injectable = ["payment", "cart", "shipping", "ad"];
+  const byName = Object.fromEntries(data.services.map((s) => [s.name, s]));
+  const others = rows.filter((s) => !injectable.includes(s.name));
 
   return (
     <>
       <h1 className="page-title">Genel Bakış</h1>
-      <p className="faint">RootLens, servislerin bozulduğunu fark eder ve bozulmanın nereden başladığını bulur.</p>
 
       <section className="kpi-row" aria-label="Özet">
         <div className="kpi"><span className="label">Toplam servis</span><strong className="num">{data.service_count}</strong></div>
-        <div className="kpi"><span className="label">Sağlıklı</span><strong className="num">{count("normal")}</strong></div>
-        <div className="kpi"><span className="label">Sorunlu</span><strong className="num">{count("hata var")}</strong></div>
-        <div className="kpi"><span className="label">Veri alınamayan</span><strong className="num">{count("veri yok")}</strong></div>
+        <div className="kpi"><span className="label">Sağlıklı</span><strong className="num num--ok">{count("normal")}</strong></div>
+        <div className="kpi"><span className="label">Sorunlu</span><strong className="num num--bad">{count("hata var")}</strong></div>
+        <div className="kpi"><span className="label">Veri alınamayan</span><strong className="num num--warn">{count("veri yok")}</strong></div>
       </section>
 
-      <section className="panel-plain">
-        <div className="table-wrap"><table className="table sys-table">
-          <thead><tr><th>Servis</th><th>Durum</th><th>Uygulanabilir arızalar</th><th /></tr></thead>
-          <tbody>{rows.map((s) => (
-            <tr key={s.name}>
-              <th scope="row">{nameOf[s.name] || s.name}{liveEntry?.service === s.name && <small>deneniyor</small>}</th>
-              <td><span className={"state-word state-word--" + stateTone(s.state)}>{stateWord(s.state)}{s.state === "hata var" && s.error_rate != null ? ` · %${Math.round(s.error_rate * 1000) / 10} hata` : ""}</span></td>
-              <td className="faint">{faultsOf(s.name).join(", ") || "—"}</td>
-              <td><button type="button" className="btn btn--sm" onClick={() => go("servis?servis=" + s.name)}>İncele</button></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+      <h2 className="section-title">Arıza uygulanabilen servisler</h2>
+      <section className="svc-cards" aria-label="Arıza uygulanabilen servisler">
+        {injectable.filter((name) => byName[name]).map((name) => {
+          const s = byName[name];
+          const kinds = Object.keys(faults[name]?.variants || {}).length;
+          return (
+            <button type="button" key={name} className="svc-card" onClick={() => go("servis?servis=" + name)}>
+              <span className="svc-card__top"><Icon name={serviceIcons[name] || "layers"} size={22} /><span className="svc-card__name">{nameOf[name] || name}</span></span>
+              <span className={"status status--" + stateTone(s.state)}>{stateWord(s.state)}{s.state === "hata var" && s.error_rate != null ? ` · %${Math.round(s.error_rate * 1000) / 10}` : ""}</span>
+              <span className="svc-card__foot"><span>{kinds ? `${kinds} arıza türü` : ""}{liveEntry?.service === name ? " · deneniyor" : ""}</span><span>İncele →</span></span>
+            </button>
+          );
+        })}
+      </section>
+
+      <h2 className="section-title">Diğer servisler</h2>
+      <section className="chips" aria-label="Diğer servisler">
+        {others.map((s) => (
+          <button type="button" key={s.name} className="chip-btn" onClick={() => go("servis?servis=" + s.name)}>
+            <span className={"status status--" + stateTone(s.state)}>{nameOf[s.name] || s.name}</span>
+          </button>
+        ))}
       </section>
 
       <details className="fold" onToggle={(event) => event.currentTarget.open && setShowMap(true)}>
@@ -104,7 +117,7 @@ export default function Sistem({ go }) {
             <thead><tr><th>Saat</th><th>Servis</th><th>Mesaj</th></tr></thead>
             <tbody>{errors.slice(0, 8).map((item, index) => (
               <tr key={(item.id || "") + index} className="is-click" tabIndex={0}
-                onClick={() => openModal({ title: `${nameOf[item.service] || item.service} · hata kaydı`, icon: "doc", wide: true, content: <ErrorDetail item={item} runs={runs} /> })}>
+                onClick={() => openModal({ title: `${nameOf[item.service] || item.service} · hata kaydı`, icon: "doc", side: true, content: <ErrorDetail item={item} runs={runs} /> })}>
                 <td className="num time-cell">{formatTime(item.time)}</td><th scope="row">{nameOf[item.service] || item.service}</th><td>{item.body}</td>
               </tr>
             ))}</tbody>

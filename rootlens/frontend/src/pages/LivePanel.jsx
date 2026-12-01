@@ -63,7 +63,7 @@ export function Waterfall({ trace }) {
   const failing = trace.spans.find((span) => span.span_id === trace.failing_span);
   return (
     <div className="waterfall">
-      <p className="plain-sentence">{failing ? `Bu yolculukta ilk hata ${failing.service} servisinde görüldü. ` : "Bu yolculuk hatasız tamamlandı. "}En uzun süren son adım: {slowest.service} · {slowest.operation} ({time(slowest.duration_ms)}).</p>
+      <p className="plain-sentence">{failing ? `Bu çağrı izinde ilk hata ${failing.service} servisinde görüldü. ` : "Bu çağrı izi hatasız tamamlandı. "}En uzun süren son adım: {slowest.service} · {slowest.operation} ({time(slowest.duration_ms)}).</p>
       <p className="faint num">{trace.span_count} adım · toplam {time(trace.duration_ms)} · iz no {trace.trace_id}</p>
       {trace.spans.map((span) => (
         <div key={span.span_id} className={"waterfall__row" + (span.failed ? " is-failed" : "") + (span === slowest ? " is-slow" : "")} style={{ paddingLeft: span.depth * 14 }}>
@@ -85,16 +85,16 @@ export function LiveTraces({ service, initialFailed = false }) {
   const state = useLoad(() => api.serviceTraces(service, { minutes: 15, limit: 15, only_failed: onlyFailed }), [service, onlyFailed]);
   return (
     <div>
-      <label className="check"><input type="checkbox" checked={onlyFailed} onChange={(event) => setOnlyFailed(event.target.checked)} /> Yalnız hatalı yolculuklar</label>
+      <label className="check"><input type="checkbox" checked={onlyFailed} onChange={(event) => setOnlyFailed(event.target.checked)} /> Yalnız hatalı çağrı izleri</label>
       {state.error && <p className="faint">{state.error.message}</p>}
       {!state.data && !state.error && <p className="faint">Okunuyor…</p>}
       {state.data && !state.data.traces.length && <p className="faint">Son 15 dakikada iz yok.</p>}
       {state.data && state.data.traces.length > 0 && (
         <div className="table-wrap"><table className="table">
-          <thead><tr><th>Yolculuk</th><th className="num">Adım</th><th className="num">Süre</th><th>Sonuç</th><th>Geçtiği servisler</th></tr></thead>
+          <thead><tr><th>Çağrı izi</th><th className="num">Adım</th><th className="num">Süre</th><th>Sonuç</th><th>Geçtiği servisler</th></tr></thead>
           <tbody>{state.data.traces.map((trace) => (
             <tr key={trace.trace_id} className="is-click" tabIndex={0}
-              onClick={() => openModal({ title: `İz ${trace.trace_id.slice(0, 8)}`, icon: "route", wide: true, content: <Waterfall trace={trace} /> })}>
+              onClick={() => openModal({ title: `Çağrı izi ${trace.trace_id.slice(0, 8)}`, icon: "route", side: true, content: <Waterfall trace={trace} /> })}>
               <th scope="row" className="num">{trace.trace_id.slice(0, 8)}</th>
               <td className="num">{trace.span_count}</td><td className="num">{time(trace.duration_ms)}</td>
               <td className={trace.failed ? "is-bad" : ""}>{trace.failed ? "hatalı" : "başarılı"}</td>

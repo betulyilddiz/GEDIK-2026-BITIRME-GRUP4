@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { useHashRoute } from "./hooks/useHashRoute";
-import { services } from "./lib/labels";
+import { runLabel } from "./lib/labels";
 import { StudyProvider, useStudy } from "./state/StudyContext";
 import { Banner } from "./ui";
 import Icon from "./ui/Icon";
 import { sections, sectionOf, isMainPage } from "./lib/nav";
-import { Breadcrumb, NextStep, QuickSearch } from "./ui/Wayfinding";
+import { Breadcrumb, QuickSearch } from "./ui/Wayfinding";
 import { ModalProvider, useModal } from "./ui/Modal";
 import Compare from "./pages/Compare";
 import Analiz from "./pages/Analiz";
@@ -15,7 +15,6 @@ import Sistem from "./pages/Sistem";
 import LogExplorer from "./pages/LogExplorer";
 import CompareDetail from "./pages/CompareDetail";
 import Experiment from "./pages/Experiment";
-import Deneyler from "./pages/Deneyler";
 import Records from "./pages/Records";
 import Results from "./pages/Results";
 import ResultsDetail from "./pages/ResultsDetail";
@@ -49,8 +48,7 @@ function Shell() {
   else if (page === "karsilastirma" && parts[1] === "ayrinti") content = <CompareDetail go={go} />;
   else if (page === "karsilastirma") content = <Compare go={go} />;
   else if (page === "servisler") content = <Services go={go} />;
-  else if (page === "deney" && parts[1] === "yeni") content = <Experiment go={go} />;
-  else if (page === "deney") content = <Deneyler go={go} runId={parts[1]} />;
+  else if (page === "deney") content = <Experiment go={go} tab={parts[1]} />;
   else if (page === "loglar") content = <LogExplorer go={go} />;
   else if (page === "servis") content = <Home go={go} />;
   else if (page === "analiz") content = <Analiz go={go} runId={parts[1]} />;
@@ -78,14 +76,15 @@ function Shell() {
         <div className="main__inner">
           <div className="mobile-top"><Brand /><SourcePill /></div>
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
-          {live && !(page === "deney" && parts[1] === "yeni") && (
-            <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney/yeni")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
-              Test sürüyor: “{services[live.service] || live.service}” servisine bilerek hata veriliyor
+          {live && !(page === "deney" && parts[1] === "calisan") && (
+            <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney/calisan")}>Çalışan deney <Icon name="arrow-right" size={14} /></button>}>
+              {live.phase === "baseline" ? `Normal ölçüm sürüyor: ${runLabel(live, true)} (arıza henüz uygulanmadı)`
+                : live.phase === "ready" ? `Normal ölçüm bitti: ${runLabel(live, true)} için arıza bekleniyor`
+                : `Arıza uygulanıyor: ${runLabel(live, true)}`}
             </Banner>
           )}
-          <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>
+          <div className="topbar">{!isMainPage(page) ? <Breadcrumb parts={parts} go={go} /> : <span />}<QuickSearch go={go} /></div>
           <div className="page stack" key={hash || "/"}>{content}</div>
-          {isMainPage(page) && <NextStep page={page} go={go} />}
         </div>
       </main>
     </div>
