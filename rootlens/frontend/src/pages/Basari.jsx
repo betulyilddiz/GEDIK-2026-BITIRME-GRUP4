@@ -75,7 +75,7 @@ export default function Basari({ go }) {
 
   const SourceTable = ({ list, counts }) => (
     <div className="table-wrap"><table className="table compare">
-      <thead><tr><th>Veri</th>{list.map((m) => <th key={m.key}>{m.name}</th>)}</tr></thead>
+      <thead><tr><th>Veri</th>{list.map((m) => <th key={m.key}>{counts ? m.name : m.name.replace(/ \(.*\)/, "")}</th>)}</tr></thead>
       <tbody>{matrixColumns.map((column) => {
         const c = row[column.key];
         const best = matrixColumns.reduce((top, item) => ((measures[2].value(row[item.key]) ?? 0) > (measures[2].value(row[top.key]) ?? 0) ? item : top), matrixColumns[0]);
@@ -153,7 +153,7 @@ export default function Basari({ go }) {
         <section className="panel-plain">
           <header className="panel-plain__head"><h2>Kök neden bulma</h2></header>
           <div className="table-wrap"><table className="table compare">
-            <thead><tr><th>Arıza</th><th>İlk sırada</th><th>İlk 3'te</th><th className="num">Bulma süresi</th></tr></thead>
+            <thead><tr><th>Arıza</th><th>İlk tahmin doğru</th><th>İlk 3 tahminde doğru</th><th className="num">Bulma süresi</th></tr></thead>
             <tbody>{conditions.map(([cond, cohorts]) => {
               const m = cohorts.including_one_class_svm.methods[PRIMARY_MODEL] || {};
               return (

@@ -80,7 +80,7 @@ function Shell() {
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
           {live && !(page === "deney" && parts[1] === "yeni") && (
             <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney/yeni")}>Deneye dön <Icon name="arrow-right" size={14} /></button>}>
-              “{services[live.service] || live.service}” deneniyor
+              Test sürüyor: “{services[live.service] || live.service}” servisine bilerek hata veriliyor
             </Banner>
           )}
           <div className="topbar"><Breadcrumb parts={parts} go={go} /><QuickSearch go={go} /></div>

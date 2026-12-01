@@ -67,7 +67,9 @@ export default function Analiz({ go, runId }) {
   const { openModal } = useModal();
   const options = useMemo(() => (runs || []).filter((r) => r.phase === "complete" && r.service !== "normal"), [runs]);
   const [picked, setPicked] = useState(runId || "");
-  const chosen = options.find((r) => r.id === picked) || options[0] || null;
+  // Nobody picked a run yet: open the newest one that actually produced a ranking, so the first view is not empty.
+  const [auto, setAuto] = useState(0);
+  const chosen = options.find((r) => r.id === picked) || options[Math.min(auto, Math.max(0, options.length - 1))] || null;
   const [run, setRun] = useState(null);
   const [failed, setFailed] = useState(null);
 
@@ -91,6 +93,7 @@ export default function Analiz({ go, runId }) {
   );
   if (!options.length) return <>{head}<p className="faint">Önce bir deney çalıştır.</p><button type="button" className="btn btn--primary" onClick={() => go("deney")}>Deney</button></>;
   if (!run?.result) return <>{head}<p className="faint">Yükleniyor…</p></>;
+  if (!picked && auto < Math.min(options.length, 6) - 1 && answerFor(run, PRIMARY_MODEL, "").candidates.length === 0) { setTimeout(() => setAuto(auto + 1), 0); return <>{head}<p className="faint">Yükleniyor…</p></>; }
 
   const answer = answerFor(run, PRIMARY_MODEL, "");
   const bucket = answer.bucket;

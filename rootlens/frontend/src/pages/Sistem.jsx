@@ -59,6 +59,17 @@ export default function Sistem({ go }) {
     <>
       <h1 className="page-title">Genel Bakış</h1>
 
+      {(() => {
+        const bad = data.services.filter((s) => s.state !== "normal");
+        return (
+          <p className="plain-sentence" role="status">
+            {bad.length === 0
+              ? "Her şey yolunda: bütün servisler sağlıklı."
+              : `Sorunlu: ${bad.map((s) => `${nameOf[s.name] || s.name} (${s.state})`).join(", ")}.`}
+          </p>
+        );
+      })()}
+
       <section className="kpi-row" aria-label="Özet">
         <div className="kpi"><span className="label">Sağlıklı parça</span><strong className="num">{data.services.filter((s) => s.state === "normal").length} / {data.service_count}</strong></div>
         <div className="kpi"><span className="label">Kayıt (15 dk)</span><strong className="num">{integer(data.services.reduce((sum, s) => sum + (s.logs_15m || 0), 0))}</strong></div>

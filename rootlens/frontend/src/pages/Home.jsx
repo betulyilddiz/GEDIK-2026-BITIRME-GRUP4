@@ -37,10 +37,10 @@ export default function Home({ go }) {
   useEffect(() => {
     let alive = true;
     setValid({});
-    mine.slice(0, 8).forEach((item) => api.faultStats(item.id).then((d) => alive && setValid((current) => ({ ...current, [item.id]: d.effective !== false }))).catch(() => {}));
+    mine.slice(0, 8).forEach((item) => api.faultStats(item.id).then((d) => alive && setValid((current) => ({ ...current, [item.id]: d.effective === false ? 0 : d.failed > 0 ? 2 : 1 }))).catch(() => {}));
     return () => { alive = false; };
   }, [mine]);
-  const run = mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === true) || mine.find((item) => valid[item.id] !== false) || mine[0] || null;
+  const run = mine.find((item) => item.id === runId) || mine.find((item) => valid[item.id] === 2) || mine.find((item) => valid[item.id] === 1) || mine.find((item) => valid[item.id] !== 0) || mine[0] || null;
   useEffect(() => { setRunId(""); }, [service]);
   useEffect(() => {
     setDetail(null);
@@ -72,16 +72,16 @@ export default function Home({ go }) {
           <h1>{info.name}</h1>
           {mine.length > 1 && (
             <select value={run?.id || ""} onChange={(event) => setRunId(event.target.value)} aria-label="Deney">
-              {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === false ? " · hata görülmedi" : ""}</option>)}
+              {mine.map((item) => <option key={item.id} value={item.id}>{runLabel(item, true)} · {formatDate(item.started_at)}{valid[item.id] === 0 ? " · hata görülmedi" : ""}</option>)}
             </select>
           )}
         </header>
 
         {live && (
           <dl className="run-summary" aria-label="Şimdiki durum">
-            <div><dt>Durum</dt><dd className={live.state === "hata var" ? "is-bad" : ""}>{live.state}</dd></div>
-            <div><dt>Hata oranı</dt><dd className="num">{live.error_rate == null ? "—" : percent(live.error_rate)}</dd></div>
-            <div><dt>İstek/sn</dt><dd className="num">{live.requests_per_second == null ? "—" : number(live.requests_per_second)}</dd></div>
+            <div><dt>Şu an · durum</dt><dd className={live.state === "hata var" ? "is-bad" : ""}>{live.state}</dd></div>
+            <div><dt>Şu an · hata oranı</dt><dd className="num">{live.error_rate == null ? "—" : percent(live.error_rate)}</dd></div>
+            <div><dt>Şu an · istek/sn</dt><dd className="num">{live.requests_per_second == null ? "—" : number(live.requests_per_second)}</dd></div>
           </dl>
         )}
 
@@ -91,12 +91,12 @@ export default function Home({ go }) {
 
         {(kind === "metrics" || kind === "traces") && (
           <nav className="kind-tabs" aria-label="Zaman">
-            <button type="button" aria-pressed={when === "run"} onClick={() => setWhen("run")}>Deney</button>
-            <button type="button" aria-pressed={when === "now"} onClick={() => setWhen("now")}>Şimdi</button>
+            <button type="button" aria-pressed={when === "run"} onClick={() => setWhen("run")}>Test sırasında</button>
+            <button type="button" aria-pressed={when === "now"} onClick={() => setWhen("now")}>Şu an</button>
           </nav>
         )}
         {(kind === "logs" || kind === "traces") && when === "run" && (
-          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Yalnız hatalıları göster</label>
+          <label className="check"><input type="checkbox" checked={onlyBad} onChange={(event) => setOnlyBad(event.target.checked)} /> Bozuk tarafta yalnız hatalıları göster</label>
         )}
         {kind === "history" ? (
           mine.length ? (
@@ -122,7 +122,7 @@ export default function Home({ go }) {
             <SamplePanel title="Bozuk" source={source} runId={run?.id} service={service} group="fault" onlyProblems={onlyBad && kind === "traces"} empty={run ? "Kayıt yok." : never} />
           </div>
         )}
-        {run && valid[run.id] === false && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}
+        {run && valid[run.id] === 0 && <p className="plain-sentence">Bu denemede hata görülmedi.</p>}
         <div className="home-links">
           {run && <button type="button" className="link-btn" onClick={() => go("analiz/" + run.id)}>Bu deneyin analizi →</button>}
         </div>
