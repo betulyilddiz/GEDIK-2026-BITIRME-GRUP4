@@ -51,8 +51,33 @@ export default function Experiment({ go, tab }) {
       {(current === "gecmis" || current === "kuyruk") && (
         <button type="button" className="link-btn lab-back" onClick={() => go("deney")}>← {liveEntry ? "Çalışan deney" : "Yeni deney"}</button>
       )}
-      {body}
+      {current === "yeni" || current === "calisan"
+        ? <div className="lab-split"><div className="lab-split__main">{body}</div><RecentRuns go={go} /></div>
+        : body}
     </>
+  );
+}
+
+/** Right-hand column next to the form: the latest experiments, one click to their analysis. */
+function RecentRuns({ go }) {
+  const { runs } = useStudy();
+  const list = (runs || []).filter((r) => r.phase === "complete").slice(0, 8);
+  return (
+    <aside className="recent" aria-label="Geçmiş deneyler">
+      <h2>Geçmiş deneyler</h2>
+      {!list.length && <p className="faint">Henüz deney yok.</p>}
+      <ul>
+        {list.map((r) => (
+          <li key={r.id}>
+            <button type="button" onClick={() => go("analiz/" + r.id)}>
+              <b>{runLabel(r, true)}</b>
+              <small className="num">{formatDate(r.started_at)}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="link-btn" onClick={() => go("deney/gecmis")}>Tümünü gör →</button>
+    </aside>
   );
 }
 

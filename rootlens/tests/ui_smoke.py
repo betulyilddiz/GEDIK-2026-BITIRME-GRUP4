@@ -120,7 +120,7 @@ with sync_playwright() as p:
     # 3) Experiment lab: running/new form first; history and queue one click away in the side menu
     page.goto(UI + "/#/deney")
     page.wait_for_timeout(4000)
-    check("deney · geçmiş ve kuyruk sol menüden tek tıkla", page.locator(".nav__sub").count() == 2 and page.locator(".nav__item").count() == 4)
+    check("deney · geçmiş deneyler sağ sütunda, kuyruk sol menüde", page.locator(".recent li").count() >= 1 and page.locator(".nav__sub").count() == 1 and page.locator(".nav__item").count() == 4)
     if live_now:
         check("deney · çalışan deneyin aşaması ve kalan süre doğrudan görünüyor", page.get_by_text("kalan süre").count() >= 1 or page.get_by_text("Kalan süre").count() >= 1)
     page.goto(UI + "/#/deney/yeni")
@@ -129,7 +129,7 @@ with sync_playwright() as p:
         check("deney · üç adım (servis, arıza, başlat)", page.locator(".step-col").count() == 3 and page.get_by_role("button", name="Deneyi başlat").count() == 1)
     else:
         check("deney · çalışırken yeni deney yerine yönlendirme", page.get_by_text("çalışan bir deney var").count() == 1)
-    page.locator(".nav__sub", has_text="Geçmiş deneyler").click()
+    page.get_by_role("button", name="Tümünü gör").click()
     page.wait_for_selector("table tbody tr", timeout=10000)
     check("deney · geçmiş deneyler tablosu, kayıt listesi yok", page.locator("table tbody tr").count() >= 1 and page.locator(".logline").count() == 0)
     page.locator("table tbody tr").first.click()
