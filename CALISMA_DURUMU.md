@@ -4,9 +4,10 @@ Son güncelleme: 2026-12-01
 
 ## Tamamlanan
 - **Deney kuyruğu bitti:** 54 tamamlanmış arıza deneyi (37'si hesaba girdi, 17'si önceden belirlenen kurallarla dışarıda).
-- **Arayüz (4 bölüm):** Deney Laboratuvarı, Servisler, Yapay Zekâ Analizi, Başarı Karşılaştırması. Seçili deney sayfalar arasında korunur. Masaüstü ve 390 px mobilde test edildi.
+- **Arayüz (6 sayfa):** Özet, Deney, Sonuç, Karşılaştırma, Nasıl çalışır?, Asistan. Sonuç sayfası tek "Sonuç ve kanıt" kartıyla açılır. Tarayıcı testi (36 kontrol, masaüstü ve 390 px mobil) geçti.
 - **Sayı doğrulaması:** `rootlens/tools/hesap_dogrulama.py` tüm ölçüleri ve Top-1/Top-3'ü bağımsız hesaplar; son çalıştırmada birebir tuttu.
 - **Testler:** backend 174 test geçti; arayüz tarayıcı testi geçti.
+- **Önceki sade arayüz** (4 bölüm) `gelistirme-v18` dalında ve `son-hal-12-01-2115` etiketinde saklı; güncel arayüz `pazar-arayuz` dalında.
 - **Güvenilirlik:** sipariş akışı sessizken arıza başlatılmaz; checkout koruyucusu; analiz servisi 2 CPU ile sınırlı; çağrı izleri kalıcı saklanır.
 - **Belgeler:** [GELISTIRME_VE_DENEY_RAPORU.md](GELISTIRME_VE_DENEY_RAPORU.md), [SUNUM_OZETI.md](SUNUM_OZETI.md).
 

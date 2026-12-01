@@ -167,11 +167,13 @@ Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyini
 
 ## 9. Bu çalışmada yapılanlar
 
-**Arayüz (4 bölüm, seçili deney tüm sayfalarda korunur).**
-- *Deney Laboratuvarı:* servis → arıza türü → başlat; her arıza için tek cümlelik anlam ve ölçülen istek hızından hesaplanan "kaç istek bozulacak" tahmini; çalışan deneyin aşaması ve kalan süre.
-- *Servisler:* normal dönem ile arıza dönemi aynı ölçümlerle yan yana tabloda; loglar, metrikler, çağrı izleri sekmelerde; her kayda tıklayınca ham kayıt, hata nedeni, çağrı izi bağlantısı.
-- *Yapay Zekâ Analizi:* "Sonuç ve kanıt" kartı (hangi arıza, model neyi işaretledi, doğru mu, en güçlü kanıt, başka alarm), anomali skoru grafiği, kök neden sıralaması, alarm veren servisler şeması; hesap ve ham kayıtlar ayrı düğmelerle.
-- *Başarı Karşılaştırması:* üç ana sonuç (yakalama, yanlış alarm, doğru kaynağı bulma) sayımlarıyla; modeller ve veri kaynakları ayrı sekmelerde; her sayı için formül, gerçek sayılar ve deney listesi.
+**Arayüz (6 sayfa, seçili deney sayfalar arasında korunur).**
+- *Özet ("Şu an durum ne?"):* son ya da seçili deneyin sonucu, deney için tek ana düğme ("Yeni deney başlat" / "Çalışan deneyi aç"), servislere göre deney dağılımı.
+- *Deney:* servis → arıza türü → başlat. Her arıza için tek cümlelik anlam ve canlı ölçülen istek hızından hesaplanan "kaç istek bozulacak" tahmini; veri kaynakları kendiliğinden kontrol edilir; deney dört aşamalı ilerleme çubuğuyla izlenir.
+- *Sonuç ("Bu deneyde ne oldu?"):* en üstte tek "Sonuç ve kanıt" kartı (model hangi servisi işaretledi, doğru mu, hangi gerçek ölçüm destekliyor); puan hesabı ve ham kayıtlar düğmeyle; veri şeması, servis haritası, alarm dağılımı, dakika dakika durum ve model karneleri tek kapalı "Daha fazla ayrıntı" bölümünde.
+- *Karşılaştırma ("Hangi model daha iyi?"):* üç model için yakalama, yanlış alarm ve denge puanı (F1) ayrı adlarla; kazanan F1 ölçütüyle seçilir ve ölçüt yazılıdır; senaryo tablosunda dört ölçüt sekmesi.
+- *Nasıl çalışır?:* verinin mağazadan sonuca yolculuğu, seçili deneyin gerçek sayılarıyla.
+- *Asistan:* sonuçları sade dille anlatır (sorular dış bir yapay zekâ servisine gönderilir).
 
 **Veri bütünlüğü ve güvenilirlik.**
 - Tek uygunluk kuralı: F1 ve Top-1/Top-3 aynı deney kümesinden hesaplanır.
@@ -183,7 +185,7 @@ Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyini
 ## 10. Doğrulama
 
 - Backend: 174 test geçti (`python -m pytest rootlens/services/analyzer/test_*.py`).
-- Arayüz: gerçek veriyle tarayıcı testi (masaüstü ve 390 px mobil, yatay taşma kontrolü) geçti.
+- Arayüz: gerçek veriyle tarayıcı testi `rootlens/tests/ui_smoke.py` (36 kontrol; masaüstü ve 390 px mobil; test hiçbir deney başlatmaz, yazma isteklerini engeller) geçti.
 - Sayılar: `rootlens/tools/hesap_dogrulama.py`, ham dakikalık skor ve etiketlerden TP/FP/FN/TN, tüm ölçüleri ve Top-1/Top-3'ü bağımsız hesaplar ve ekrandakiyle karşılaştırır. Son çalıştırma: "Tüm sayılar bağımsız hesapla birebir tuttu".
 
 ## 11. Nasıl çalıştırılır
