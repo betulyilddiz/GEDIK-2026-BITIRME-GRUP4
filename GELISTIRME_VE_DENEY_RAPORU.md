@@ -169,8 +169,8 @@ Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyini
 
 **Arayüz (6 sayfa, seçili deney sayfalar arasında korunur).**
 - *Özet ("Şu an durum ne?"):* son ya da seçili deneyin sonucu, deney için tek ana düğme ("Yeni deney başlat" / "Çalışan deneyi aç"), servislere göre deney dağılımı.
-- *Deney:* servis → arıza türü → başlat. Her arıza için tek cümlelik anlam ve canlı ölçülen istek hızından hesaplanan "kaç istek bozulacak" tahmini; veri kaynakları kendiliğinden kontrol edilir; deney dört aşamalı ilerleme çubuğuyla izlenir.
-- *Sonuç ("Bu deneyde ne oldu?"):* en üstte tek "Sonuç ve kanıt" kartı (model hangi servisi işaretledi, doğru mu, hangi gerçek ölçüm destekliyor); puan hesabı ve ham kayıtlar düğmeyle; veri şeması, servis haritası, alarm dağılımı, dakika dakika durum ve model karneleri tek kapalı "Daha fazla ayrıntı" bölümünde.
+- *Deney:* servis → arıza türü → veri kontrolü ("Kontrol et") → başlat; her arıza türünün kısa açıklaması ve "Ne yapar?" penceresi; deney dört aşamalı ilerleme çubuğuyla izlenir.
+- *Sonuç ("Bu deneyde ne oldu?"):* en üstte tek "Sonuç ve kanıt" kartı (model hangi servisi işaretledi, doğru mu, hangi gerçek ölçüm destekliyor); puan hesabı ve ham kayıtlar düğmeyle; altında deneyin adımları, veri şeması, alarm dağılımı, servis haritası, model karneleri ve dakika dakika durum.
 - *Karşılaştırma ("Hangi model daha iyi?"):* üç model için yakalama, yanlış alarm ve denge puanı (F1) ayrı adlarla; kazanan F1 ölçütüyle seçilir ve ölçüt yazılıdır; senaryo tablosunda dört ölçüt sekmesi.
 - *Nasıl çalışır?:* verinin mağazadan sonuca yolculuğu, seçili deneyin gerçek sayılarıyla.
 - *Asistan:* sonuçları sade dille anlatır (sorular dış bir yapay zekâ servisine gönderilir).
@@ -185,7 +185,7 @@ Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyini
 ## 10. Doğrulama
 
 - Backend: 174 test geçti (`python -m pytest rootlens/services/analyzer/test_*.py`).
-- Arayüz: gerçek veriyle tarayıcı testi `rootlens/tests/ui_smoke.py` (36 kontrol; masaüstü ve 390 px mobil; test hiçbir deney başlatmaz, yazma isteklerini engeller) geçti.
+- Arayüz: gerçek veriyle tarayıcı testi `rootlens/tests/ui_smoke.py` (32 kontrol; masaüstü ve 390 px mobil; test hiçbir deney başlatmaz, yazma isteklerini engeller) geçti.
 - Sayılar: `rootlens/tools/hesap_dogrulama.py`, ham dakikalık skor ve etiketlerden TP/FP/FN/TN, tüm ölçüleri ve Top-1/Top-3'ü bağımsız hesaplar ve ekrandakiyle karşılaştırır. Son çalıştırma: "Tüm sayılar bağımsız hesapla birebir tuttu".
 
 ## 11. Nasıl çalıştırılır

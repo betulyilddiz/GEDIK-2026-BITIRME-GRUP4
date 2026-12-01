@@ -56,43 +56,38 @@ export function ResultBody({ run, go, lab = false }) {
 
       <StoryStrip steps={steps.filter((s) => s.key !== "found")} normal={normal} onOpen={(key, title) => openModal({ title, icon: "flow", content: <StoryModal step={key} /> })} />
 
-      <details className="more-detail">
-        <summary>Daha fazla ayrıntı <span className="faint">veri şeması, servis haritası, alarmlar, dakika dakika durum, model karneleri</span></summary>
-        <div className="stack">
-        <Card title="Bu sonuç nereden geldi?" icon="flow" delay={1} headExtra={<span className="faint">Veriden sonuca, bu deneyin gerçek sayılarıyla · kutulara tıkla</span>}>
-          <RunJourney go={go} embedded />
-        </Card>
+      <Card title="Bu sonuç nereden geldi?" icon="flow" delay={1} headExtra={<span className="faint">Veriden sonuca, bu deneyin gerçek sayılarıyla · kutulara tıkla</span>}>
+        <RunJourney go={go} embedded />
+      </Card>
 
-        <Card title="Alarmlar nasıldı?" icon="pie" delay={3} onOpen={() => openModal({ title: "Alarmlar nasıldı?", icon: "pie", content: <AlarmModal modelKey={model} /> })}>
-          <Donut data={alarmSlices(run.result.evaluation.methods[model])} size={170} thickness={26} centerLabel="dakika" label="Alarm sonuçları" />
-        </Card>
+      <Card title="Alarmlar nasıldı?" icon="pie" delay={3} onOpen={() => openModal({ title: "Alarmlar nasıldı?", icon: "pie", content: <AlarmModal modelKey={model} /> })}>
+        <Donut data={alarmSlices(run.result.evaluation.methods[model])} size={170} thickness={26} centerLabel="dakika" label="Alarm sonuçları" />
+      </Card>
 
-        <Card title="Servis haritası" icon="map" delay={4}
-          headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · bir servise tıkla</span>}>
-          {map.nodes.length ? <ServiceMap nodes={map.nodes} edges={map.edges} onNode={openService} label="Servisler ve birbirlerini çağırma ilişkisi" />
-            : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
-        </Card>
+      <Card title="Servis haritası" icon="map" delay={4}
+        headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · bir servise tıkla</span>}>
+        {map.nodes.length ? <ServiceMap nodes={map.nodes} edges={map.edges} onNode={openService} label="Servisler ve birbirlerini çağırma ilişkisi" />
+          : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
+      </Card>
 
-        <Card title="Model karneleri" icon="brain" delay={5} headExtra={<span className="faint">Tıkla, ayrıntısını gör</span>}>
-          <div className="grid-3">
-            {aiMethods.map((key) => <ModelCard key={key} run={run} modelKey={key} selected={key === model}
-              onOpen={() => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />)}
-          </div>
-        </Card>
-
-        <Card title="Zaman çizelgesi" icon="grid" delay={6}
-          headExtra={<span className="faint">Bir dakikaya tıkla, cevap ve harita o dakikaya geçsin</span>}>
-          <Timeline run={run} model={model} selected={answer.bucket?.window_start} onCol={setWindowStart}
-            onCell={(service, start) => openModal({ title: `${serviceName(service)} · ${formatClock(start)}`, icon: "clock", content: <MinuteModal service={service} windowStart={start} />, wide: true })} />
-        </Card>
-
-        {!normal && (
-          <Card title="Hangi veri yakaladı?" icon="layers" delay={6} onOpen={() => openModal({ title: "Hangi veri yakaladı?", icon: "layers", content: <SourcesModal modelKey={model} /> })}>
-            <SourceBars run={run} model={model} />
-          </Card>
-        )}
+      <Card title="Model karneleri" icon="brain" delay={5} headExtra={<span className="faint">Tıkla, ayrıntısını gör</span>}>
+        <div className="grid-3">
+          {aiMethods.map((key) => <ModelCard key={key} run={run} modelKey={key} selected={key === model}
+            onOpen={() => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />)}
         </div>
-      </details>
+      </Card>
+
+      <Card title="Zaman çizelgesi" icon="grid" delay={6}
+        headExtra={<span className="faint">Bir dakikaya tıkla, cevap ve harita o dakikaya geçsin</span>}>
+        <Timeline run={run} model={model} selected={answer.bucket?.window_start} onCol={setWindowStart}
+          onCell={(service, start) => openModal({ title: `${serviceName(service)} · ${formatClock(start)}`, icon: "clock", content: <MinuteModal service={service} windowStart={start} />, wide: true })} />
+      </Card>
+
+      {!normal && (
+        <Card title="Hangi veri yakaladı?" icon="layers" delay={6} onOpen={() => openModal({ title: "Hangi veri yakaladı?", icon: "layers", content: <SourcesModal modelKey={model} /> })}>
+          <SourceBars run={run} model={model} />
+        </Card>
+      )}
 
       <div className="row results-actions">
         <Button icon="chat" onClick={() => go("asistan")}>Asistana sor</Button>
@@ -103,7 +98,7 @@ export function ResultBody({ run, go, lab = false }) {
   );
 }
 
-const stepTitles = { learn: "Normal ölçüm", fault: "Arıza", seen: "İlk alarm", found: "Kaynak bulundu" };
+const stepTitles = { learn: "Normali öğrendik", fault: "Arızayı açtık", seen: "Tuhaflık görüldü", found: "Kaynak bulundu" };
 const stepIcons = { learn: "brain", fault: "bolt", seen: "search", found: "target" };
 
 function StoryStrip({ steps, normal, onOpen }) {
@@ -116,7 +111,7 @@ function StoryStrip({ steps, normal, onOpen }) {
             <span className="story__icon"><Icon name={stepIcons[step.key]} size={22} /></span>
             <span className="story__title">{titles[step.key]}</span>
             <span className="story__value">
-              {step.key === "found" ? (step.value ? serviceName(step.value) : "—") : step.value === "Görülmedi" ? "Verilmedi" : step.value}
+              {step.key === "found" ? (step.value ? serviceName(step.value) : "—") : step.value}
               {step.key === "found" && step.verdict && <VerdictIcon verdict={step.verdict} />}
             </span>
           </button>

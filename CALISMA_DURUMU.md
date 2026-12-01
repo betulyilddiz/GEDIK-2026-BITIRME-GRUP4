@@ -4,7 +4,7 @@ Son güncelleme: 2026-12-01
 
 ## Tamamlanan
 - **Deney kuyruğu bitti:** 54 tamamlanmış arıza deneyi (37'si hesaba girdi, 17'si önceden belirlenen kurallarla dışarıda).
-- **Arayüz (6 sayfa):** Özet, Deney, Sonuç, Karşılaştırma, Nasıl çalışır?, Asistan. Sonuç sayfası tek "Sonuç ve kanıt" kartıyla açılır. Tarayıcı testi (36 kontrol, masaüstü ve 390 px mobil) geçti.
+- **Arayüz (6 sayfa):** Özet, Deney, Sonuç, Karşılaştırma, Nasıl çalışır?, Asistan. Sonuç sayfası tek "Sonuç ve kanıt" kartıyla açılır. Tarayıcı testi (32 kontrol, masaüstü ve 390 px mobil): Karşılaştırma sayfası telefonda 149 px yana taşıyor, geri kalanı geçti.
 - **Sayı doğrulaması:** `rootlens/tools/hesap_dogrulama.py` tüm ölçüleri ve Top-1/Top-3'ü bağımsız hesaplar; son çalıştırmada birebir tuttu.
 - **Testler:** backend 174 test geçti; arayüz tarayıcı testi geçti.
 - **Önceki sade arayüz** (4 bölüm) `gelistirme-v18` dalında ve `son-hal-12-01-2115` etiketinde saklı; güncel arayüz `pazar-arayuz` dalında.

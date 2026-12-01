@@ -93,7 +93,7 @@ function ScenarioCard({ report, go }) {
           return { tone: value == null ? "empty" : t, icon: value == null ? null : toneIcon[t], text: value == null ? "—" : percentRound(value),
             title: `${row.label} · ${col.label}: ${value == null ? (normal ? "arıza yok; yalnız yanlış alarm ölçülür" : "hesaplanamadı") : percent(value)}` };
         }} />
-      <p className="faint">{invert ? "Yanlış alarmda düşük değer iyidir. " : ""}Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Bir hücreye tıkla, o senaryonun ayrıntısı açılır.</p>
+      <p className="faint">{invert ? "Yanlış alarmda düşük değer iyidir. " : ""}Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Satıra tıkla, ayrıntısını gör.</p>
     </Card>
   );
 }

@@ -288,14 +288,3 @@
 .sj__see:hover { background: var(--accent-soft); }
 .records th, .records td { vertical-align: middle; }
 .records td.num:first-child { text-align: left; }
-
-/* Result page: one answer on top, everything else on request */
-.more-detail { border: 1px solid var(--border); border-radius: var(--radius-lg, 14px); background: var(--surface); padding: var(--s3) var(--s4); }
-.more-detail > summary { cursor: pointer; font-weight: 650; padding: var(--s2) 0; display: flex; gap: var(--s3); align-items: baseline; flex-wrap: wrap; }
-.more-detail > summary .faint { font-weight: 400; font-size: var(--fs-sm, .85rem); }
-.more-detail[open] > summary { margin-bottom: var(--s3); }
-.impact-note { display: grid; gap: 2px; padding: var(--s3) var(--s4); border-radius: var(--radius, 10px); background: var(--surface-2); border: 1px solid var(--border); margin-top: var(--s3); }
-.impact-note p { margin: 0; }
-
-/* four options do not fit a phone: the control scrolls sideways inside its card */
-@media (max-width: 760px) { .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .segmented > button { flex: none; } }

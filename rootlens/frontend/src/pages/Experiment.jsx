@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import DotStrip from "../charts/DotStrip";
 import Ring from "../charts/Ring";
-import { api, links } from "../api";
+import { links } from "../api";
 import { stageCounts } from "../lib/derive";
 import { formatDate, formatTime } from "../lib/format";
 import { dataSources, presets, runLabel, serviceIcons, services, variantIcons } from "../lib/labels";
@@ -42,10 +42,6 @@ function Setup({ stopped }) {
   const coverage = !!target?.all_sources_observed;
   const activeFlags = (s.diagnostic?.features?.active_flags || []).filter((f) => !IGNORED_FLAGS.includes(f.flag));
   const blocked = s.busy || !!s.liveEntry || s.checking || !coverage || activeFlags.length > 0;
-  // The readiness check used to be a separate button press; it now runs by itself for the chosen service.
-  useEffect(() => {
-    if (!s.liveEntry && !s.checking && !s.busy && s.checkedService !== service) s.check();
-  }, [service]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       {stopped && <Banner tone="mid">Son deney durduruldu. Kaydı silinmedi; yeni bir deney başlatabilirsin.</Banner>}
@@ -70,10 +66,10 @@ function Setup({ stopped }) {
               </button>
             ))}
           </div>
-          <FaultImpact service={service} variant={variant} fallback={preset.variants[variant]} />
+          <p className="faint">{preset.variants[variant]}</p>
         </Card>
       )}
-      <Card title={`${service === "normal" ? 2 : 3}. Veri geliyor mu?`} icon="gauge" delay={3} headExtra={<span className="faint">kendiliğinden kontrol edilir</span>}>
+      <Card title={`${service === "normal" ? 2 : 3}. Veri hazır mı?`} icon="gauge" delay={3}>
         <div className="lights">
           {dataSources.map((src, i) => {
             const missing = target?.missing_sources?.includes(src.key);
@@ -94,7 +90,7 @@ function Setup({ stopped }) {
         {hasCheck && !s.diagnostic.features?.reachable && <p className="faint">Arıza ayarları otomatik okunamadı. Başlamadan önce <a href={links.featureFlags} target="_blank" rel="noreferrer">arıza ayarları sayfasında</a> arızaların kapalı olduğunu doğrula.</p>}
         {s.checking && <p className="faint">Son bir dakikanın verisine bakılıyor; bu bir dakikaya kadar sürebilir.</p>}
         <div className="row">
-          <Button icon="search" disabled={s.checking || s.busy} onClick={s.check}>{s.checking ? "Kontrol ediliyor…" : "Tekrar kontrol et"}</Button>
+          <Button icon="search" disabled={s.checking || s.busy} onClick={s.check}>{s.checking ? "Kontrol ediliyor…" : hasCheck ? "Tekrar kontrol et" : "Kontrol et"}</Button>
           <Button variant="ghost" icon="tune" onClick={() => openModal({ title: "Gelişmiş ayarlar", icon: "tune", content: <Advanced /> })}>Gelişmiş</Button>
         </div>
       </Card>
@@ -102,37 +98,9 @@ function Setup({ stopped }) {
         <Button variant="primary" size="lg" icon="play" disabled={blocked} onClick={s.start}>
           {s.busy ? "Başlatılıyor…" : "Deneyi başlat"}
         </Button>
-        <span className="faint">{!hasCheck || s.checking ? "Veri kontrol ediliyor…" : blocked && !s.busy ? "Veri gelince açılır." : `${services[service]} · ${service === "normal" ? "arıza yok" : preset.short[variant]}`}</span>
+        <span className="faint">{!hasCheck ? "Önce veriyi kontrol et." : blocked && !s.busy ? "Veri hazır olunca açılır." : `${services[service]} · ${service === "normal" ? "arıza yok" : preset.short[variant]}`}</span>
       </div>
     </>
-  );
-}
-
-const meaning = {
-  payment: { "25%": "Ödeme isteklerinin %25'i hata verir.", "50%": "Ödeme isteklerinin %50'si hata verir.", "100%": "Bütün ödeme istekleri hata verir.",
-    unreachable: "Ödeme servisi hiç yanıt vermez; bütün ödeme istekleri hata verir.", latency: "Ödeme istekleri 500 ms gecikir (elle uygulanır)." },
-  cart: { "25%": "Sepeti boşaltma isteklerinin %25'i hata verir.", "50%": "Sepeti boşaltma isteklerinin %50'si hata verir.", "100%": "Sepeti boşaltma isteklerinin hepsi hata verir." },
-  ad: { on: "Reklam isteklerinin yaklaşık %10'u hata verir.", highcpu: "Reklam servisi işlemciyi aşırı kullanır, yanıtlar yavaşlar." },
-  shipping: { "5sec": "ABD dışı siparişlerde kargo teklifi 5 sn gecikir.", "10sec": "ABD dışı siparişlerde kargo teklifi 10 sn gecikir." },
-};
-
-/** What the chosen fault means, and how many real requests it touches (measured request rate x fault duration x failing share). */
-function FaultImpact({ service, variant, fallback }) {
-  const [impact, setImpact] = useState(null);
-  useEffect(() => {
-    setImpact(null);
-    let alive = true;
-    api.faultImpact(service, variant).then((d) => alive && setImpact(d)).catch(() => alive && setImpact({ countable: false }));
-    return () => { alive = false; };
-  }, [service, variant]);
-  const round = (n) => Math.max(0, Math.round(n));
-  return (
-    <div className="impact-note">
-      <p><b>{meaning[service]?.[variant] || fallback}</b></p>
-      {impact?.countable && (
-        <p className="faint">Şu an dakikada ≈{round(impact.per_minute)} {impact.noun} geliyor. Arıza {impact.fault_minutes} dk sürer: ≈{round(impact.requests)} istekten ≈{round(impact.affected)} tanesi bozulur.</p>
-      )}
-    </div>
   );
 }
 

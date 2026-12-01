@@ -35,14 +35,14 @@ Gerçek bir örnek mağazayı (Astronomy Shop) bilerek bozduk. Ödeme, sepet, re
 
 ## 7. Canlı gösterim (http://localhost:5173)
 1. **Özet:** son deneyin sonucu ve tek "Yeni deney başlat" düğmesi.
-2. **Deney:** servis seç, arıza türü seç. Seçince "bu ne demek, kaç istek bozulacak" yazar; veri kendiliğinden kontrol edilir; başlat.
-3. **Sonuç:** "Sonuç ve kanıt" kartı: modelin bulduğu servis, doğru mu, destekleyen gerçek ölçüm. Ayrıntılar tek tıkla açılır.
+2. **Deney:** servis seç, arıza türü seç ("Ne yapar?" açıklar), "Kontrol et" ile verinin geldiğini gör, başlat.
+3. **Sonuç:** "Sonuç ve kanıt" kartı: modelin bulduğu servis, doğru mu, destekleyen gerçek ölçüm. Altında veri şeması ve servis haritası.
 4. **Karşılaştırma:** üç model; yakalama, yanlış alarm ve denge puanı (F1) ayrı; kazanan F1 ile seçilir.
 5. **Nasıl çalışır?:** verinin mağazadan sonuca yolculuğu, gerçek sayılarla.
 6. **Asistan:** sonuçları sade dille anlatır.
 
 ## 8. Hocanın olası sorularına kısa cevaplar
-- **"%25 ödeme hatası ne demek?"** Ödeme isteklerinin dörtte biri hata verir. Deney ekranı bunu ve tahmini kaç isteğin bozulacağını gösterir.
+- **"%25 ödeme hatası ne demek?"** Ödeme isteklerinin dörtte biri hata verir (deney ekranında "4'te 1 reddedilir").
 - **"Sayılar nereden geliyor?"** Gerçek deneylerin dakikalık alarm sayımlarından (TP/FP/FN/TN). Formüller ve tüm tablolar raporda (GELISTIRME_VE_DENEY_RAPORU.md); Karşılaştırma'da bir senaryo hücresine tıklayınca o senaryonun deneyleri açılır. Ayrı bir betik bütün sayıları sıfırdan hesaplayıp doğrular.
 - **"Yapay zekâ gerçekten gerekli mi?"** Bu veriyle kesin üstünlüğü kanıtlamadık; üç kaydı birleştirmenin değeri açık. Gelecek çalışma: daha çok deney.
 - **"Neden aynı anda birden fazla arıza yok?"** Etiketleri karıştırır ve bu bilgisayarın kaynaklarını aşar.
