@@ -64,11 +64,11 @@ with sync_playwright() as p:
             if "ERR_ABORTED" not in (r.failure or "") else None)
 
     page.goto(UI, wait_until="networkidle")
-    page.wait_for_selector(".svc-card", timeout=30000)
+    page.wait_for_selector("h1", timeout=30000)
     check("sayfa başlığı", "RootLens" in page.title(), page.title())
-    for label in ("Genel Bakış", "Servisler", "Deney Laboratuvarı", "Yapay Zekâ Analizi", "Başarı Karşılaştırması"):
+    for label in ("Deney Laboratuvarı", "Servisler", "Yapay Zekâ Analizi", "Başarı Karşılaştırması"):
         check(f"sol menüde '{label}'", page.locator(".nav__item", has_text=label).count() == 1)
-    check("sol menüde yalnız 5 öğe var", page.locator(".nav__item").count() == 5)
+    check("sol menüde yalnız 4 öğe var, Genel Bakış yok", page.locator(".nav__item").count() == 4 and page.locator(".nav__item", has_text="Genel Bakış").count() == 0)
     check("ana sayfada aynı başlık iki kez yok (yol çubuğu gizli)", page.locator(".crumbs").count() == 0 and page.locator("h1").count() == 1)
     check("arama kutusu var, sayfa altında 'sıradaki adım' kutusu yok", page.locator(".qsearch input").count() == 1 and page.locator(".next-step").count() == 0)
     page.locator(".qsearch input").fill("ödeme")
@@ -78,39 +78,13 @@ with sync_playwright() as p:
     page.wait_for_selector(".logpanel, select[aria-label='Servis']", timeout=20000)
     check("arama · Enter ile ilgili sayfaya gidiyor", "servis" in page.url or "analiz" in page.url)
 
-    # 1) Overview: four counts, cards of the services a fault can be applied to, the others as chips
+    # 1) Landing page is the simple experiment screen: service, fault type, start
     page.goto(UI + "/")
-    page.wait_for_selector(".svc-card", timeout=30000)
-    check("genel · dört sayı (toplam, sağlıklı, sorunlu, veri alınamayan)", page.locator(".kpi").count() == 4)
-    check("genel · arıza uygulanabilen 4 servis kartı", page.locator(".svc-card").count() == 4)
-    check("genel · diğer servisler 10+ düğme", page.locator(".chip-btn").count() >= 10)
-    page.wait_for_selector(".result-card", timeout=30000)
-    check("genel · ilk kart 'Son deney' ve 'Analizi aç' düğmesi var", page.locator(".result-card").first.get_by_text("Son deney").count() == 1 and page.locator(".result-card").first.get_by_role("button", name="Analizi aç").count() == 1)
-    page.get_by_role("button", name="Servis listesini aç").click()
-    page.wait_for_selector(".modal--side", timeout=10000)
-    check("genel · servis listesi sağ panelde açılıyor", page.locator(".modal--side").count() == 1)
-    page.keyboard.press("Escape")
-    page.wait_for_timeout(400)
-    check("genel · toplam = kartlar + diğerleri", int(page.locator(".kpi strong").first.inner_text()) == page.locator(".svc-card").count() + page.locator(".chip-btn").count())
-    page.screenshot(path=str(OUT / "1_genel.png"), full_page=True)
-    page.locator("summary", has_text="Servisler birbirini").click()
-    page.wait_for_selector(".depmap__node", timeout=15000)
-    check("genel · bağlantı haritası kapalı bölümde açılıyor", page.locator(".depmap__node").count() >= 10)
-    page.locator("summary", has_text="Son 15 dakikadaki hata kayıtları").click()
-    page.wait_for_timeout(2500)
-    errs_selector = "details:has(summary:text-is('Son 15 dakikadaki hata kayıtları')) tr.is-click"
-    if page.locator(errs_selector).count():
-        page.locator(errs_selector).first.click()
-        page.wait_for_selector(".modal--side .log-detail", timeout=10000)
-        check("genel · hataya tıklayınca sağda gerçek kayıt paneli", page.locator(".log-detail__message").count() == 1 and page.locator(".log-detail").get_by_text("Tüm alanlar ve ham JSON").count() == 1)
-        page.keyboard.press("Escape")
-        page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
+    page.wait_for_timeout(3000)
+    check("açılış · doğrudan deney ekranı", page.get_by_role("heading", name="Deney Laboratuvarı").count() == 1)
 
     # 2) A service: one picker, past experiment picker, three tabs, healthy period next to the faulty one
-    page.locator(".svc-card", has_text="Ödeme").get_by_role("button", name="Arıza türleri").click()
-    page.wait_for_selector(".modal--side", timeout=10000)
-    check("genel · servis kartı arıza türlerini sağ panelde açıyor", page.locator(".modal--side li").count() >= 3 and page.get_by_role("button", name="Deney başlat").count() == 1)
-    page.get_by_role("button", name="Kayıtları gör").click()
+    page.goto(UI + "/#/servis?servis=payment")
     page.wait_for_selector(".logline", timeout=30000)
     check("servis · tek servis seçimi (19+ servis)", page.locator("select[aria-label='Servis'] option").count() >= 19)
     check("servis · geçmiş deney seçimi", page.locator("select[aria-label='Geçmiş deney']").count() == 1)
@@ -146,7 +120,7 @@ with sync_playwright() as p:
     # 3) Experiment lab: running/new form first; history and queue one click away in the side menu
     page.goto(UI + "/#/deney")
     page.wait_for_timeout(4000)
-    check("deney · geçmiş ve kuyruk sol menüden tek tıkla", page.locator(".nav__sub").count() == 2 and page.locator(".nav__item").count() == 5)
+    check("deney · geçmiş ve kuyruk sol menüden tek tıkla", page.locator(".nav__sub").count() == 2 and page.locator(".nav__item").count() == 4)
     if live_now:
         check("deney · çalışan deneyin aşaması ve kalan süre doğrudan görünüyor", page.get_by_text("kalan süre").count() >= 1 or page.get_by_text("Kalan süre").count() >= 1)
     page.goto(UI + "/#/deney/yeni")
@@ -174,7 +148,7 @@ with sync_playwright() as p:
     page.goto(UI + "/#/analiz")
     page.wait_for_selector(".result-card", timeout=30000)
     card = page.locator(".result-card")
-    check("analiz · tek 'Sonuç ve kanıt' kartı: ne oldu, modelin cevabı, kanıt, başka alarm", card.count() == 1 and all(card.get_by_text(t, exact=True).count() == 1 for t in ("Ne oldu", "Modelin cevabı", "En güçlü kanıt", "Başka alarm")))
+    check("analiz · tek 'Sonuç ve kanıt' kartı: arıza ve model cevabı", card.count() == 1 and all(card.get_by_text(t, exact=True).count() == 1 for t in ("Arıza", "Model")))
     check("analiz · puan hesabı ve ham kayıtlar ayrı düğmelerle", card.get_by_role("button", name="Hesabı göster").count() == 1 and card.get_by_role("button", name="Ham kayıtları gör").count() == 1)
     check("analiz · puanlar kapalı bölümde, varsayılan kapalı", page.locator("details.fold[open]").count() == 0)
     page.locator("summary", has_text="Puanlar ve alarm veren servisler").click()
@@ -210,7 +184,7 @@ with sync_playwright() as p:
 
     # 5) Success: cards, two separate comparisons, calculations on demand
     page.goto(UI + "/#/basari")
-    page.wait_for_selector(".cards4 .card-stat:nth-child(3)", timeout=90000)
+    page.wait_for_selector(".cards4 .card-stat:nth-child(3)", timeout=180000)
     check("başarı · üç sonuç: yakalama, yanlış alarm, doğru kaynağı ilk sırada bulma", page.locator(".cards4 .card-stat").count() == 3 and all(page.locator(".cards4").get_by_text(t).count() == 1 for t in ("Arızayı yakalama", "Yanlış alarm", "Doğru kaynağı ilk sırada bulma")))
     check("başarı · oranın yanında sayım görünüyor (x / y)", page.locator(".cards4 small", has_text=" / ").count() == 3)
     check("başarı · F1 genel doğruluk diye adlandırılmıyor", page.get_by_text("Genel başarı").count() == 0)

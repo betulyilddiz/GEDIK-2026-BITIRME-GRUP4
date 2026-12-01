@@ -11,7 +11,6 @@ import Compare from "./pages/Compare";
 import Analiz from "./pages/Analiz";
 import Basari from "./pages/Basari";
 import Home from "./pages/Home";
-import Sistem from "./pages/Sistem";
 import LogExplorer from "./pages/LogExplorer";
 import CompareDetail from "./pages/CompareDetail";
 import Experiment from "./pages/Experiment";
@@ -53,7 +52,7 @@ function Shell() {
   else if (page === "servis") content = <Home go={go} />;
   else if (page === "analiz") content = <Analiz go={go} runId={parts[1]} />;
   else if (page === "basari") content = <Basari go={go} />;
-  else content = <Sistem go={go} />;
+  else content = <Experiment go={go} tab={undefined} />;
 
   const active = sectionOf(page).path;
   const live = study.liveEntry;
@@ -81,7 +80,7 @@ function Shell() {
         <div className="main__inner">
           <div className="mobile-top"><Brand /><SourcePill /></div>
           {study.connectionIssue && <Banner tone="bad">{study.connectionIssue}</Banner>}
-          {live && !(page === "deney" && (!parts[1] || parts[1] === "calisan")) && (
+          {live && !((page === "" || page === "deney") && (!parts[1] || parts[1] === "calisan")) && (
             <Banner tone="accent" icon="pulse" action={<button type="button" className="link-btn" onClick={() => go("deney/calisan")}>Çalışan deney <Icon name="arrow-right" size={14} /></button>}>
               {live.phase === "baseline" ? `Normal ölçüm sürüyor: ${runLabel(live, true)} (arıza henüz uygulanmadı)`
                 : live.phase === "ready" ? `Normal ölçüm bitti: ${runLabel(live, true)} için arıza bekleniyor`

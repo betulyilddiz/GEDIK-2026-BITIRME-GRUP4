@@ -74,6 +74,10 @@ export default function ResultCard({ run, title, actions }) {
   const stats = useFaultStats(run.id);
   const { lead, verdict, alarmed, tiedNames, seconds, feature } = outcomeOf(run);
   const evidence = evidenceOf(stats);
+  const evidenceText = evidence
+    ? <>{name(run.service)}: hatalı çağrı normalde <b>{percent(evidence.normal)}</b>, arızada <b>{percent(evidence.fault)}</b> ({evidence.failed}/{evidence.requests}).</>
+    : feature && verdict === "right" ? <>{name(lead.service)}: “{feature.name.replace(/span/gi, "adım").replace(/\(medyan\)/gi, "(ortanca)")}” {signalValue(feature.name, feature.typical)} iken {signalValue(feature.name, feature.value)} oldu.</>
+    : null;
   return (
     <section className="result-card" aria-label={title}>
       <header className="result-card__head">
@@ -81,22 +85,15 @@ export default function ResultCard({ run, title, actions }) {
         {verdict && <span className={"result-card__verdict " + verdictTone[verdict]}>{verdictWord[verdict]}</span>}
       </header>
       <dl className="result-card__rows">
-        <div><dt>Ne oldu</dt><dd>{name(run.service)} servisine “{runLabel(run, true)}” uygulandı.</dd></div>
-        <div><dt>Modelin cevabı</dt><dd>
-          {!lead ? "Model bir kaynak belirleyemedi."
-            : verdict === "tied" ? <>Eşit puan: {tiedNames.map(name).join(" ve ")}. Kesin kaynak gösterilmiyor.</>
-            : <><b>{name(lead.service)}</b> servisini işaretledi{verdict === "right" ? " (arıza uygulanan servis)" : verdict === "wrong" ? ` (arıza ${name(run.service)} servisindeydi)` : ""}.</>}
-          {seconds != null && <> Alarm, arıza onayından {duration(seconds)} sonra geldi.</>}
+        <div><dt>Arıza</dt><dd>{name(run.service)} · {runLabel(run, true)}</dd></div>
+        <div><dt>Model</dt><dd>
+          {!lead ? "Kaynak belirleyemedi."
+            : verdict === "tied" ? <>Eşit puan: {tiedNames.map(name).join(", ")}. Kesin kaynak yok.</>
+            : <b>{name(lead.service)}</b>}
+          {seconds != null && <span className="faint"> · alarm {duration(seconds)} sonra</span>}
         </dd></div>
-        <div><dt>En güçlü kanıt</dt><dd>
-          {evidence
-            ? <>{name(run.service)} servisinde hatalı çağrı oranı normalde <b>{percent(evidence.normal)}</b>, arıza sırasında <b>{percent(evidence.fault)}</b> ({evidence.failed} / {evidence.requests} çağrı).</>
-            : feature && verdict !== "tied" ? <>{name(lead.service)}: “{feature.name.replace(/span/gi, "adım").replace(/\(medyan\)/gi, "(ortanca)")}” normalde {signalValue(feature.name, feature.typical)} iken {signalValue(feature.name, feature.value)} oldu.</>
-            : stats === null ? "Okunuyor…" : "Bu deneyde güçlü bir tek kanıt bulunamadı; ayrıntı puan hesabında."}
-        </dd></div>
-        <div><dt>Başka alarm</dt><dd>
-          {alarmed.length ? <>{alarmed.map(name).join(", ")} <small className="faint">(aynı dakikada alarm verdi; arızanın yayıldığı anlamına gelmez)</small></> : "Yok."}
-        </dd></div>
+        {evidenceText && <div><dt>Kanıt</dt><dd>{evidenceText}</dd></div>}
+        {alarmed.length > 0 && <div><dt>Başka alarm</dt><dd>{alarmed.map(name).join(", ")}</dd></div>}
       </dl>
       {actions && <div className="row-actions">{actions}</div>}
     </section>

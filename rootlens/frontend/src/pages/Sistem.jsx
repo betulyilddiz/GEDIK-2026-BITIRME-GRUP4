@@ -50,7 +50,7 @@ export default function Sistem({ go }) {
   const latest = useLatestAnalysis(runs);
   const [state, setState] = useState({ data: null, error: null });
   const [faults, setFaults] = useState({});
-  const [showMap, setShowMap] = useState(false);
+  const [pick, setPick] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const [errors, setErrors] = useState(null);
 
@@ -88,78 +88,28 @@ export default function Sistem({ go }) {
   return (
     <>
       <h1 className="page-title">Genel Bakış</h1>
-      <p className="faint">RootLens, servislerin bozulup bozulmadığını izler ve bozulmanın kaynağını bulur.</p>
-
       {latest.run ? (
         <ResultCard run={latest.run} title="Son deney"
           actions={<button type="button" className="btn btn--primary btn--sm" onClick={() => go("analiz/" + latest.run.id)}>Analizi aç</button>} />
       ) : latest.done ? <p className="faint">Henüz tamamlanmış arıza deneyi yok.</p> : <p className="faint">Son deney okunuyor…</p>}
 
       <h2 className="section-title">Şimdiki durum <small className="live-tag">Canlı</small></h2>
-      <section className="kpi-row" aria-label="Canlı özet">
-        {[["Toplam servis", null, ""], ["Sağlıklı", "normal", " num--ok"], ["Sorunlu", "hata var", " num--bad"], ["Veri alınamayan", "veri yok", " num--warn"]].map(([label, state, tone]) => (
-          <div className="kpi" key={label}><span className="label">{label}</span><strong className={"num" + tone}>{state ? count(state) : data.service_count}</strong></div>
-        ))}
-      </section>
-      <div className="row-actions">
-        <button type="button" className="btn btn--sm" onClick={() => openModal({ title: "Tüm servisler", icon: "layers", side: true, content: <ServiceListDetail services={rows} go={go} close={closeModal} /> })}>Servis listesini aç</button>
-      </div>
-
-      {data.services.some((s) => s.state !== "normal") && (
-        <p className="plain-sentence" role="status">
-          {data.services.filter((s) => s.state === "hata var").length > 0 && <>Sorunlu: {data.services.filter((s) => s.state === "hata var").map((s) => nameOf[s.name] || s.name).join(", ")}. </>}
-          {data.services.filter((s) => s.state === "veri yok").length > 0 && <>Veri gelmeyen: {data.services.filter((s) => s.state === "veri yok").map((s) => nameOf[s.name] || s.name).join(", ")}.</>}
-        </p>
-      )}
-
-      <h2 className="section-title">Arıza uygulanabilen servisler</h2>
-      <section className="svc-cards" aria-label="Arıza uygulanabilen servisler">
-        {injectable.filter((name) => byName[name]).map((name) => {
-          const s = byName[name];
-          const kinds = Object.keys(faults[name]?.variants || {}).length;
-          return (
-            <div key={name} className="svc-card">
-              <span className="svc-card__top"><Icon name={serviceIcons[name] || "layers"} size={22} /><span className="svc-card__name">{nameOf[name] || name}</span></span>
-              <span className={"status status--" + stateTone(s.state)}>{stateWord(s.state)}{s.state === "hata var" && s.error_rate != null ? ` · %${Math.round(s.error_rate * 1000) / 10}` : ""}</span>
-              <span className="svc-card__foot"><span>{kinds ? `${kinds} arıza türü` : ""}{liveEntry?.service === name ? " · deneniyor" : ""}</span>
-                <button type="button" className="btn btn--sm" onClick={() => openModal({ title: nameOf[name] || name, icon: serviceIcons[name] || "layers", side: true, content: <FaultTypes name={name} variants={faults[name]?.variants || {}} go={go} close={closeModal} /> })}>Arıza türleri</button></span>
-            </div>
-          );
-        })}
-      </section>
-
-      <h2 className="section-title">Diğer servisler</h2>
-      <section className="chips" aria-label="Diğer servisler">
-        {others.map((s) => (
-          <button type="button" key={s.name} className="chip-btn" onClick={() => go("servis?servis=" + s.name)}>
-            <span className={"status status--" + stateTone(s.state)}>{nameOf[s.name] || s.name}</span>
+      <section className="kpi-row" aria-label="Servis sayıları">
+        {[["Toplam servis", null, ""], ["Sağlıklı", "normal", " num--ok"], ["Sorunlu", "hata var", " num--bad"], ["Veri alınamayan", "veri yok", " num--warn"]].map(([label, st, tone]) => (
+          <button type="button" key={label} className="kpi card-btn" aria-pressed={pick === label} onClick={() => setPick(pick === label ? "" : label)}>
+            <span className="label">{label}</span><strong className={"num" + tone}>{st ? count(st) : data.service_count}</strong>
           </button>
         ))}
       </section>
-
-      <details className="fold" onToggle={(event) => event.currentTarget.open && setShowMap(true)}>
-        <summary>Servisler birbirini nasıl çağırıyor</summary>
-        {showMap && (data.edges_are_from_real_traces
-          ? <DependencyMap nodes={data.services} edges={data.edges} onPick={(name) => go("servis?servis=" + name)} />
-          : <p className="faint">Jaeger yanıt vermiyor, bağlantılar gösterilemiyor.</p>)}
-      </details>
-
-      <details className="fold" onToggle={(event) => setShowErrors(event.currentTarget.open)}>
-        <summary>Son 15 dakikadaki hata kayıtları</summary>
-        {errors && errors.length === 0 && <p className="faint">Hata kaydı yok.</p>}
-        {errors && errors.length > 0 && (
-          <div className="table-wrap"><table className="table">
-            <thead><tr><th>Saat</th><th>Servis</th><th>Mesaj</th></tr></thead>
-            <tbody>{errors.slice(0, 8).map((item, index) => (
-              <tr key={(item.id || "") + index} className="is-click" tabIndex={0}
-                onClick={() => openModal({ title: `${nameOf[item.service] || item.service} · hata kaydı`, icon: "doc", side: true, content: <ErrorDetail item={item} runs={runs} /> })}>
-                <td className="num time-cell">{formatTime(item.time)}</td><th scope="row">{nameOf[item.service] || item.service}</th><td>{item.body}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        )}
-        {errors && errors.length > 8 && <p className="faint num">{integer(errors.length)} kayıttan ilk 8'i.</p>}
-      </details>
+      {pick && (
+        <section className="chips" aria-label={pick}>
+          {rows.filter((s) => (pick === "Toplam servis" ? true : s.state === ({ "Sağlıklı": "normal", "Sorunlu": "hata var", "Veri alınamayan": "veri yok" })[pick])).map((s) => (
+            <button type="button" key={s.name} className="chip-btn" onClick={() => go("servis?servis=" + s.name)}>
+              <span className={"status status--" + stateTone(s.state)}>{nameOf[s.name] || s.name}</span>
+            </button>
+          ))}
+        </section>
+      )}
     </>
   );
 }
