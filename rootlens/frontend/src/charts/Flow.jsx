@@ -15,7 +15,7 @@ export function FlowNode({ icon, title, text, value, tone, onOpen, step, childre
       {value != null && <span className="flow-node__value num">{value}</span>}
       {text && <span className="flow-node__text">{text}</span>}
       {children}
-      {onOpen && <span className="flow-node__more">Ayrıntı <Icon name="chevron-right" size={13} /></span>}
+      {onOpen && <span className="flow-node__more" aria-hidden="true"><Icon name="chevron-right" size={13} /></span>}
     </Tag>
   );
 }

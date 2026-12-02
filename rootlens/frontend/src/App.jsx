@@ -7,7 +7,6 @@ import Icon from "./ui/Icon";
 import { ModalProvider, useModal } from "./ui/Modal";
 import Home from "./pages/Home";
 import HowItWorks from "./pages/HowItWorks";
-import HowItWorksDetail from "./pages/HowItWorksDetail";
 import Experiment from "./pages/Experiment";
 import Results from "./pages/Results";
 import ResultsDetail from "./pages/ResultsDetail";
@@ -58,7 +57,6 @@ function Shell() {
   else if (page === "sonuc") content = <Results go={go} runId={parts[1]} />;
   else if (page === "karsilastirma") content = <Compare go={go} section={parts[1] || "model"} />;
   else if (page === "loglar") content = <LogFiles />;
-  else if (page === "nasil" && parts[1] === "ayrinti") content = <HowItWorksDetail go={go} />;
   else if (page === "nasil") content = <HowItWorks go={go} />;
   else content = <Assistant go={go} />;
 

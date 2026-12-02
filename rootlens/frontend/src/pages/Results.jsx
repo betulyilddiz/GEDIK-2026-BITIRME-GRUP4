@@ -5,11 +5,11 @@ import HeatGrid from "../charts/HeatGrid";
 import Ring from "../charts/Ring";
 import ServiceMap from "../charts/ServiceMap";
 import { api, links } from "../api";
-import { alarmSlices, answerFor, heatData, isNormalRun, mapData, story, windowState } from "../lib/derive";
+import { alarmSlices, answerFor, heatData, isNormalRun, mapData, windowState } from "../lib/derive";
 import { formatClock, number, percent, signalValue } from "../lib/format";
 import { cellRates, gradeModel, measures } from "../lib/grade";
 import { aiMethods, matrixColumns, methods, serviceName } from "../lib/labels";
-import { AlarmModal, MinuteModal, ModelModal, ServiceModal, SourcesModal, StoryModal } from "../modals/ResultModals";
+import { AlarmModal, MinuteModal, ModelModal, ServiceModal, SourcesModal } from "../modals/ResultModals";
 import { useStudy } from "../state/StudyContext";
 import { Button, Card, Chip, EmptyState, LinkButton, LoadingCard, PageHead } from "../ui";
 import Icon from "../ui/Icon";
@@ -46,7 +46,6 @@ export function ResultBody({ run, go, lab = false }) {
   const { openModal } = useModal();
   const answer = answerFor(run, model, windowStart);
   const normal = isNormalRun(run);
-  const steps = story(run, model, answer);
   const map = mapData(run, answer.bucket, model);
   const openService = (service) => openModal({ title: serviceName(service), icon: "box", content: <ServiceModal service={service} />, wide: true });
 
@@ -55,8 +54,6 @@ export function ResultBody({ run, go, lab = false }) {
       <Card title={normal ? "Yanlış alarm var mı?" : "Sonuç ve kanıt"} icon="search" delay={2}>
         <Answer run={run} answer={answer} normal={normal} model={model} onService={openService} go={go} lab={lab} />
       </Card>
-
-      <StoryStrip steps={steps.filter((s) => s.key !== "found")} normal={normal} onOpen={(key, title) => openModal({ title, icon: "flow", content: <StoryModal step={key} /> })} />
 
       <Card title="Servis haritası" icon="map" delay={4}
         headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · adaylar: {answer.candidates.slice(0, 3).map((c, i) => `${i + 1}. ${serviceName(c.service)} (${number(c.rank_score)})`).join(" · ") || "yok"} · bir servise tıkla</span>}>
@@ -87,40 +84,10 @@ export function ResultBody({ run, go, lab = false }) {
       </Card>
 
       <div className="row results-actions">
-        <Button icon="chat" onClick={() => go("asistan")}>Asistana sor</Button>
         {!lab && <LinkButton icon="download" href={links.exportRun(run.id)}>Veriyi indir</LinkButton>}
       </div>
     </>
   );
-}
-
-const stepTitles = { learn: "Normali öğrendik", fault: "Arızayı açtık", seen: "Tuhaflık görüldü", found: "Kaynak bulundu" };
-const stepIcons = { learn: "brain", fault: "bolt", seen: "search", found: "target" };
-
-function StoryStrip({ steps, normal, onOpen }) {
-  const titles = normal ? { ...stepTitles, fault: "Arıza açmadık", seen: "Alarm kontrolü", found: "İlk aday" } : stepTitles;
-  return (
-    <ol className="story enter" aria-label="Deneyin hikâyesi">
-      {steps.map((step, i) => (
-        <li key={step.key} className={"story__step" + (step.done ? " is-done" : "")} style={{ "--i": i }}>
-          <button type="button" onClick={() => onOpen(step.key, titles[step.key])}>
-            <span className="story__icon"><Icon name={stepIcons[step.key]} size={22} /></span>
-            <span className="story__title">{titles[step.key]}</span>
-            <span className="story__value">
-              {step.key === "found" ? (step.value ? serviceName(step.value) : "—") : step.value}
-              {step.key === "found" && step.verdict && <VerdictIcon verdict={step.verdict} />}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function VerdictIcon({ verdict }) {
-  const map = { right: ["check", "good", "doğru"], wrong: ["x", "bad", "yanlış"], tied: ["half", "mid", "kararsız"] };
-  const [icon, tone, word] = map[verdict];
-  return <Icon name={icon} size={16} strokeWidth={3} className={`tone-text-${tone}`} title={word} />;
 }
 
 /** The strongest real measurement behind the answer: failed-call rate before and during the fault, else the model's top deviating signal. */

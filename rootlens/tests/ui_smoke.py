@@ -196,7 +196,7 @@ with sync_playwright() as p:
     page.goto(UI + "/#/nasil")
     page.wait_for_selector("h1:has-text('Nasıl çalışır?')", timeout=30000)
     page.wait_for_timeout(1500)
-    page.locator("main").get_by_text("Ayrıntı", exact=True).first.click()
+    page.locator("main button.flow-node").first.click()
     modal_opens("nasıl çalışır · kutu ayrıntısı açılıyor")
     page.screenshot(path=str(OUT / "5_nasil.png"))
 
