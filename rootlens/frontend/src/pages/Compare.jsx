@@ -58,7 +58,10 @@ function Winners({ data, go }) {
   const excluded = data?.excluded_runs || [];
   return (
     <Card>
-      <ModelReport cells={cells} caption={`${data?.runs ?? "—"} deney.`} />
+      <ModelReport cells={cells} caption={(() => {
+        const c = cells[aiMethods[0]];
+        return `${data?.runs ?? "—"} geçerli deney` + (c ? ` · ${c.tp + c.fn} arıza dakikası + ${c.fp + c.tn} normal dakika (her model aynı dakikalarda ölçüldü).` : ".");
+      })()} />
       {excluded.length > 0 && (
         <details className="more">
           <summary>Hesaba katılmayan {excluded.length} deney ve nedeni <span className="faint">· deneye tıkla, sonucu açılır</span></summary>
