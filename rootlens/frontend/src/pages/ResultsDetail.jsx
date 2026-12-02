@@ -71,7 +71,7 @@ export default function ResultsDetail({ go, runId }) {
 
       <section id="tum-yontemler" className="detail-section card card--flat">
         <h2>Tüm yöntemler ve veri kaynakları</h2>
-        <p className="note">Tek kaynaklı eşik yöntemleri (Metrik, Log, Trace), birleşik eşik (M+L+T) ve üç yapay zekâ modeli; {evaluation.common_windows}/{evaluation.labeled_windows} etiketli dakika ortak.</p>
+        <p className="note">Tek kaynaklı eşik yöntemleri (Metrik, Log, Trace), birleşik eşik (M+L+T) ve beş yapay zekâ modeli; {evaluation.common_windows}/{evaluation.labeled_windows} etiketli dakika ortak.</p>
         <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods)} detection={run.detection_seconds} />
       </section>
 
@@ -258,10 +258,10 @@ function Training({ run }) {
   if (!services.length) return <p className="muted">Eğitim için servis başına en az {run.result.model?.minimum_reference_windows ?? run.result.minimum_reference_windows} normal dakika ve en az iki veri türü gerekir.</p>;
   return (
     <div className="table-wrap"><table className="table">
-      <thead><tr><th>Servis</th><th className="num">Normal dakika</th><th>Veri türleri</th><th>Sinyaller</th></tr></thead>
+      <thead><tr><th>Servis</th><th className="num">Normal dakika</th><th>Veri türleri</th><th className="num">Sinyal sayısı</th></tr></thead>
       <tbody>{services.map(([name, info]) => (
         <tr key={name}><th scope="row">{serviceTitle(name)}</th><td className="num">{info.training_windows}</td>
-          <td>{info.sources.map((s) => sourceByKey[s]?.tech || s).join(", ")}</td><td>{info.features.join(", ")}</td></tr>
+          <td>{info.sources.map((s) => sourceByKey[s]?.tech || s).join(", ")}</td><td className="num" title={info.features.join(", ")}>{info.features.length}</td></tr>
       ))}</tbody>
     </table></div>
   );

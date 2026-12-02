@@ -84,3 +84,25 @@ def test_file_list_and_tail_read_the_files_back(tmp_path):
     assert [line.split(" | ")[3] for line in view["lines"]] == [f"line {i}" for i in range(25, 30)]   # newest five, oldest first
     assert log_archive.tail(tmp_path, "odeme/2026-12-02_saglikli.log", limit=50, text="line 7")["lines"][0].endswith("trace=abc")
     assert log_archive.tail(tmp_path, "../secret.log") is None
+
+
+def test_every_finished_experiment_gets_its_own_log_folder(tmp_path, monkeypatch):
+    async def fake_fetch(cfg, start, end):
+        return [] if start.minute < 5 else [("a", doc("payment", 17, "Payment request failed.", stamp=start.isoformat()))]
+
+    monkeypatch.setattr(log_archive, "fetch", fake_fetch)
+    run = {"id": "r1", "service": "payment", "fault_variant": "100%", "started_at": "2026-12-01T10:00:00+00:00",
+           "completed_at": "2026-12-01T10:10:00+00:00", "phase": "complete", "window_seconds": 60, "windows": [
+               {"start": "2026-12-01T10:00:00+00:00", "stage": "control"}, {"start": "2026-12-01T10:05:00+00:00", "stage": "fault"}]}
+    stored = [("cart", {"@timestamp": "2026-12-01T10:00:20Z", "severityNumber": 9, "body": "stored line", "_id": "s1"})]
+    archiver = LogArchiver(lambda: {}, root=tmp_path, runs=lambda: [run], get_run=lambda _id: run, stored=lambda _id: stored)
+    assert asyncio.run(archiver.sync_runs()) == ["r1"]
+    assert asyncio.run(archiver.sync_runs()) == []                       # written once
+    folder = tmp_path / "deneyler" / "2026-12-01_1000_payment_100"
+    assert (folder / "ariza_donemi" / "odeme" / "sagliksiz.log").read_text(encoding="utf-8").count("Payment request failed.") == 1
+    assert "stored line" in (folder / "normal_donem" / "uygulama" / "cart" / "saglikli.log").read_text(encoding="utf-8")   # OpenSearch empty: stored copy
+    meta = log_archive.list_runs(tmp_path)[0]
+    assert meta["id"] == "r1" and meta["counts"]["ariza_donemi/odeme/sagliksiz.log"] == 1
+    assert all(not f["path"].startswith("deneyler") for f in log_archive.list_files(tmp_path))   # daily list stays apart
+    LogArchiver(lambda: {}, root=tmp_path).prune(datetime(2027, 1, 1, tzinfo=timezone.utc))
+    assert folder.exists() and (folder / "deney.json").exists()                                   # never pruned

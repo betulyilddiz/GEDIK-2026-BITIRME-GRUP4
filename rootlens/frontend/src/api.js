@@ -49,6 +49,7 @@ export const api = {
   run: (id, signal) => request("/study/runs/" + id, { signal }),
   report: () => request("/study/report"),
   logFiles: () => request("/logs/files"),
+  logRuns: () => request("/logs/runs"),
   logFileView: (path, limit, q) => request(`/logs/files/view?path=${encodeURIComponent(path)}&limit=${limit}&q=${encodeURIComponent(q || "")}`),
   faultStats: (id) => request(`/study/runs/${id}/fault-stats`),
   sources: () => request("/study/sources"),

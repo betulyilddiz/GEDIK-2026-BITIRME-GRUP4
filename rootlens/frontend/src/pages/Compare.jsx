@@ -20,13 +20,19 @@ const metricOptions = [
   { value: "top1", label: "Doğru servis" },
 ];
 
-export default function Compare({ go }) {
+const sectionTitles = {
+  model: ["Model raporu", "Beş model, üç veri türü birlikte, tüm geçerli deneylerin toplamı."],
+  senaryo: ["Senaryo sonuçları", "Her arıza türünde modellerin başarısı."],
+  veri: ["Veri kaynakları", "Hangi veri türü (metrik, log, çağrı izi) arızayı yakaladı?"],
+};
+
+export default function Compare({ go, section = "model" }) {
   const { completedCount, loadingRuns } = useStudy();
   const version = completedCount || null;
   const report = useReport(version);
   const sources = useSources(version);
-  const head = <PageHead title="Hangi model daha iyi?" text="Tüm deneylerin toplamı."
-    actions={<Button variant="ghost" iconRight="arrow-right" onClick={() => go("karsilastirma/ayrinti")}>Tüm ayrıntılar</Button>} />;
+  const [title, text] = sectionTitles[section] || sectionTitles.model;
+  const head = <PageHead title={title} text={text} />;
   if (loadingRuns || (version && (report.loading || sources.loading) && !report.data)) return <>{head}<LoadingCard lines={4} /></>;
   if (!version || report.error || !report.data) {
     return <>{head}<EmptyState icon="bars" title="Karşılaştırma için tamamlanmış deney gerekli"
@@ -36,27 +42,25 @@ export default function Compare({ go }) {
   return (
     <>
       {head}
-      <Winners data={sources.data} />
-      <ScenarioCard report={report.data} go={go} />
-      <Card title="Hangi veri işe yaradı?" icon="layers" delay={3} headExtra={<span className="faint">Arızalı dakikaları yakalama · {sources.data?.runs ?? "—"} deney</span>}>
+      {section === "model" && <Winners data={sources.data} />}
+      {section === "senaryo" && <ScenarioCard report={report.data} go={go} />}
+      {section === "veri" && <Card title="Hangi veri işe yaradı?" icon="layers" delay={1} headExtra={<span className="faint">Arızalı dakikaları yakalama · {sources.data?.runs ?? "—"} deney</span>}>
         {sources.data ? (
           <GroupedBars label="Veri türü ve modele göre yakalama"
             groups={matrixColumns.map((c) => ({ key: c.key, label: c.plain }))}
             series={aiMethods.map((key) => ({ key, label: methods[key], color: modelColors[key] }))}
             value={(group, s) => sources.data.rows?.[s.key]?.[group.key]?.recall ?? cellRates(sources.data.rows?.[s.key]?.[group.key]).recall} />
         ) : <p className="muted">Veri türü karşılaştırması yok.</p>}
-      </Card>
+      </Card>}
     </>
   );
 }
 
 function Winners({ data }) {
   const cells = Object.fromEntries(aiMethods.map((k) => [k, data?.rows?.[k]?.Hepsi]));
-  const best = winners(cells, aiMethods);
   return (
-    <Card title={best.length ? `Kazanan: ${best.map((k) => methods[k]).join(" + ")}` : "Model raporu"} icon="crown" delay={1}
-      headExtra={<span className="faint">{data?.runs ?? "—"} deney · üç veri türü birlikte · seçim ölçütü: denge puanı (F1)</span>}>
-      <ModelReport cells={cells} caption="Tüm geçerli deneylerin toplamı; beş model aynı dakikalarda değerlendirildi." />
+    <Card title="Modeller" icon="bars" delay={1} headExtra={<span className="faint">{data?.runs ?? "—"} deney · üç veri türü birlikte</span>}>
+      <ModelReport cells={cells} caption="Beş model aynı dakikalarda değerlendirildi." />
     </Card>
   );
 }
@@ -83,7 +87,7 @@ function ScenarioCard({ report, go }) {
           return { tone: value == null ? "empty" : t, icon: value == null ? null : toneIcon[t], text: value == null ? "—" : percentRound(value),
             title: `${row.label} · ${col.label}: ${value == null ? (normal ? "arıza yok; yalnız yanlış alarm ölçülür" : "hesaplanamadı") : percent(value)}` };
         }} />
-      <p className="faint">{invert ? "Yanlış alarmda düşük değer iyidir. " : ""}Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Satıra tıkla, ayrıntısını gör.</p>
+      <p className="faint">{invert ? "Yanlış alarmda düşük değer iyidir. " : ""}Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Bir hücreye tıkla, o senaryonun ayrıntısı açılır.</p>
     </Card>
   );
 }

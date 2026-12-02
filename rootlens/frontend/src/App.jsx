@@ -26,6 +26,9 @@ const menu = [
     { key: "ayrinti", label: "Teknik ayrıntılar", to: (id) => (id ? `sonuc/${id}/ayrinti` : "sonuc") },
   ] },
   { path: "karsilastirma", label: "Karşılaştırma", icon: "bars", subs: [
+    { key: "model", label: "Model raporu", to: () => "karsilastirma/model" },
+    { key: "senaryo", label: "Senaryo sonuçları", to: () => "karsilastirma/senaryo" },
+    { key: "veri", label: "Veri kaynakları", to: () => "karsilastirma/veri" },
     { key: "ayrinti", label: "Tüm tablolar", to: () => "karsilastirma/ayrinti" },
   ] },
   { path: "loglar", label: "Log dosyaları", icon: "doc" },
@@ -59,7 +62,7 @@ function Shell() {
   else if (page === "sonuc" && parts[2] === "ayrinti") content = <ResultsDetail go={go} runId={parts[1]} />;
   else if (page === "sonuc") content = <Results go={go} runId={parts[1]} />;
   else if (page === "karsilastirma" && parts[1] === "ayrinti") content = <CompareDetail go={go} />;
-  else if (page === "karsilastirma") content = <Compare go={go} />;
+  else if (page === "karsilastirma") content = <Compare go={go} section={parts[1] || "model"} />;
   else if (page === "loglar") content = <LogFiles />;
   else if (page === "nasil" && parts[1] === "ayrinti") content = <HowItWorksDetail go={go} />;
   else if (page === "nasil") content = <HowItWorks go={go} />;
@@ -73,14 +76,14 @@ function Shell() {
         <nav className="nav" aria-label="Ana menü">
           {menu.map((item) => item.group ? <p key={item.group} className="nav__group">{item.group}</p> : (
             <div key={item.path} className="nav__block">
-              <button type="button" className="nav__item" aria-current={(known ? page : "") === item.path && !(item.subs || []).some((sub) => parts[0] === item.path && parts[2] === sub.key || parts[1] === sub.key) ? "page" : undefined}
+              <button type="button" className="nav__item" aria-current={(known ? page : "") === item.path ? "page" : undefined}
                 onClick={() => go(item.path)}>
                 <Icon name={item.icon} />
                 <span>{item.label}</span>
                 {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
               </button>
               {(item.subs || []).map((sub) => {
-                const active = parts[0] === item.path && (parts[2] === sub.key || (item.path === "karsilastirma" && parts[1] === sub.key));
+                const active = parts[0] === item.path && (item.path === "karsilastirma" ? (parts[1] || "model") === sub.key : parts[2] === sub.key);
                 return <button type="button" key={sub.key} className="nav__sub" aria-current={active ? "page" : undefined} onClick={() => go(sub.to(study.resultId))}>{sub.label}</button>;
               })}
             </div>

@@ -1,6 +1,5 @@
 import { percent } from "../lib/format";
 import { aiMethods, methods } from "../lib/labels";
-import Icon from "../ui/Icon";
 
 const ratio = (a, b) => (b ? a / b : null);
 
@@ -33,21 +32,20 @@ export function ConfusionMatrix({ c, compact = false }) {
 
 /**
  * One table for every AI model: Precision, Recall, F1, false alarm rate and the confusion matrix side by side.
- * `cells` maps a model key to its TP/FP/FN/TN counts. The winner is the highest F1 (written in the caption).
+ * `cells` maps a model key to its TP/FP/FN/TN counts.
  */
 export default function ModelReport({ cells, onOpen, caption }) {
   const rows = aiMethods.map((key) => ({ key, r: rates(cells?.[key]) })).filter((row) => row.r);
-  const best = rows.reduce((top, row) => ((row.r.f1 ?? -1) > (top?.r.f1 ?? -1) ? row : top), null);
   if (!rows.length) return <p className="muted">Model sonucu yok.</p>;
   return (
     <div className="table-wrap">
       <table className="table model-report">
-        <caption className="faint">{caption || "Kazanan: denge puanı (F1) en yüksek model."} Yanlış alarmda düşük değer iyidir.</caption>
+        <caption className="faint">{caption ? caption + " " : ""}Yanlış alarmda düşük değer iyidir.</caption>
         <thead><tr><th>Model</th><th className="num">Precision</th><th className="num">Recall (yakalama)</th><th className="num">F1</th><th className="num">Yanlış alarm</th><th>Karmaşıklık matrisi</th></tr></thead>
         <tbody>{rows.map(({ key, r }) => (
-          <tr key={key} className={(key === best?.key ? "is-best " : "") + (onOpen ? "is-click" : "")} tabIndex={onOpen ? 0 : undefined}
+          <tr key={key} className={onOpen ? "is-click" : ""} tabIndex={onOpen ? 0 : undefined}
             onClick={onOpen ? () => onOpen(key) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === "Enter") onOpen(key); } : undefined}>
-            <th scope="row">{key === best?.key && <Icon name="crown" size={15} />} {methods[key]}</th>
+            <th scope="row">{methods[key]}</th>
             <td className="num">{percent(r.precision)}</td>
             <td className="num">{percent(r.recall)}</td>
             <td className="num"><b>{percent(r.f1)}</b></td>

@@ -33,6 +33,8 @@ SKIP_SERVICES = ("otelcol", "opentelemetry-collector")   # the collector's own l
 LAG = timedelta(seconds=45)       # logs arrive in OpenSearch a little late; wait before copying a minute
 STEP = timedelta(minutes=1)
 PAGE = 5000
+NL = chr(10)
+RUNS_DIR = "deneyler"   # one folder per experiment, never pruned
 KEEP_DAYS = int(os.environ.get("LOG_ARCHIVE_DAYS", "3"))
 CATEGORY_NAMES = {"odeme": "Ödeme hareketleri", "uygulama": "Uygulama içi hareketler"}
 HEALTH_NAMES = {"saglikli": "Sağlıklı (INFO)", "sagliksiz": "Sağlıksız (WARN / ERROR)"}
@@ -142,8 +144,9 @@ def readme(title, rows):
 class LogArchiver:
     """Copies new log lines to the daily files every minute, from where it left off."""
 
-    def __init__(self, settings, root=ARCHIVE_DIR):
+    def __init__(self, settings, root=ARCHIVE_DIR, runs=None, get_run=None, stored=None):
         self.settings = settings
+        self.runs, self.get_run, self.stored = runs, get_run, stored   # experiment list, full experiment, its stored log rows
         self.root = Path(root)
         self.state = self.root / ".kaldigi_yer"
         self.last = {}
@@ -172,9 +175,26 @@ class LogArchiver:
     def prune(self, now):
         """Remove daily files older than KEEP_DAYS days."""
         limit = (now - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
-        for path in self.root.glob("**/*_*.*"):
+        for path in daily_paths(self.root, "*_*.*"):    # experiment logs are kept
             if path.name[:10] < limit:
                 path.unlink(missing_ok=True)
+
+    async def sync_runs(self, limit=10, settle=timedelta(minutes=3)):
+        """Write the log folder of finished experiments that have none yet (a few per round, oldest first)."""
+        if not self.runs or not self.get_run:
+            return []
+        done = {meta["id"] for meta in list_runs(self.root)}
+        now = datetime.now(timezone.utc)
+        waiting = [entry for entry in self.runs() if entry.get("phase") == "complete" and entry["id"] not in done
+                   and (_parse(entry.get("completed_at")) or now) <= now - settle]
+        written = []
+        for entry in sorted(waiting, key=lambda e: e.get("started_at") or "")[:limit]:
+            run = self.get_run(entry["id"])
+            if run:
+                meta = await write_run_logs(self.settings(), run, self.root, self.stored(run["id"]) if self.stored else None)
+                if meta:
+                    written.append(meta["id"])
+        return written
 
     async def watch(self, every=60):
         while True:
@@ -182,10 +202,14 @@ class LogArchiver:
                 await self.step()
             except Exception as error:   # OpenSearch down or disk full must not stop the analyzer
                 LOGGER.warning("Log arşivi bu turda yazılamadı: %s", error)
+            try:
+                await self.sync_runs()
+            except Exception as error:
+                LOGGER.warning("Deney logları bu turda yazılamadı: %s", error)
             await asyncio.sleep(every)
 
     def status(self):
-        files = sorted(str(path.relative_to(self.root)).replace("\\", "/") for path in self.root.glob("**/*.log")) if self.root.exists() else []
+        files = sorted(path.relative_to(self.root).as_posix() for path in daily_paths(self.root)) if self.root.exists() else []
         return {"folder": str(self.root), "keep_days": KEEP_DAYS, "until": self.checkpoint().isoformat() if self.checkpoint() else None,
                 "files": files, "last_round": self.last}
 
@@ -235,15 +259,23 @@ def _inside(root, relative):
     return path
 
 
+def daily_paths(root, pattern="*.log"):
+    """Only the daily folders (odeme/, uygulama/<service>/): the experiment folders are never walked (slow on a shared disk)."""
+    root = Path(root)
+    return [*root.glob(f"odeme/{pattern}"), *root.glob(f"uygulama/*/{pattern}")]
+
+
 def list_files(root=ARCHIVE_DIR):
     """Every daily .log file: which category / service, which day, healthy or not, size and whether a raw .jsonl twin exists."""
     root = Path(root)
     out = []
     if not root.exists():
         return out
-    for path in sorted(root.glob("**/*.log")):
+    for path in sorted(daily_paths(root)):
         relative = path.relative_to(root).as_posix()
         parts = relative.split("/")
+        if parts[0] == RUNS_DIR:
+            continue
         day, _, health = path.stem.partition("_")
         out.append({"path": relative, "category": parts[0], "service": "payment" if parts[0] == "odeme" else parts[1] if len(parts) > 2 else "",
                     "day": day, "health": health, "bytes": path.stat().st_size, "raw": path.with_suffix(".jsonl").exists()})
@@ -277,3 +309,71 @@ def tail(root, relative, limit=200, text=""):
             if not wanted or wanted in line.lower():
                 lines.append(line)
     return {"path": relative, "bytes": size, "lines": list(reversed(lines)), "limit": limit, "filter": text}
+
+
+# --- experiment logs: every finished experiment gets its own folder ----------------------------------
+
+def fault_variant(run):
+    return run.get("fault_variant") or (run.get("configuration") or {}).get("fault_variant")
+
+
+def run_folder_name(run):
+    """2026-12-01_1732_cart_100 — start time (UTC), service, fault variant."""
+    stamp = _parse(run.get("started_at")) or datetime.now(timezone.utc)
+    variant = safe_name(str(fault_variant(run) or "yok").replace("%", ""))
+    return f"{stamp.strftime('%Y-%m-%d_%H%M')}_{safe_name(run['service'])}_{variant}"
+
+
+def stored_documents(rows):
+    """Log documents saved with the experiment (used when OpenSearch no longer holds those days)."""
+    out = []
+    for service, document in rows:
+        document = dict(document)
+        _id = document.pop("_id", None)
+        document.setdefault("resource", {"service.name": service})
+        out.append((_id, document))
+    return out
+
+
+async def write_run_logs(cfg, run, root, stored=None):
+    """Write one experiment's logs: <root>/deneyler/<run>/{normal_donem,ariza_donemi}/{odeme,uygulama/<servis>}/{saglikli,sagliksiz}.log"""
+    periods = run_periods(run)
+    if not periods:
+        return None
+    folder = Path(root) / RUNS_DIR / run_folder_name(run)
+    counts, source = {}, "opensearch"
+    for period, (start, end) in periods.items():
+        documents = await fetch(cfg, start, end)
+        if not documents and stored is not None:
+            # OpenSearch lost these days: fall back to the log lines stored with the experiment for this period
+            documents = [(i, d) for i, d in stored_documents(stored) if (t := _parse(d.get("@timestamp"))) and start <= t < end]
+            source = "deney_kaydi" if documents else source
+        groups = group(documents)
+        for key in sorted({"odeme", *(k for k, _ in groups)}):
+            for health in HEALTH_NAMES:
+                rows = groups.get((key, health), [])
+                base = folder / period / key / health
+                base.parent.mkdir(parents=True, exist_ok=True)
+                base.with_suffix(".log").write_text("".join(line + NL for _, line, _ in rows), encoding="utf-8")
+                if keeps_raw(key.split("/")[0], health):
+                    base.with_suffix(".jsonl").write_text("".join(original + NL for _, _, original in rows), encoding="utf-8")
+                counts[f"{period}/{key}/{health}.log"] = len(rows)
+    meta = {"id": run["id"], "service": run["service"], "fault_variant": fault_variant(run), "started_at": run.get("started_at"),
+            "periods": {name: [a.isoformat(), b.isoformat()] for name, (a, b) in periods.items()}, "source": source, "counts": counts}
+    (folder / "deney.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    (folder / "BENIOKU.txt").write_text(readme(f"RootLens deney logları · {run['service']} · {fault_variant(run) or ''} · {run.get('started_at')}", counts), encoding="utf-8")
+    return meta
+
+
+def list_runs(root=ARCHIVE_DIR):
+    """Every experiment folder with its description and line counts."""
+    out = []
+    base = Path(root) / RUNS_DIR
+    for meta_file in sorted(base.glob("*/deney.json"), reverse=True) if base.exists() else []:
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        meta["folder"] = f"{RUNS_DIR}/{meta_file.parent.name}"
+        out.append(meta)
+    return out

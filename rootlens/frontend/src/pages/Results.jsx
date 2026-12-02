@@ -72,7 +72,7 @@ export function ResultBody({ run, go, lab = false }) {
       </Card>
 
       <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · satıra tıkla, ayrıntısını gör</span>}>
-        <ModelReport cells={run.result.evaluation.methods} caption="Bu deneyde denge puanı (F1) en yüksek model taçla işaretli."
+        <ModelReport cells={run.result.evaluation.methods} caption="Bu deneyin dakikaları."
           onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
       </Card>
 

@@ -319,3 +319,8 @@
 
 /* five model names in the page-head picker: let the head actions wrap and shrink on phones */
 @media (max-width: 760px) { .page-head, .page-head__actions { min-width: 0; max-width: 100%; } .page-head__actions { flex-wrap: wrap; } .page-head__actions > * { min-width: 0; max-width: 100%; } }
+
+/* log page controls (experiment picker, two switches) wrap on phones */
+@media (max-width: 760px) { .card .row { flex-wrap: wrap; } .card .row > * { min-width: 0; max-width: 100%; } .select { max-width: 100%; } }
+.logfiles code, .card .faint code { overflow-wrap: anywhere; word-break: break-all; }
+.logfiles > * { min-width: 0; }

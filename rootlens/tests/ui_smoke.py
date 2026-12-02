@@ -62,8 +62,8 @@ with sync_playwright() as p:
     page.goto(UI + "/")
     page.wait_for_selector("text=Son deney", timeout=30000)
     check("menü · 7 ana sayfa", page.locator(".nav__item").count() == 7)
-    check("menü · alt sekmeler (Ham kayıtlar, Teknik ayrıntılar, Tüm tablolar) ve Yardım grubu",
-          page.locator(".nav__sub").count() == 3 and page.locator(".nav__group", has_text="Yardım").count() == 1)
+    check("menü · alt sekmeler (Sonuç 2, Karşılaştırma 4) ve Yardım grubu",
+          page.locator(".nav__sub").count() == 6 and page.locator(".nav__group", has_text="Yardım").count() == 1)
     page.wait_for_selector(".status-pill >> text=kaynak bağlı", timeout=30000)
     page.locator(".nav__sub", has_text="Ham kayıtlar").click()
     page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
@@ -129,24 +129,36 @@ with sync_playwright() as p:
         check("deney · başlat düğmesi var (basılmadı)", page.get_by_role("button", name="Deneyi başlat").count() == 1)
     page.screenshot(path=str(OUT / "3_deney.png"))
 
-    # ---------- Karşılaştırma
+    # ---------- Karşılaştırma: every sub tab opens its own section
     page.goto(UI + "/#/karsilastirma")
-    page.wait_for_selector("text=Kazanan", timeout=60000)
-    check("karşılaştırma · kazanan ve ölçütü yazıyor", page.get_by_text("seçim ölçütü: denge puanı (F1)").count() == 1)
+    page.wait_for_selector("table.model-report", timeout=60000)
+    check("karşılaştırma · 'Kazanan' yok", page.get_by_text("Kazanan").count() == 0 and page.locator("table.model-report svg").count() == 0)
     table = page.locator("table.model-report").first
     check("karşılaştırma · model raporu 5 model, Precision/Recall/F1 ve karmaşıklık matrisi",
           table.locator(":scope > tbody > tr").count() == 5 and table.locator("table.cm").count() == 5 and all(t in table.inner_text() for t in ("Precision", "Recall", "F1", "Isolation Forest", "KNN")))
+    check("karşılaştırma · model raporu sayfasında senaryo tablosu yok", page.locator(".heat").count() == 0)
+    page.screenshot(path=str(OUT / "4_karsilastirma.png"))
+    page.locator(".nav__sub", has_text="Senaryo sonuçları").click()
+    page.wait_for_selector(".heat__row", timeout=30000)
+    check("karşılaştırma · 'Senaryo sonuçları' alt sekmesi yalnız senaryo tablosunu açıyor", "karsilastirma/senaryo" in page.url and page.locator("table.model-report").count() == 0)
     check("karşılaştırma · yakalama ve F1 ayrı adlarla", page.get_by_role("button", name="Arızayı yakalama").count() == 1 and page.get_by_role("button", name="Denge puanı (F1)").count() == 1)
-    check("karşılaştırma · 'Arızayı bulma' adı kalmadı", page.get_by_text("Arızayı bulma").count() == 0)
     page.get_by_role("button", name="Denge puanı (F1)").click()
     page.wait_for_timeout(600)
     page.locator(".heat__row:not(.heat__row--head) button").first.click()
     modal_opens("karşılaştırma · senaryo hücresi ayrıntıyı açıyor")
-    page.screenshot(path=str(OUT / "4_karsilastirma.png"))
+    page.screenshot(path=str(OUT / "4b_senaryo.png"))
+    page.locator(".nav__sub", has_text="Veri kaynakları").click()
+    page.wait_for_selector("text=Hangi veri işe yaradı?", timeout=30000)
+    check("karşılaştırma · 'Veri kaynakları' alt sekmesi", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0)
+    page.locator(".nav__sub", has_text="Tüm tablolar").click()
+    page.wait_for_selector("h1:has-text('Karşılaştırma ayrıntıları')", timeout=30000)
+    check("karşılaştırma · 'Tüm tablolar' alt sekmesi", "karsilastirma/ayrinti" in page.url)
 
     # ---------- Log dosyaları
     page.goto(UI + "/#/loglar")
     page.wait_for_selector("h1:has-text('Log dosyaları')", timeout=30000)
+    page.get_by_role("button", name="Günlük loglar").click()
+    page.wait_for_selector("select[aria-label='Gün']", timeout=30000)
     page.get_by_role("button", name="Sağlıklı (INFO)").click()
     page.wait_for_selector(".logfile", timeout=20000)
     names = page.locator(".logfile__name").all_inner_texts()
@@ -155,6 +167,18 @@ with sync_playwright() as p:
     check("log dosyaları · seçili dosyanın orijinal satırları ekranda", page.locator(".logline-raw").count() >= 10 and " | " in page.locator(".logline-raw").first.inner_text())
     check("log dosyaları · indirme bağlantısı", page.get_by_role("link", name=".log indir").count() == 1)
     page.screenshot(path=str(OUT / "5b_loglar.png"))
+    page.get_by_role("button", name="Deney logları").click()
+    page.wait_for_selector("select[aria-label='Deney']", timeout=30000)
+    if payment:
+        option = [o for o in page.locator("select[aria-label='Deney'] option").all() if "Hiçbiri geçmez" in o.inner_text() and "Ödeme" in o.inner_text()]
+        if option:
+            page.locator("select[aria-label='Deney']").select_option(option[0].get_attribute("value"))
+            page.wait_for_timeout(800)
+            page.wait_for_selector(".logfile", timeout=20000)
+            check("deney logları · %100 ödeme: arıza döneminde ödemenin sağlıksız logları", page.locator(".logfile__name", has_text="Ödeme").count() == 1)
+            page.wait_for_selector(".logline-raw", timeout=20000)
+            check("deney logları · orijinal 'Payment request failed' satırları ekranda", "Payment request failed" in page.locator(".logfile-view").inner_text())
+    page.screenshot(path=str(OUT / "5c_deney_loglari.png"))
 
     # ---------- Nasıl çalışır?
     page.goto(UI + "/#/nasil")

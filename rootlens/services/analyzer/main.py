@@ -16,7 +16,8 @@ from analysis import analyze
 from assistant import selected_model, MODEL, AssistantQuestion, configured_key, generate_answer, summarize_analysis, provider_name, model_name
 from fault_control import FaultControl
 from logbrowser import run_logs, run_samples, search_logs, service_counts
-from log_archive import ARCHIVE_DIR, LogArchiver, _inside, export_zip, list_files, run_periods, tail
+from log_archive import ARCHIVE_DIR, LogArchiver, _inside, export_zip, list_files, list_runs, run_periods, tail
+from logbrowser import _stored as stored_log_rows
 from study import Study, create_study_tables, COLLECTION_POLICY, SCENARIO_OPTIONS, SCENARIOS, NO_FAULT, MANUAL_VARIANTS
 from diagnostics import check_system
 import telemetry
@@ -191,7 +192,7 @@ async def fetch_trace(trace_id):
 study = Study(connection, collect_study_window, late_collect=collect_late_traces, fetch_trace=fetch_trace)
 fault_controls = FaultControl(connection, lambda run_id: study.get(run_id))
 experiment_queue = ExperimentQueue(connection, study, fault_controls, settings, check_system)
-log_archiver = LogArchiver(settings)
+log_archiver = LogArchiver(settings, runs=lambda: study.list(), get_run=study.get, stored=lambda run_id: stored_log_rows(connection, run_id))
 
 
 @asynccontextmanager
@@ -825,6 +826,12 @@ def logs_files():
     """The daily log files on disk, for the dashboard's file list."""
     return {"folder": "rootlens/log_kayitlari", "keep_days": log_archiver.status()["keep_days"], "until": log_archiver.status()["until"],
             "files": list_files(log_archiver.root)}
+
+
+@app.get("/logs/runs")
+def logs_runs():
+    """Experiment log folders: one per finished experiment, normal and fault period apart."""
+    return {"runs": list_runs(log_archiver.root)}
 
 
 @app.get("/logs/files/view")
