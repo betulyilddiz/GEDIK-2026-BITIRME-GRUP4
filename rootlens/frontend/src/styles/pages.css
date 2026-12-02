@@ -359,3 +359,5 @@
 .th-note { display: block; font-size: .72rem; font-weight: 500; color: var(--text-3); margin-top: 2px; }
 .model-report td, .model-report th { vertical-align: top; }
 .model-report .cm th { font-size: .72rem; color: var(--text-3); font-weight: 500; padding: 0 6px 0 0; text-align: left; white-space: nowrap; }
+.model-report .cm th, .model-report .cm td { vertical-align: middle; }
+.model-report .cm thead th, .model-report .cm thead td { background: transparent; border: 0; text-align: center; }
