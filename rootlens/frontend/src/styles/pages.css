@@ -326,3 +326,12 @@
 .logfiles > * { min-width: 0; }
 
 .logline-local { color: var(--text-3); font-weight: 600; }
+
+/* experiment logs: one table, normal period next to the fault period */
+.log-grid th[colspan] { text-align: center; }
+.log-grid tr.is-target th { color: var(--text); }
+.log-grid tfoot td, .log-grid tfoot th { font-weight: 700; }
+.count-btn { all: unset; box-sizing: border-box; cursor: pointer; min-width: 44px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); text-align: center; font-variant-numeric: tabular-nums; }
+.count-btn:hover { background: var(--surface-2); }
+.count-btn.is-bad { color: #ff8a8a; border-color: color-mix(in srgb, #ff6b6b 45%, transparent); }
+.count-btn[aria-pressed="true"] { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }

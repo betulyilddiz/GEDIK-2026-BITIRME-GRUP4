@@ -76,61 +76,76 @@ function FileList({ payment, app, selected, onPick, empty }) {
 
 const fileName = (category, service) => (category === "odeme" ? "Ödeme (payment)" : `${serviceName(service)} (${service})`);
 
-/** Logs of one experiment: normal period and fault period apart, payment and every other service apart. */
+/**
+ * Logs of one experiment as one table: a row per service, the normal period next to the fault period,
+ * healthy (INFO) and unhealthy (WARN / ERROR) lines counted apart. Clicking a number shows those original lines below.
+ */
 export function RunLogs({ runId: pinned, service: focus }) {
   const runs = usePoll(() => api.logRuns(), [], 60000);
   const [runId, setRunId] = useState("");
-  const [period, setPeriod] = useState("ariza_donemi");
-  const [health, setHealth] = useState("sagliksiz");
   const [picked, setPicked] = useState("");
   const list = runs.data?.runs || [];
   const run = list.find((r) => r.id === (pinned || runId)) || (pinned ? null : list[0]);
-  const allFiles = useMemo(() => Object.entries(run?.counts || {})
-    .map(([key, count]) => {
-      const [p, ...rest] = key.split("/");
-      const health_ = rest.pop().replace(".log", "");
-      const folder = rest.join("/");
-      const service = folder === "odeme" ? "payment" : folder.split("/")[1];
-      return { path: `${run.folder}/${key}`, period: p, health: health_, category: folder.split("/")[0], service, count,
-        name: fileName(folder.split("/")[0], service), note: `${count} satır`, raw: folder === "odeme" || health_ === "sagliksiz" };
-    }).filter((f) => f.count > 0), [run]);
-  const files = allFiles.filter((f) => f.period === period && f.health === health);
-  // Opened for one service (e.g. from the service map): show that service's file, faulty period and unhealthy lines first.
-  const [focused, setFocused] = useState("");
-  useEffect(() => {
-    if (!focus || !run || focused === run.id) return;
-    const order = [["ariza_donemi", "sagliksiz"], ["ariza_donemi", "saglikli"], ["normal_donem", "sagliksiz"], ["normal_donem", "saglikli"]];
-    for (const [p, h] of order) {
-      const hit = allFiles.find((f) => f.service === focus && f.period === p && f.health === h);
-      if (hit) { setPeriod(p); setHealth(h); setPicked(hit.path); break; }
-    }
-    setFocused(run.id);
-  }, [focus, run?.id, allFiles]); // eslint-disable-line react-hooks/exhaustive-deps
-  const payment = files.filter((f) => f.category === "odeme");
-  const app = files.filter((f) => f.category !== "odeme").sort((a, b) => b.count - a.count);
-  const selected = files.find((f) => f.path === picked) || payment[0] || app[0] || null;
+  const files = useMemo(() => Object.entries(run?.counts || {}).map(([key, count]) => {
+    const [period, ...rest] = key.split("/");
+    const health = rest.pop().replace(".log", "");
+    const folder = rest.join("/");
+    const category = folder.split("/")[0];
+    const service = folder === "odeme" ? "payment" : folder.split("/")[1];
+    return { path: `${run.folder}/${key}`, period, health, category, service, count, name: fileName(category, service), raw: folder === "odeme" || health === "sagliksiz" };
+  }), [run]);
+  const rows = useMemo(() => {
+    const by = {};
+    for (const f of files) (by[f.service] ||= { service: f.service, name: f.name, cells: {} }).cells[`${f.period}/${f.health}`] = f;
+    const bad = (r) => (r.cells["ariza_donemi/sagliksiz"]?.count || 0);
+    return Object.values(by).filter((r) => Object.values(r.cells).some((c) => c.count > 0))
+      .sort((a, b) => (b.service === run?.service) - (a.service === run?.service) || (b.service === "payment") - (a.service === "payment") || bad(b) - bad(a) || a.name.localeCompare(b.name));
+  }, [files, run?.service]);
+  // First view: the chosen (or broken) service, its fault-period errors if it has any.
+  const preferred = useMemo(() => {
+    const target = focus || run?.service;
+    const order = ["ariza_donemi/sagliksiz", "ariza_donemi/saglikli", "normal_donem/sagliksiz", "normal_donem/saglikli"];
+    const row = rows.find((r) => r.service === target) || rows[0];
+    for (const key of order) if (row?.cells[key]?.count) return row.cells[key].path;
+    return "";
+  }, [rows, focus, run?.service]);
+  const selected = files.find((f) => f.path === (picked || preferred)) || null;
 
   if (runs.loading) return <LoadingCard lines={4} />;
   if (!list.length || !run) return <EmptyState icon="doc" title="Bu deneyin logları hazırlanıyor" text="Biten her deneyin logları birkaç dakika içinde dosyaya yazılır." />;
-  const total = (p, h) => Object.entries(run.counts).filter(([k]) => k.startsWith(p + "/") && k.endsWith(`/${h}.log`)).reduce((s, [, n]) => s + n, 0);
+  const total = (key) => files.filter((f) => `${f.period}/${f.health}` === key).reduce((s, f) => s + f.count, 0);
+  const cell = (row, key, tone) => {
+    const f = row.cells[key];
+    if (!f || !f.count) return <td className="num faint">0</td>;
+    return <td className="num"><button type="button" className={"count-btn" + (tone ? " is-" + tone : "")} aria-pressed={selected?.path === f.path} onClick={() => setPicked(f.path)}>{f.count}</button></td>;
+  };
   return (
     <>
-      <section className="card card--flat">
-        <div className="row">
-          {!pinned && <select className="select" value={run.id} onChange={(e) => { setRunId(e.target.value); setPicked(""); }} aria-label="Deney">
+      {!pinned && (
+        <section className="card card--flat">
+          <select className="select" value={run.id} onChange={(e) => { setRunId(e.target.value); setPicked(""); }} aria-label="Deney">
             {list.map((r) => <option key={r.id} value={r.id}>{runLabel(r, true)} · {formatDate(r.started_at)}</option>)}
-          </select>}
-          <Segmented label="Dönem" value={period} onChange={(v) => { setPeriod(v); setPicked(""); }} options={periodOptions} />
-          <Segmented label="Durum" value={health} onChange={(v) => { setHealth(v); setPicked(""); }} options={healthOptions} />
-        </div>
-        <p className="faint">Sağlıksız kayıt: arıza döneminde <b>{total("ariza_donemi", "sagliksiz")}</b>, normal dönemde <b>{total("normal_donem", "sagliksiz")}</b> satır
-          {run.source === "deney_kaydi" ? " · OpenSearch bu günleri silmiş; deneyle saklanan kayıtlar kullanıldı" : ""} · klasör <code>rootlens/log_kayitlari/{run.folder}</code></p>
-      </section>
-      <div className="logfiles">
-        <FileList payment={payment} app={app} selected={selected} onPick={setPicked}
-          empty={health === "sagliksiz" ? "Bu dönemde uyarı veya hata seviyesinde log yok." : "Bu dönemde log yok."} />
-        <Viewer file={selected} title={selected ? selected.name : null} />
-      </div>
+          </select>
+        </section>
+      )}
+      <Card title="Servislerin logları" icon="doc" headExtra={<span className="faint">sayıya tıkla, o satırlar aşağıda açılır</span>}>
+        <div className="table-wrap"><table className="table log-grid">
+          <thead>
+            <tr><th rowSpan={2}>Servis</th><th colSpan={2} className="num">Normal dönem</th><th colSpan={2} className="num">Arıza dönemi</th></tr>
+            <tr><th className="num">Sağlıklı</th><th className="num">Hatalı</th><th className="num">Sağlıklı</th><th className="num">Hatalı</th></tr>
+          </thead>
+          <tbody>{rows.map((row) => (
+            <tr key={row.service} className={row.service === run.service ? "is-target" : ""}>
+              <th scope="row">{row.name}{row.service === run.service && <small className="faint"> · bozulan servis</small>}</th>
+              {cell(row, "normal_donem/saglikli")}{cell(row, "normal_donem/sagliksiz", "bad")}
+              {cell(row, "ariza_donemi/saglikli")}{cell(row, "ariza_donemi/sagliksiz", "bad")}
+            </tr>
+          ))}</tbody>
+          <tfoot><tr><th>Toplam</th><td className="num">{total("normal_donem/saglikli")}</td><td className="num">{total("normal_donem/sagliksiz")}</td><td className="num">{total("ariza_donemi/saglikli")}</td><td className="num">{total("ariza_donemi/sagliksiz")}</td></tr></tfoot>
+        </table></div>
+        <p className="faint">Sağlıklı: INFO seviyesindeki loglar. Hatalı: WARN veya ERROR seviyesindeki loglar. Seviye logun kendisinde yazar, değiştirilmez.{run.source === "deney_kaydi" ? " Bu deneyin günleri OpenSearch'ten silinmiş; deneyle saklanan loglar kullanıldı." : ""}</p>
+      </Card>
+      <Viewer file={selected} title={selected ? `${selected.name} · ${selected.period === "ariza_donemi" ? "arıza dönemi" : "normal dönem"} · ${selected.health === "sagliksiz" ? "hatalı" : "sağlıklı"} loglar` : null} />
     </>
   );
 }

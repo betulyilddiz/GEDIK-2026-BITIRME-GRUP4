@@ -163,8 +163,12 @@ with sync_playwright() as p:
         page.wait_for_selector("h1:has-text('Ham veriler')", timeout=30000)
         check("ham veriler · tek sayfa, üç sekme (Loglar, Metrikler, Trace); günlük log yok",
               all(page.get_by_role("button", name=n, exact=True).count() == 1 for n in ("Loglar", "Metrikler", "Trace")) and page.get_by_role("button", name="Günlük loglar").count() == 0)
-        page.wait_for_selector(".logfile", timeout=30000)
-        check("kayıtlar · %100 ödeme: arıza döneminde ödemenin sağlıksız logları", page.locator(".logfile__name", has_text="Ödeme").count() == 1)
+        page.wait_for_selector("table.log-grid", timeout=30000)
+        grid = page.locator("table.log-grid")
+        check("ham veriler · tek tablo: servisler x normal/arıza dönemi x sağlıklı/hatalı", grid.locator("thead").inner_text().count("Hatalı") == 2 and grid.locator("thead").inner_text().count("Sağlıklı") == 2)
+        payment_row = grid.locator("tbody tr", has_text="Ödeme")
+        check("ham veriler · %100 ödeme: normal dönemde 0, arıza döneminde 29 hatalı log", payment_row.locator("td").nth(1).inner_text().strip() == "0" and payment_row.locator("td").nth(3).inner_text().strip() == "29")
+        check("ham veriler · ilk açılışta bozulan servisin arıza dönemi hatalı logları seçili", page.locator(".count-btn[aria-pressed='true']").inner_text().strip() == "29")
         page.wait_for_selector(".logline-raw", timeout=20000)
         check("kayıtlar · orijinal 'Payment request failed' satırları ekranda", "Payment request failed" in page.locator(".logfile-view").inner_text())
         check("kayıtlar · .log ve orijinal .jsonl indirme", page.get_by_role("link", name=".log indir").count() == 1 and page.get_by_role("link", name="Orijinal (.jsonl)").count() == 1)
@@ -176,8 +180,8 @@ with sync_playwright() as p:
         page.goto(f"{UI}/#/sonuc/{payment['id']}")
         page.wait_for_selector("text=Sonuç ve kanıt", timeout=30000)
         page.goto(f"{UI}/#/sonuc/{payment['id']}/kayitlar?servis=checkout")
-        page.wait_for_selector(".logfile[aria-pressed='true']", timeout=30000)
-        check("ham veriler · servis seçili açılıyor (checkout)", "checkout" in page.locator(".logfile[aria-pressed='true']").inner_text())
+        page.wait_for_selector(".count-btn[aria-pressed='true']", timeout=30000)
+        check("ham veriler · servis seçili açılıyor (checkout)", "checkout" in page.locator("tr:has(.count-btn[aria-pressed='true'])").inner_text())
 
 
     # ---------- Nasıl çalışır?
