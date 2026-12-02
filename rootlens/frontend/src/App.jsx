@@ -21,14 +21,13 @@ const menu = [
   { path: "", label: "Özet", icon: "home" },
   { path: "deney", label: "Deney", icon: "flask" },
   { path: "sonuc", label: "Sonuç", icon: "target", subs: [
-    { key: "kayitlar", label: "Ham kayıtlar", to: (id) => (id ? `sonuc/${id}/kayitlar` : "sonuc") },
+    { key: "kayitlar", label: "Kayıtlar", to: (id) => (id ? `sonuc/${id}/kayitlar` : "sonuc") },
     { key: "ayrinti", label: "Teknik ayrıntılar", to: (id) => (id ? `sonuc/${id}/ayrinti` : "sonuc") },
   ] },
   { path: "karsilastirma", label: "Karşılaştırma", icon: "bars", subs: [
     { key: "senaryo", label: "Senaryo sonuçları", to: () => "karsilastirma/senaryo" },
     { key: "veri", label: "Veri kaynakları", to: () => "karsilastirma/veri" },
   ] },
-  { path: "loglar", label: "Log dosyaları", icon: "doc" },
   { group: "Yardım" },
   { path: "nasil", label: "Nasıl çalışır?", icon: "flow" },
   { path: "asistan", label: "Asistan", icon: "chat" },

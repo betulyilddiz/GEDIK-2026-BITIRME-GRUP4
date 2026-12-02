@@ -6,6 +6,7 @@ import { dataSources, observabilityTools, runLabel, serviceName, sourceByKey } f
 import { useStudy } from "../state/StudyContext";
 import { Banner, Button, Chip, EmptyState, LinkButton, LoadingCard, PageHead, Segmented } from "../ui";
 import Icon from "../ui/Icon";
+import { DailyLogs, RunLogs } from "./LogFiles";
 
 // The export holds every collected record of a finished run (several MB). Keep only the last one.
 let cached = { id: null, data: null };
@@ -71,30 +72,25 @@ export default function Records({ go, runId }) {
   useEffect(() => { setShown(PAGE); }, [source, service, minute, onlyProblems]);
 
   const back = <button type="button" className="back-link" onClick={() => go(`sonuc/${runId || run?.id || ""}`)}><Icon name="arrow-left" size={16} />Sonuca dön</button>;
-  const head = <PageHead title="Ham kayıtlar" text={run ? `${runLabel(run, true)} · RootLens'in topladığı her kayıt` : "RootLens'in topladığı her kayıt"} back={back} />;
+  const head = <PageHead title="Kayıtlar" text={run ? `${runLabel(run, true)} · loglar, metrikler ve çağrı izleri · zamanlar UTC (Türkiye = UTC+3)` : "Loglar, metrikler ve çağrı izleri"} back={back} />;
   if (exported.loading) return <>{head}<LoadingCard lines={6} /></>;
   if (exported.error) {
     return <>{head}<EmptyState icon="clock" title={exported.error.message === "running" ? "Deney bitince açılır" : "Kayıtlar yüklenemedi"}
-      text={exported.error.message === "running" ? "Ham kayıtlar deney tamamlanınca ya da durdurulunca görüntülenebilir." : "Analiz servisine ulaşılamadı."} /></>;
+      text={exported.error.message === "running" ? "Kayıtlar deney tamamlanınca ya da durdurulunca görüntülenebilir." : "Analiz servisine ulaşılamadı."} /></>;
   }
 
   return (
     <>
       {head}
-      <section className="card card--flat stack" aria-label="Logları dosyaya aktar">
+      <section className="card card--flat">
         <div className="row-between">
-          <h2 className="card__title">Logları dosyaya aktar</h2>
-          <div className="row">
-            {(runId || run?.id) && <LinkButton icon="download" href={links.exportLogs(runId || run.id)}>Bu deneyin logları (zip)</LinkButton>}
-            <LinkButton icon="download" href={links.exportRecentLogs(60)}>Son 1 saatin logları (zip)</LinkButton>
-          </div>
+          <Segmented label="Kayıt türü" value={source} onChange={setSource} options={kinds} />
+          {(runId || run?.id) && <LinkButton icon="download" href={links.exportLogs(runId || run.id)}>Bu deneyin logları (zip)</LinkButton>}
         </div>
-        <p className="faint">Ödeme ve her servis ayrı, normal ve arıza dönemi ayrı, sağlıklı ve sağlıksız ayrı. Satırları ekranda görmek için menüdeki <b>Log dosyaları</b>.</p>
       </section>
+      {source === "OpenSearch" ? <RunLogs runId={runId || run?.id} /> : source === "gunluk" ? <DailyLogs /> : <>
       <section className="card card--flat stack">
         <div className="row">
-          <Segmented label="Veri türü" value={source} onChange={setSource}
-            options={dataSources.map((s) => ({ value: s.key, label: s.plain }))} />
           <select className="select" value={service} onChange={(e) => setService(e.target.value)} aria-label="Servis">
             <option value="">Tüm servisler</option>
             {services.map((s) => <option key={s} value={s}>{serviceName(s)}</option>)}
@@ -125,9 +121,12 @@ export default function Records({ go, runId }) {
         )}
         {rows.length > shown && <Button onClick={() => setShown(shown + PAGE)}>{PAGE} tane daha göster</Button>}
       </section>
+      </>}
     </>
   );
 }
+
+const kinds = [{ value: "OpenSearch", label: "Loglar" }, { value: "Prometheus", label: "Metrikler" }, { value: "Jaeger", label: "Çağrı izleri" }, { value: "gunluk", label: "Günlük loglar" }];
 
 function SourceExplainer({ source }) {
   const info = sourceByKey[source];

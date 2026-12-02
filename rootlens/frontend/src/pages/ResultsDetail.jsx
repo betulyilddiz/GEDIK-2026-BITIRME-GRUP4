@@ -42,7 +42,7 @@ export default function ResultsDetail({ go, runId }) {
   return (
     <>
       <PageHead title="Tüm ayrıntılar" text={`${runLabel(run)} · ${formatDateSec(run.started_at)}`} back={back}
-        actions={<><ModelPicker /><Button icon="doc" onClick={() => go(`sonuc/${run.id}/kayitlar`)}>Ham kayıtlar</Button><LinkButton icon="download" href={links.exportRun(run.id)}>JSON indir</LinkButton></>} />
+        actions={<><ModelPicker /><LinkButton icon="download" href={links.exportRun(run.id)}>JSON indir</LinkButton></>} />
       <RunNotices run={run} />
       <nav className="toc" aria-label="Bölümler">{sections.map(([id, name]) => <a key={id} href={`#/sonuc/${run.id}/ayrinti?${id}`}
         onClick={(event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }}>{name}</a>)}</nav>

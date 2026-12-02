@@ -75,14 +75,14 @@ function FileList({ payment, app, selected, onPick, empty }) {
 const fileName = (category, service) => (category === "odeme" ? "Ödeme (payment)" : `${serviceName(service)} (${service})`);
 
 /** Logs of one experiment: normal period and fault period apart, payment and every other service apart. */
-function RunLogs() {
+export function RunLogs({ runId: pinned }) {
   const runs = usePoll(() => api.logRuns(), [], 60000);
   const [runId, setRunId] = useState("");
   const [period, setPeriod] = useState("ariza_donemi");
   const [health, setHealth] = useState("sagliksiz");
   const [picked, setPicked] = useState("");
   const list = runs.data?.runs || [];
-  const run = list.find((r) => r.id === runId) || list[0];
+  const run = list.find((r) => r.id === (pinned || runId)) || (pinned ? null : list[0]);
   const files = useMemo(() => Object.entries(run?.counts || {})
     .map(([key, count]) => {
       const [p, ...rest] = key.split("/");
@@ -98,15 +98,15 @@ function RunLogs() {
   const selected = files.find((f) => f.path === picked) || payment[0] || app[0] || null;
 
   if (runs.loading) return <LoadingCard lines={4} />;
-  if (!list.length) return <EmptyState icon="doc" title="Deney logları hazırlanıyor" text="Biten her deneyin logları birkaç dakika içinde buraya yazılır." />;
+  if (!list.length || !run) return <EmptyState icon="doc" title="Bu deneyin logları hazırlanıyor" text="Biten her deneyin logları birkaç dakika içinde dosyaya yazılır." />;
   const total = (p, h) => Object.entries(run.counts).filter(([k]) => k.startsWith(p + "/") && k.endsWith(`/${h}.log`)).reduce((s, [, n]) => s + n, 0);
   return (
     <>
       <section className="card card--flat">
         <div className="row">
-          <select className="select" value={run.id} onChange={(e) => { setRunId(e.target.value); setPicked(""); }} aria-label="Deney">
+          {!pinned && <select className="select" value={run.id} onChange={(e) => { setRunId(e.target.value); setPicked(""); }} aria-label="Deney">
             {list.map((r) => <option key={r.id} value={r.id}>{runLabel(r, true)} · {formatDate(r.started_at)}</option>)}
-          </select>
+          </select>}
           <Segmented label="Dönem" value={period} onChange={(v) => { setPeriod(v); setPicked(""); }} options={periodOptions} />
           <Segmented label="Durum" value={health} onChange={(v) => { setHealth(v); setPicked(""); }} options={healthOptions} />
         </div>
@@ -123,7 +123,7 @@ function RunLogs() {
 }
 
 /** Logs of every day, written each minute. */
-function DailyLogs() {
+export function DailyLogs() {
   const state = usePoll(() => api.logFiles(), []);
   const [day, setDay] = useState("");
   const [health, setHealth] = useState("sagliksiz");

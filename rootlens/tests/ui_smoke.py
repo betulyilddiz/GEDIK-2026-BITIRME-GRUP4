@@ -61,13 +61,13 @@ with sync_playwright() as p:
     # ---------- Özet
     page.goto(UI + "/")
     page.wait_for_selector("text=Son deney", timeout=30000)
-    check("menü · 7 ana sayfa", page.locator(".nav__item").count() == 7)
+    check("menü · 6 ana sayfa (Log dosyaları Sonuç → Kayıtlar içinde)", page.locator(".nav__item").count() == 6)
     check("menü · alt sekmeler (Sonuç 2, Karşılaştırma 2) ve Yardım grubu",
           page.locator(".nav__sub").count() == 4 and page.locator(".nav__group", has_text="Yardım").count() == 1)
     page.wait_for_selector(".status-pill >> text=kaynak bağlı", timeout=30000)
-    page.locator(".nav__sub", has_text="Ham kayıtlar").click()
-    page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
-    check("menü · 'Ham kayıtlar' alt sekmesi seçili deneyin kayıtlarını açıyor", "/kayitlar" in page.url)
+    page.locator(".nav__sub", has_text="Kayıtlar").click()
+    page.wait_for_selector("h1:has-text('Kayıtlar')", timeout=20000)
+    check("menü · 'Kayıtlar' alt sekmesi seçili deneyin kayıtlarını açıyor", "/kayitlar" in page.url)
     page.goto(UI + "/")
     page.wait_for_selector("text=Son deney", timeout=30000)
     check("menü · 3/3 kaynak bağlı", "3/3" in page.locator(".status-pill").first.inner_text())
@@ -108,8 +108,8 @@ with sync_playwright() as p:
     body = page.locator("main").inner_text()
     check("sonuç · servis haritası ve zaman çizelgesi; tekrar eden şema ve alarm halkası yok", all(t in body for t in ("Servis haritası", "Zaman çizelgesi")) and "Bu sonuç nereden geldi?" not in body and "Alarmlar nasıldı?" not in body)
     page.screenshot(path=str(OUT / "2_sonuc.png"))
-    page.locator(".card", has_text="Sonuç ve kanıt").first.get_by_role("button", name="Ham kayıtlar").click()
-    page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
+    page.locator(".card", has_text="Sonuç ve kanıt").first.get_by_role("button", name="Kayıtlar").click()
+    page.wait_for_selector("h1:has-text('Kayıtlar')", timeout=20000)
     check("sonuç · ham kayıtlar sayfası açılıyor", "kayitlar" in page.url)
 
     # ---------- Deney (nothing is started)
@@ -154,31 +154,30 @@ with sync_playwright() as p:
     page.wait_for_selector("main table", timeout=30000)
     check("karşılaştırma · 'Veri kaynakları' tek tablo (modeller x metrik/log/iz/hepsi)", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0 and "Isolation Forest" in page.locator("main table").first.inner_text())
 
-    # ---------- Log dosyaları
-    page.goto(UI + "/#/loglar")
-    page.wait_for_selector("h1:has-text('Log dosyaları')", timeout=30000)
-    page.get_by_role("button", name="Günlük loglar").click()
-    page.wait_for_selector("select[aria-label='Gün']", timeout=30000)
-    page.get_by_role("button", name="Sağlıklı (INFO)").click()
-    page.wait_for_selector(".logfile", timeout=20000)
-    names = page.locator(".logfile__name").all_inner_texts()
-    check("log dosyaları · ödeme ve diğer servisler ayrı dosyalar", any("Ödeme" in n for n in names) and sum("(" in n and "payment" not in n for n in names) >= 5, ", ".join(names[:6]))
-    page.wait_for_selector(".logfile-view .logline-raw", timeout=20000)
-    check("log dosyaları · seçili dosyanın orijinal satırları ekranda", page.locator(".logline-raw").count() >= 10 and " | " in page.locator(".logline-raw").first.inner_text())
-    check("log dosyaları · indirme bağlantısı", page.get_by_role("link", name=".log indir").count() == 1)
-    page.screenshot(path=str(OUT / "5b_loglar.png"))
-    page.get_by_role("button", name="Deney logları").click()
-    page.wait_for_selector("select[aria-label='Deney']", timeout=30000)
+    # ---------- Kayıtlar: logs of one experiment (from the log files), metrics, traces and the daily logs on one page
     if payment:
-        option = [o for o in page.locator("select[aria-label='Deney'] option").all() if "Hiçbiri geçmez" in o.inner_text() and "Ödeme" in o.inner_text()]
-        if option:
-            page.locator("select[aria-label='Deney']").select_option(option[0].get_attribute("value"))
-            page.wait_for_timeout(800)
-            page.wait_for_selector(".logfile", timeout=20000)
-            check("deney logları · %100 ödeme: arıza döneminde ödemenin sağlıksız logları", page.locator(".logfile__name", has_text="Ödeme").count() == 1)
-            page.wait_for_selector(".logline-raw", timeout=20000)
-            check("deney logları · orijinal 'Payment request failed' satırları ekranda", "Payment request failed" in page.locator(".logfile-view").inner_text())
-    page.screenshot(path=str(OUT / "5c_deney_loglari.png"))
+        page.goto(f"{UI}/#/sonuc/{payment['id']}/kayitlar")
+        page.wait_for_selector("h1:has-text('Kayıtlar')", timeout=30000)
+        check("kayıtlar · tek sayfa, dört sekme (Loglar, Metrikler, Çağrı izleri, Günlük loglar)",
+              all(page.get_by_role("button", name=n, exact=True).count() == 1 for n in ("Loglar", "Metrikler", "Çağrı izleri", "Günlük loglar")))
+        page.wait_for_selector(".logfile", timeout=30000)
+        check("kayıtlar · %100 ödeme: arıza döneminde ödemenin sağlıksız logları", page.locator(".logfile__name", has_text="Ödeme").count() == 1)
+        page.wait_for_selector(".logline-raw", timeout=20000)
+        check("kayıtlar · orijinal 'Payment request failed' satırları ekranda", "Payment request failed" in page.locator(".logfile-view").inner_text())
+        check("kayıtlar · .log ve orijinal .jsonl indirme", page.get_by_role("link", name=".log indir").count() == 1 and page.get_by_role("link", name="Orijinal (.jsonl)").count() == 1)
+        page.screenshot(path=str(OUT / "5c_deney_loglari.png"))
+        page.get_by_role("button", name="Çağrı izleri", exact=True).click()
+        page.wait_for_selector("table.records", timeout=30000)
+        check("kayıtlar · çağrı izleri sekmesi", page.locator("table.records tbody tr").count() >= 1)
+        page.get_by_role("button", name="Günlük loglar", exact=True).click()
+        page.wait_for_selector("select[aria-label='Gün']", timeout=30000)
+        page.get_by_role("button", name="Sağlıklı (INFO)").click()
+        page.wait_for_selector(".logfile", timeout=20000)
+        names = page.locator(".logfile__name").all_inner_texts()
+        check("kayıtlar · günlük loglar: ödeme ve diğer servisler ayrı dosyalar", any("Ödeme" in n for n in names) and len(names) >= 6, ", ".join(names[:6]))
+        page.wait_for_selector(".logfile-view .logline-raw", timeout=20000)
+        check("kayıtlar · günlük log satırları ekranda", page.locator(".logline-raw").count() >= 10)
+
 
     # ---------- Nasıl çalışır?
     page.goto(UI + "/#/nasil")
@@ -196,7 +195,7 @@ with sync_playwright() as p:
 
     # ---------- phone width: nothing spills sideways
     page.set_viewport_size({"width": 390, "height": 844})
-    for route in ("", "deney", "sonuc", "karsilastirma", "loglar", "nasil", "asistan"):
+    for route in ("", "deney", "sonuc", f"sonuc/{done[0]['id']}/kayitlar", "karsilastirma", "nasil", "asistan"):
         page.goto(f"{UI}/#/{route}")
         page.wait_for_timeout(3000)
         overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

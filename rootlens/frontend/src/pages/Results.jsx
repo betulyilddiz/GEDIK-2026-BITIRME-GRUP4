@@ -58,7 +58,7 @@ export function ResultBody({ run, go, lab = false }) {
       <StoryStrip steps={steps.filter((s) => s.key !== "found")} normal={normal} onOpen={(key, title) => openModal({ title, icon: "flow", content: <StoryModal step={key} /> })} />
 
       <Card title="Servis haritası" icon="map" delay={4}
-        headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · bir servise tıkla</span>}>
+        headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · adaylar: {answer.candidates.slice(0, 3).map((c, i) => `${i + 1}. ${serviceName(c.service)} (${number(c.rank_score)})`).join(" · ") || "yok"} · bir servise tıkla</span>}>
         {map.nodes.length ? <ServiceMap nodes={map.nodes} edges={map.edges} onNode={openService} label="Servisler ve birbirlerini çağırma ilişkisi" />
           : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
       </Card>
@@ -164,15 +164,8 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
       )}
       <div className="row">
         <Button size="sm" onClick={() => openModal({ title: `${serviceName(lead.service)} · puan hesabı`, icon: "target", content: <ServiceModal service={lead.service} />, wide: true })}>Puan hesabı</Button>
-        {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Ham kayıtlar</Button>}
+        {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Kayıtlar</Button>}
       </div>
-      {rest.length > 0 && (
-        <details className="fold">
-          <summary>Diğer adaylar</summary>
-          <Bars format={number} max={candidates[0].rank_score || 1} label="Diğer adaylar" onSelect={onService}
-            rows={rest.map((c, i) => ({ key: c.service, label: `${i + 2}. ${serviceName(c.service)}`, value: c.rank_score, tone: "none" }))} />
-        </details>
-      )}
       <p className="faint">{runLabel(run, true)} · {formatDate(run.started_at)}</p>
     </div>
   );
