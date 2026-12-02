@@ -16,6 +16,7 @@ from analysis import analyze
 from assistant import selected_model, MODEL, AssistantQuestion, configured_key, generate_answer, summarize_analysis, provider_name, model_name
 from fault_control import FaultControl
 from logbrowser import run_logs, run_samples, search_logs, service_counts
+from log_archive import LogArchiver, export_zip, run_periods
 from study import Study, create_study_tables, COLLECTION_POLICY, SCENARIO_OPTIONS, SCENARIOS, NO_FAULT, MANUAL_VARIANTS
 from diagnostics import check_system
 import telemetry
@@ -190,6 +191,7 @@ async def fetch_trace(trace_id):
 study = Study(connection, collect_study_window, late_collect=collect_late_traces, fetch_trace=fetch_trace)
 fault_controls = FaultControl(connection, lambda run_id: study.get(run_id))
 experiment_queue = ExperimentQueue(connection, study, fault_controls, settings, check_system)
+log_archiver = LogArchiver(settings)
 
 
 @asynccontextmanager
@@ -197,7 +199,7 @@ async def lifespan(app):
     initialise()
     # Finished runs follow the current analysis code; collected windows stay untouched.
     reanalysis = asyncio.create_task(asyncio.to_thread(reanalyze_then_warm))
-    tasks = [reanalysis, asyncio.create_task(watcher()), asyncio.create_task(study.watch()), asyncio.create_task(study.watch_late()), asyncio.create_task(fault_controls.watch()), asyncio.create_task(experiment_queue.watch())]
+    tasks = [reanalysis, asyncio.create_task(watcher()), asyncio.create_task(study.watch()), asyncio.create_task(study.watch_late()), asyncio.create_task(fault_controls.watch()), asyncio.create_task(experiment_queue.watch()), asyncio.create_task(log_archiver.watch())]
     try:
         yield
     finally:
@@ -810,6 +812,42 @@ async def logs_search(service: str = "", level: Literal["all", "problems", "erro
         return await search_logs(settings(), start=begin, end=stop, service=service, level=level, text=q, limit=limit, offset=offset)
     except (httpx.HTTPError, ValueError, KeyError) as error:
         raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
+
+
+@app.get("/logs/archive")
+def logs_archive():
+    """Where the continuous log files are written and how far they reach."""
+    return log_archiver.status()
+
+
+@app.get("/logs/export")
+async def logs_export(run_id: str = "", start: str = "", end: str = "", minutes: int = Query(60, ge=1, le=1440)):
+    """Original log lines as a zip: payment vs other services, healthy (INFO) vs unhealthy (WARN/ERROR).
+
+    With run_id the zip has a folder for the experiment's normal period and one for its fault period.
+    """
+    if run_id:
+        run = study.get(run_id)
+        if run is None:
+            raise HTTPException(404, "Deney bulunamadı.")
+        periods = run_periods(run)
+        if not periods:
+            raise HTTPException(422, "Bu deneyde ölçülmüş dakika yok.")
+        title = f"RootLens log dışa aktarımı · deney {run_id} ({run['service']} · {run.get('fault_variant') or ''})"
+        name = f"rootlens-loglar-deney-{run_id[:8]}.zip"
+    else:
+        begin, stop = _range(start, end, minutes)
+        if stop - begin > timedelta(days=1):
+            raise HTTPException(422, "Dışa aktarma için en fazla 1 günlük aralık seçin.")
+        periods = {"": (begin, stop)}
+        title = f"RootLens log dışa aktarımı · {begin.isoformat()} – {stop.isoformat()}"
+        name = f"rootlens-loglar-{begin.strftime('%Y%m%d-%H%M')}.zip"
+    try:
+        data, _counts = await export_zip(settings(), periods, title)
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        raise HTTPException(502, f"OpenSearch'e ulaşılamadı: {error}") from error
+    from fastapi.responses import Response
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.get("/telemetry/overview")

@@ -62,4 +62,6 @@ export const links = {
   reportCsv: () => `${API}/study/report?format=csv`,
   reportJson: () => `${API}/study/report`,
   featureFlags: "http://localhost:8080/feature",
+  exportLogs: (runId) => `${API}/logs/export?run_id=${encodeURIComponent(runId)}`,
+  exportRecentLogs: (minutes) => `${API}/logs/export?minutes=${minutes}`,
 };

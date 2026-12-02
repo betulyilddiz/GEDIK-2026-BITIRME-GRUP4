@@ -10,6 +10,7 @@ COPY analysis.py .
 COPY evidence.py .
 COPY late_arrivals.py .
 COPY logbrowser.py .
+COPY log_archive.py .
 COPY experiment_queue.py .
 COPY telemetry.py .
 COPY novelty.py .

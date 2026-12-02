@@ -12,3 +12,6 @@ rootlens/data/
 
 # Yerel veritabani yedekleri (buyuk; git disi, klasorde kalir)
 deneyler/yedek/
+
+# log files written by the archiver (may be large)
+rootlens/log_kayitlari/

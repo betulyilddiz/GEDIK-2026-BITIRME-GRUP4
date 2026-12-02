@@ -4,7 +4,7 @@ import { links } from "../api";
 import { formatClock, formatTime, integer, number, percent } from "../lib/format";
 import { dataSources, observabilityTools, runLabel, serviceName, sourceByKey } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import { Banner, Button, Chip, EmptyState, LoadingCard, PageHead, Segmented } from "../ui";
+import { Banner, Button, Chip, EmptyState, LinkButton, LoadingCard, PageHead, Segmented } from "../ui";
 import Icon from "../ui/Icon";
 
 // The export holds every collected record of a finished run (several MB). Keep only the last one.
@@ -81,6 +81,16 @@ export default function Records({ go, runId }) {
   return (
     <>
       {head}
+      <section className="card card--flat stack" aria-label="Logları dosyaya aktar">
+        <div className="row-between">
+          <h2 className="card__title">Logları dosyaya aktar</h2>
+          <div className="row">
+            {(runId || run?.id) && <LinkButton icon="download" href={links.exportLogs(runId || run.id)}>Bu deneyin logları (zip)</LinkButton>}
+            <LinkButton icon="download" href={links.exportRecentLogs(60)}>Son 1 saatin logları (zip)</LinkButton>
+          </div>
+        </div>
+        <p className="faint">Orijinal log mesajları değiştirilmeden yazılır. Ödeme hareketleri (ödeme servisi) ve uygulama içi hareketler (diğer servisler) ayrı klasörde; sağlıklı (INFO) ve sağlıksız (WARN / ERROR) kayıtlar ayrı dosyada. Deney zip'inde normal dönem ve arıza dönemi de ayrıdır. Sistem ayrıca her dakika yeni logları proje içindeki <code>rootlens/log_kayitlari</code> klasörüne günlük dosyalar olarak kaydeder.</p>
+      </section>
       <section className="card card--flat stack">
         <div className="row">
           <Segmented label="Veri türü" value={source} onChange={setSource}

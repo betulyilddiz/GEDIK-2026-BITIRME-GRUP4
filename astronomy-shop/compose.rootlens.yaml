@@ -16,11 +16,14 @@ services:
       OMP_NUM_THREADS: "2"
       OPENBLAS_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
+      LOG_ARCHIVE_DIR: /app/log_kayitlari
     cpus: 2.0
     ports:
       - "127.0.0.1:8002:8002"
     volumes:
       - rootlens-data:/app/data
+      # Continuous log files (payment / other services, healthy / unhealthy), readable on this computer.
+      - ../rootlens/log_kayitlari:/app/log_kayitlari
     networks: [otel-demo]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
