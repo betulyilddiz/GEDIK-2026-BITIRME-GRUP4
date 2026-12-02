@@ -118,3 +118,6 @@ def test_run_samples_splits_traces_and_metrics_by_experiment_period():
     assert [item["failed"] for item in run_samples(run, connection, source="Jaeger", group="fault")["items"]] == [True, False]
     metrics = run_samples(run, connection, source="Prometheus", service="payment")
     assert metrics["summary"]["fault"]["total"] == 1 and metrics["items"][0]["metric"] == "error_rate"
+    # per service, normal period next to fault period
+    assert result["by_service"]["payment"] == {"healthy": {"total": 2, "failed": 0}, "fault": {"total": 2, "failed": 1}}
+    assert metrics["metrics"]["payment"]["error_rate"] == {"healthy": None, "fault": 0.2}

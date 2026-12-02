@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Donut from "../charts/Donut";
-import { links } from "../api";
+import { api, links } from "../api";
 import { formatClock, formatTime, integer, number, percent } from "../lib/format";
 import { dataSources, observabilityTools, runLabel, serviceName, sourceByKey } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import { Banner, Button, Chip, EmptyState, LinkButton, LoadingCard, PageHead, Segmented } from "../ui";
+import { Banner, Button, Card, Chip, EmptyState, LinkButton, LoadingCard, PageHead, Segmented } from "../ui";
 import Icon from "../ui/Icon";
 import { RunLogs } from "./LogFiles";
 
@@ -52,6 +52,7 @@ export default function Records({ go, runId }) {
   useEffect(() => { if (runId && runId !== selectedId) selectRun(runId); }, [runId]); // eslint-disable-line react-hooks/exhaustive-deps
   const query = new URLSearchParams(location.hash.split("?")[1] || "");
   const [source, setSource] = useState(query.get("kaynak") || "OpenSearch");
+  const [rawOpen, setRawOpen] = useState(false);
   const [service, setService] = useState(query.get("servis") || "");
   const [minute, setMinute] = useState(query.get("dakika") || "");
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -89,6 +90,10 @@ export default function Records({ go, runId }) {
         </div>
       </section>
       {source === "OpenSearch" ? <RunLogs runId={runId || run?.id} service={service} /> : <>
+      <PeriodGrid runId={runId || run?.id} source={source} target={run?.service}
+        onPick={(svc) => { setService(svc); setOnlyProblems(true); setRawOpen(true); }} />
+      <details className="more" open={rawOpen} onToggle={(e) => setRawOpen(e.currentTarget.open)}>
+      <summary>Tüm satırlar (filtrelenebilir)</summary>
       <section className="card card--flat stack">
         <div className="row">
           <select className="select" value={service} onChange={(e) => setService(e.target.value)} aria-label="Servis">
@@ -121,6 +126,7 @@ export default function Records({ go, runId }) {
         )}
         {rows.length > shown && <Button onClick={() => setShown(shown + PAGE)}>{PAGE} tane daha göster</Button>}
       </section>
+      </details>
       </>}
     </>
   );
@@ -237,3 +243,68 @@ function MetricRows({ rows }) {
   );
 }
 
+
+const metricCols = [["request_rate", "İstek hızı", "istek/sn"], ["error_rate", "Hata hızı", "hata/sn"], ["request_latency_ms", "Yanıt süresi", "ms"]];
+
+/** Traces or metrics of one experiment as one table: a row per service, the normal period next to the fault period. */
+function PeriodGrid({ runId, source, target, onPick }) {
+  const [data, setData] = useState(null);
+  const [stats, setStats] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setData(null);
+    api.samples(runId, { source, limit: 1 }).then((d) => alive && setData(d)).catch(() => alive && setData({ available: false }));
+    if (source === "Jaeger") api.faultStats(runId).then((d) => alive && setStats(d)).catch(() => {});
+    return () => { alive = false; };
+  }, [runId, source]);
+  if (!data) return <LoadingCard lines={4} />;
+  if (!data.available) return <EmptyState icon="doc" title="Bu deneyde kayıt yok" text={data.reason || ""} />;
+  const order = (a, b) => (b === target) - (a === target) || serviceName(a).localeCompare(serviceName(b));
+  const fmt = (v) => (v == null ? "—" : number(v));
+  if (source === "Jaeger") {
+    const rows = Object.entries(data.by_service || {}).filter(([s]) => s && !observabilityTools.has(s)).sort(([a], [b]) => order(a, b));
+    const t = data.by_service?.[target];
+    return (
+      <Card title="Servislerin trace kayıtları" icon="route" headExtra={<span className="faint">hatalı sayısına tıkla, o trace satırları aşağıda açılır</span>}>
+        {stats?.operation ? (
+          <p className="plain-line">Arızanın uygulandığı işlem <b>{serviceName(target)} · {stats.operation}</b>: arıza döneminde <b>{stats.requests}</b> istekten <b>{stats.failed}</b> tanesi hatalı
+            {stats.observed_rate != null ? ` (gerçekleşen %${Math.round(stats.observed_rate * 100)}` : " ("}{stats.configured_rate != null ? `, ayarlanan %${Math.round(stats.configured_rate * 100)})` : ")"}
+            {stats.effective === false ? " → arıza gerçekten uygulanamadı; bu deney hesaba katılmadı." : stats.failed > 0 ? " → arıza trace kayıtlarında görünüyor." : " → bu deneyde hatalı istek görülmedi."}</p>
+        ) : t && <p className="plain-line"><b>{serviceName(target)}</b> (bozulan servis): hatalı trace normal dönemde <b>{t.healthy.failed}</b>, arıza döneminde <b>{t.fault.failed}</b>
+          {t.fault.failed > t.healthy.failed ? " → arıza trace kayıtlarında görünüyor." : " → bu arıza trace kayıtlarında belirgin değil."}</p>}
+        <div className="table-wrap"><table className="table log-grid">
+          <thead>
+            <tr><th rowSpan={2}>Servis</th><th colSpan={2} className="num">Normal dönem</th><th colSpan={2} className="num">Arıza dönemi</th></tr>
+            <tr><th className="num">Trace</th><th className="num">Hatalı</th><th className="num">Trace</th><th className="num">Hatalı</th></tr>
+          </thead>
+          <tbody>{rows.map(([service, c]) => (
+            <tr key={service} className={service === target ? "is-target" : ""}>
+              <th scope="row">{serviceName(service)}{service === target && <small className="faint"> · bozulan servis</small>}</th>
+              <td className="num">{c.healthy.total}</td>
+              <td className="num">{c.healthy.failed ? <button type="button" className="count-btn is-bad" onClick={() => onPick(service)}>{c.healthy.failed}</button> : <span className="faint">0</span>}</td>
+              <td className="num">{c.fault.total}</td>
+              <td className="num">{c.fault.failed ? <button type="button" className="count-btn is-bad" onClick={() => onPick(service)}>{c.fault.failed}</button> : <span className="faint">0</span>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        <p className="faint">Trace: bir isteğin servisler arasındaki yolu. Hatalı: hata durumuyla biten trace. Sayılar deneyle kaydedilen trace örnekleridir (Jaeger her isteği saklamaz).</p>
+      </Card>
+    );
+  }
+  const rows = Object.entries(data.metrics || {}).filter(([s]) => s && !observabilityTools.has(s)).sort(([a], [b]) => order(a, b));
+  const up = (m) => m && m.healthy != null && m.fault != null && m.fault > m.healthy * 1.5 + 0.01;
+  return (
+    <Card title="Servislerin metrikleri" icon="gauge" headExtra={<span className="faint">her hücre: normal dönem → arıza dönemi (dakika ortalaması)</span>}>
+      <div className="table-wrap"><table className="table log-grid">
+        <thead><tr><th>Servis</th>{metricCols.map(([k, label, unit]) => <th key={k} className="num">{label} <small className="faint">({unit})</small></th>)}</tr></thead>
+        <tbody>{rows.map(([service, m]) => (
+          <tr key={service} className={service === target ? "is-target" : ""}>
+            <th scope="row">{serviceName(service)}{service === target && <small className="faint"> · bozulan servis</small>}</th>
+            {metricCols.map(([k]) => <td key={k} className={"num" + (up(m[k]) ? " is-up" : "")}>{fmt(m[k]?.healthy)} → <b>{fmt(m[k]?.fault)}</b></td>)}
+          </tr>
+        ))}</tbody>
+      </table></div>
+      <p className="faint">Kırmızı: arıza döneminde belirgin artış (1,5 katından fazla).</p>
+    </Card>
+  );
+}

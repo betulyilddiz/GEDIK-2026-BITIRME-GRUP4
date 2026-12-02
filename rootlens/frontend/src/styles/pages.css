@@ -338,3 +338,6 @@
 
 /* overview: five models side by side instead of one long column */
 .overview-models .gbars__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 32px; }
+
+.plain-line { margin: 0 0 8px; }
+.log-grid td.is-up { color: #ff8a8a; }

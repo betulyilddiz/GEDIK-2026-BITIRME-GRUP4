@@ -266,6 +266,8 @@ def run_samples(run, connection, *, source, service="", group="all", limit=100):
         if start:
             groups[start] = "fault" if window["stage"] == "fault" else "healthy"
     summary = {name: {"minutes": set(), "total": 0, "failed": 0} for name in ("healthy", "fault")}
+    # Per service, normal period next to fault period: trace counts / failed traces, or the mean of each metric.
+    by_service, metric_values = {}, {}
     items = []
     with connection() as db:
         for window_start, snapshot in db.execute(
@@ -284,6 +286,12 @@ def run_samples(run, connection, *, source, service="", group="all", limit=100):
                 bucket["minutes"].add(minute)
                 bucket["total"] += 1
                 bucket["failed"] += int(failed)
+                owner = sample.get("service") or ""
+                cell = by_service.setdefault(owner, {"healthy": {"total": 0, "failed": 0}, "fault": {"total": 0, "failed": 0}})[name]
+                cell["total"] += 1
+                cell["failed"] += int(failed)
+                if source == "Prometheus" and isinstance(sample.get("value"), (int, float)):
+                    metric_values.setdefault(owner, {}).setdefault(sample.get("metric") or "", {"healthy": [], "fault": []})[name].append(sample["value"])
                 if group != "all" and name != group:
                     continue
                 nanos = payload.get("start_time_unix_nano")
@@ -299,5 +307,7 @@ def run_samples(run, connection, *, source, service="", group="all", limit=100):
         bucket["minutes"] = len(bucket["minutes"])
     if not summary["healthy"]["total"] and not summary["fault"]["total"]:
         return {"available": False, "reason": "Bu deneyde bu servise ait kayıt yok."}
-    return {"available": True, "source": source, "summary": summary, "total": len(items),
-            "items": items[:limit], "truncated": len(items) > limit}
+    metrics = {owner: {metric: {name: (sum(values) / len(values) if values else None) for name, values in periods.items()}
+                       for metric, periods in by_metric.items()} for owner, by_metric in metric_values.items()}
+    return {"available": True, "source": source, "summary": summary, "by_service": by_service, "metrics": metrics,
+            "total": len(items), "items": items[:limit], "truncated": len(items) > limit}

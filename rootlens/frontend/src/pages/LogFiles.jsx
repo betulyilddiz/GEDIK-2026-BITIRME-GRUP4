@@ -129,6 +129,15 @@ export function RunLogs({ runId: pinned, service: focus }) {
         </section>
       )}
       <Card title="Servislerin logları" icon="doc" headExtra={<span className="faint">sayıya tıkla, o satırlar aşağıda açılır</span>}>
+        <p className="faint"><b>Dönem</b> = arızayı açtık mı (normal dönem: önce, arıza dönemi: açıkken) · <b>Sağlıklı / Hatalı</b> = logun kendi seviyesi, servis yazar (INFO / WARN-ERROR). Normal dönemde de birkaç hata olabilir; önemli olan bozulan servisin hatalılarının artması.</p>
+        {(() => {
+          const row = rows.find((r) => r.service === run.service);
+          if (!row) return null;
+          const before = row.cells["normal_donem/sagliksiz"]?.count || 0;
+          const after = row.cells["ariza_donemi/sagliksiz"]?.count || 0;
+          return <p className="plain-line"><b>{row.name}</b> (bozulan servis): hatalı log normal dönemde <b>{before}</b>, arıza döneminde <b>{after}</b>
+            {after > before ? " → arıza loglarda görünüyor." : " → bu arıza loglarda görünmüyor; Trace sekmesine bak."}</p>;
+        })()}
         <div className="table-wrap"><table className="table log-grid">
           <thead>
             <tr><th rowSpan={2}>Servis</th><th colSpan={2} className="num">Normal dönem</th><th colSpan={2} className="num">Arıza dönemi</th></tr>

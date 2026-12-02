@@ -48,6 +48,7 @@ export const api = {
   runs: (signal) => request("/study/runs", { signal }),
   run: (id, signal) => request("/study/runs/" + id, { signal }),
   report: () => request("/study/report"),
+  samples: (id, params) => request(`/study/runs/${id}/samples?` + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")).toString()),
   logFiles: () => request("/logs/files"),
   logRuns: () => request("/logs/runs"),
   logFileView: (path, limit, q) => request(`/logs/files/view?path=${encodeURIComponent(path)}&limit=${limit}&q=${encodeURIComponent(q || "")}`),
