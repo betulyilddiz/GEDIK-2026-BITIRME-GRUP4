@@ -22,7 +22,7 @@ const metricCols = [
 
 const sections = [
   ["kaynaklar", "Veri türleri"], ["siralama", "Aday sıralaması"],
-  ["dogrulama", "Doğrulama"], ["tum-yontemler", "Tüm yöntemler"], ["ablasyon", "Ablasyon"], ["egitim", "Model eğitimi"], ["formuller", "Formüller"],
+  ["dogrulama", "Doğrulama"], ["tum-yontemler", "Tüm yöntemler"], ["ablasyon", "Ablasyon"],
 ];
 
 export default function ResultsDetail({ go, runId }) {
@@ -60,6 +60,7 @@ export default function ResultsDetail({ go, runId }) {
         <h2>Tüm yöntemler ve veri kaynakları</h2>
         <p className="note">Tek kaynaklı eşik yöntemleri (Metrik, Log, Trace), birleşik eşik (M+L+T) ve beş yapay zekâ modeli; {evaluation.common_windows}/{evaluation.labeled_windows} etiketli dakika ortak.</p>
         <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods)} detection={run.detection_seconds} />
+        <TrainingNote run={run} />
         <div className="row">
           {run.result.timing_ms && <Chip tone="none" icon="clock">Analiz süresi {number(run.result.timing_ms.total_ms)} ms</Chip>}
           <Chip tone="none" icon="grid">{evaluation.common_windows} ortak etiketli dakika</Chip>
@@ -76,20 +77,6 @@ export default function ResultsDetail({ go, runId }) {
         </section>
       )}
 
-      <section id="egitim" className="detail-section card card--flat"><h2>Model eğitimi</h2><Training run={run} /></section>
-
-      <section id="formuller" className="detail-section card card--flat">
-        <h2>Formüller</h2>
-        <ul className="points">
-          <li><Icon name="chevron-right" size={16} /><span><strong>Precision</strong> = doğru alarm / tüm alarmlar.</span></li>
-          <li><Icon name="chevron-right" size={16} /><span><strong>Recall</strong> = yakalanan arızalı dakika / tüm arızalı dakikalar.</span></li>
-          <li><Icon name="chevron-right" size={16} /><span><strong>F1</strong> = 2 × doğru alarm / (2 × doğru alarm + yanlış alarm + kaçırılan arıza).</span></li>
-          <li><Icon name="chevron-right" size={16} /><span><strong>Yanlış alarm</strong> = alarm verilen normal dakika / tüm normal dakikalar.</span></li>
-          <li><Icon name="chevron-right" size={16} /><span><strong>Top-1</strong> = bozulan servisin ilk sıraya girdiği arıza dakikalarının oranı. Eşit puan başarı sayılmaz.</span></li>
-          <li><Icon name="chevron-right" size={16} /><span><strong>İlk tespit</strong> = arıza bildiriminden ilk alarma kadar geçen süre (veri toplama beklemeleri dahil).</span></li>
-          <li><Icon name="chevron-right" size={16} /><span><strong>Sapma puanı</strong> 1'in üstündeyse o dakika “tuhaf” sayılır. “—” hesaplanamadı demektir.</span></li>
-        </ul>
-      </section>
     </>
   );
 }
@@ -246,17 +233,13 @@ function Validation({ run, model }) {
   );
 }
 
-function Training({ run }) {
-  const services = Object.entries(run.result.model?.services || {});
-  if (!services.length) return <p className="muted">Eğitim için servis başına en az {run.result.model?.minimum_reference_windows ?? run.result.minimum_reference_windows} normal dakika ve en az iki veri türü gerekir.</p>;
+function TrainingNote({ run }) {
+  const services = Object.values(run.result.model?.services || {});
+  if (!services.length) return null;
+  const minutes = [...new Set(services.map((s) => s.training_windows))].sort((a, b) => a - b);
   return (
-    <div className="table-wrap"><table className="table">
-      <thead><tr><th>Servis</th><th className="num">Normal dakika</th><th>Veri türleri</th><th className="num">Sinyal sayısı</th></tr></thead>
-      <tbody>{services.map(([name, info]) => (
-        <tr key={name}><th scope="row">{serviceTitle(name)}</th><td className="num">{info.training_windows}</td>
-          <td>{info.sources.map((s) => sourceByKey[s]?.tech || s).join(", ")}</td><td className="num" title={info.features.join(", ")}>{info.features.length}</td></tr>
-      ))}</tbody>
-    </table></div>
+    <p className="note">Modeller {services.length} servis için, yalnız normal dakikalarla eğitildi (servis başına {minutes.join("–")} normal dakika; arıza dakikaları eğitime girmez).
+      Top-1: bozulan servisin ilk sıraya girdiği arıza dakikalarının oranı, eşit puan başarı sayılmaz. İlk tespit: arıza bildiriminden ilk alarma kadar geçen süre.</p>
   );
 }
 
