@@ -42,6 +42,7 @@ Mikroservislerde anomali tespiti ve kök neden analizi. Test sistemi: OpenTeleme
 **Özellikler.** Her servis için dakikalık pencerelerde: metrikler (istek hızı, hata hızı, yanıt süresi), loglar (hata/uyarı sayıları ve oranları) ve çağrı izleri (hatalı çağrı oranı, süre dağılımları).
 
 **Modeller.**
+- **Isolation Forest** ve **KNN:** sonradan eklenen iki alternatif model (bölüm 6.4).
 - **Autoencoder** (ana model, sinir ağı): yalnız normal dakikaları yeniden kurmayı öğrenir; yeniden kurma hatası büyüdükçe dakika "normalden sapmış" sayılır.
 - **One-Class SVM** ve **Local Outlier Factor (LOF):** karşılaştırma modelleri.
 - **Eşik kuralı:** yapay zekâsız taban çizgisi (normal dönemin istatistiğinden sapma).
@@ -144,7 +145,21 @@ Not: Tablodaki sayımlar, her ölçümün kendi kaynağında değerlendirilebile
 | %50 sepet hatası | %0 | %0 |
 | Ödeme servisi erişilemez | %0 | %20 |
 
-### 6.4 Alarm gecikmesi
+### 6.4 Alternatif modeller: Isolation Forest ve KNN
+
+Karşılaştırma için iki alternatif anomali modeli eklendi: **Isolation Forest** (ağaç tabanlı; az bölmeyle yalıtılabilen dakikayı olağandışı sayar) ve **KNN** (uzaklık tabanlı; en yakın 5 normal dakikaya ortalama uzaklık). Aynı protokolle eğitildiler: yalnız normal dakikalar, alarm sınırı ayrı tutulan normal dakikalarla. Aynı 37 deneyin aynı dakikalarında, üç veri birlikte:
+
+| Model | TP | FP | FN | TN | Precision | Recall | F1 | Yanlış alarm | Top-1 | Top-3 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Autoencoder | 94 | 56 | 17 | 465 | %62,7 | %84,7 | %72,0 | %10,7 | %63,1 | %70,3 |
+| LOF | 85 | 69 | 26 | 452 | %55,2 | %76,6 | %64,2 | %13,2 | %44,1 | %55,9 |
+| KNN | 96 | 106 | 15 | 415 | %47,5 | %86,5 | %61,3 | %20,3 | %56,8 | %70,3 |
+| One-Class SVM | 95 | 113 | 16 | 408 | %45,7 | %85,6 | %59,6 | %21,7 | %55,0 | %68,5 |
+| Isolation Forest | 66 | 157 | 45 | 364 | %29,6 | %59,5 | %39,5 | %30,1 | %14,4 | %27,9 |
+
+Yorum: Autoencoder en yüksek F1'i korur. KNN arızaları en çok yakalayan modeldir (Recall %86,5) ve Top-3'te Autoencoder'la eşittir, ancak yanlış alarmı iki kat fazladır. Isolation Forest bu küçük eğitim kümelerinde (servis başına 6–256 normal dakika) zayıf kalmıştır. Eklenen modeller önceki üç modelin sonuçlarını değiştirmemiştir (bağımsız doğrulamayla birebir aynı).
+
+### 6.5 Alarm gecikmesi
 
 Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyinin 44'ünde alarm üretildi. Süre, bir pencerenin tamamlanması ve veri alım payının (20 sn) toplamıyla belirlenir; bu yüzden tüm yöntemlerde birbirine yakındır.
 

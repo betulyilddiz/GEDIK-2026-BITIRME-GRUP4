@@ -3,8 +3,8 @@
 Layout (one folder per category, one file per day and health):
     log_kayitlari/odeme/2026-12-02_saglikli.log      payment service, INFO lines
     log_kayitlari/odeme/2026-12-02_sagliksiz.log     payment service, WARN / ERROR lines
-    log_kayitlari/uygulama/2026-12-02_saglikli.log   every other shop service
-    log_kayitlari/uygulama/2026-12-02_sagliksiz.log
+    log_kayitlari/uygulama/cart/2026-12-02_saglikli.log       every other shop service, one folder each
+    log_kayitlari/uygulama/cart/2026-12-02_sagliksiz.log      (cart, checkout, shipping, ad, frontend, ...)
 Payment files and every unhealthy file have a twin .jsonl holding the original OpenSearch document of every line, untouched.
 Healthy lines of the other services are kept as .log text only: their raw documents are about 9x larger (~3 GB a day).
 Daily files older than LOG_ARCHIVE_DAYS (default 3) are removed so the disk does not fill up.
@@ -86,6 +86,11 @@ def keeps_raw(category, health):
     return category == "odeme" or health == "sagliksiz"
 
 
+def safe_name(service):
+    """A folder name from a service name (letters, digits, dash, underscore)."""
+    return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in service) or "bilinmiyor"
+
+
 def group(documents):
     """{(category, health): [(day, text line, original json)]}"""
     groups = {}
@@ -97,7 +102,8 @@ def group(documents):
         stamp = _parse(document.get("@timestamp"))
         day = (stamp or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
         original = json.dumps({"_id": _id, "_source": document}, ensure_ascii=False)
-        groups.setdefault((category, health), []).append((day, text_line(document, service, level), original))
+        folder = category if category == "odeme" else f"uygulama/{safe_name(service)}"
+        groups.setdefault((folder, health), []).append((day, text_line(document, service, level), original))
     return groups
 
 
@@ -105,7 +111,7 @@ def write_files(root, groups):
     """Append to the daily files; returns {file name: lines added}."""
     added = {}
     for (category, health), rows in groups.items():
-        folder = root / category
+        folder = root / category              # "odeme" or "uygulama/<service>"
         folder.mkdir(parents=True, exist_ok=True)
         by_day = {}
         for day, line, original in rows:
@@ -114,7 +120,7 @@ def write_files(root, groups):
             base = folder / f"{day}_{health}"
             with open(base.with_suffix(".log"), "a", encoding="utf-8") as text:
                 text.writelines(line + "\n" for line, _ in items)
-            if keeps_raw(category, health):
+            if keeps_raw(category.split("/")[0], health):
                 with open(base.with_suffix(".jsonl"), "a", encoding="utf-8") as raw:
                     raw.writelines(original + "\n" for _, original in items)
             added[f"{category}/{base.name}.log"] = len(items)
@@ -123,7 +129,8 @@ def write_files(root, groups):
 
 def readme(title, rows):
     lines = [title, "", "Klasörler:", "  odeme/     Ödeme servisinin (payment) logları: ödeme hareketleri",
-             "  uygulama/  Mağazanın diğer servislerinin logları: uygulama içi hareketler", "",
+             "  uygulama/  Mağazanın diğer servislerinin logları (uygulama içi hareketler), her servis ayrı klasörde:",
+             "             uygulama/cart, uygulama/checkout, uygulama/shipping, uygulama/ad, uygulama/frontend ...", "",
              "Dosyalar:", "  *_saglikli.log    seviyesi INFO olan kayıtlar", "  *_sagliksiz.log   seviyesi WARN veya ERROR olan kayıtlar",
              "  *.jsonl           aynı kayıtların OpenSearch'teki orijinal belgesi (hiç değiştirilmeden);",
              "                    ödeme kayıtlarının hepsi ve tüm sağlıksız kayıtlar için", "",
@@ -165,7 +172,7 @@ class LogArchiver:
     def prune(self, now):
         """Remove daily files older than KEEP_DAYS days."""
         limit = (now - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
-        for path in self.root.glob("*/*_*.*"):
+        for path in self.root.glob("**/*_*.*"):
             if path.name[:10] < limit:
                 path.unlink(missing_ok=True)
 
@@ -178,7 +185,7 @@ class LogArchiver:
             await asyncio.sleep(every)
 
     def status(self):
-        files = sorted(str(path.relative_to(self.root)).replace("\\", "/") for path in self.root.glob("*/*.log")) if self.root.exists() else []
+        files = sorted(str(path.relative_to(self.root)).replace("\\", "/") for path in self.root.glob("**/*.log")) if self.root.exists() else []
         return {"folder": str(self.root), "keep_days": KEEP_DAYS, "until": self.checkpoint().isoformat() if self.checkpoint() else None,
                 "files": files, "last_round": self.last}
 
@@ -190,13 +197,13 @@ async def export_zip(cfg, periods, title):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for period, (start, end) in periods.items():
             groups = group(await fetch(cfg, start, end))
-            for category in CATEGORY_NAMES:
+            for folder in sorted({"odeme", *(key for key, _ in groups)}):
                 for health in HEALTH_NAMES:
-                    rows = groups.get((category, health), [])
+                    rows = groups.get((folder, health), [])
                     prefix = f"{period}/" if period else ""
-                    name = f"{prefix}{category}/{health}"
+                    name = f"{prefix}{folder}/{health}"
                     archive.writestr(name + ".log", "".join(line + "\n" for _, line, _ in rows))
-                    if keeps_raw(category, health):
+                    if keeps_raw(folder.split("/")[0], health):
                         archive.writestr(name + ".jsonl", "".join(original + "\n" for _, _, original in rows))
                     counts[name + ".log"] = len(rows)
         archive.writestr("BENIOKU.txt", readme(title, counts))
@@ -215,3 +222,58 @@ def run_periods(run):
         low, high = spans.get(key, (start, start + width))
         spans[key] = (min(low, start), max(high, start + width))
     return {key: spans[key] for key in ("normal_donem", "ariza_donemi") if key in spans}
+
+
+# --- reading the files back for the dashboard ------------------------------------------------------
+
+def _inside(root, relative):
+    """The file under root named by `relative`, or None (no path escapes, only .log / .jsonl)."""
+    root = Path(root).resolve()
+    path = (root / relative).resolve()
+    if root not in path.parents or path.suffix not in (".log", ".jsonl") or not path.is_file():
+        return None
+    return path
+
+
+def list_files(root=ARCHIVE_DIR):
+    """Every daily .log file: which category / service, which day, healthy or not, size and whether a raw .jsonl twin exists."""
+    root = Path(root)
+    out = []
+    if not root.exists():
+        return out
+    for path in sorted(root.glob("**/*.log")):
+        relative = path.relative_to(root).as_posix()
+        parts = relative.split("/")
+        day, _, health = path.stem.partition("_")
+        out.append({"path": relative, "category": parts[0], "service": "payment" if parts[0] == "odeme" else parts[1] if len(parts) > 2 else "",
+                    "day": day, "health": health, "bytes": path.stat().st_size, "raw": path.with_suffix(".jsonl").exists()})
+    return out
+
+
+def tail(root, relative, limit=200, text=""):
+    """The newest `limit` lines of one file (optionally only lines containing `text`), newest last; reads from the end."""
+    path = _inside(root, relative)
+    if path is None:
+        return None
+    wanted = text.strip().lower()
+    lines, block, size = [], 64 * 1024, path.stat().st_size
+    with open(path, "rb") as handle:
+        position, rest = size, b""
+        while position > 0 and len(lines) < limit:
+            step = min(block, position)
+            position -= step
+            handle.seek(position)
+            chunk = handle.read(step) + rest
+            pieces = chunk.split(b"\n")
+            rest = pieces.pop(0)
+            for piece in reversed(pieces):
+                line = piece.decode("utf-8", "replace").rstrip(chr(13))
+                if line and (not wanted or wanted in line.lower()):
+                    lines.append(line)
+                    if len(lines) >= limit:
+                        break
+        if position == 0 and rest and len(lines) < limit:
+            line = rest.decode("utf-8", "replace").rstrip(chr(13))
+            if not wanted or wanted in line.lower():
+                lines.append(line)
+    return {"path": relative, "bytes": size, "lines": list(reversed(lines)), "limit": limit, "filter": text}

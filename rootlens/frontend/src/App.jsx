@@ -15,12 +15,21 @@ import Records from "./pages/Records";
 import Compare from "./pages/Compare";
 import CompareDetail from "./pages/CompareDetail";
 import Assistant from "./pages/Assistant";
+import LogFiles from "./pages/LogFiles";
 
+// Main sections; `subs` are direct shortcuts inside a section (hidden on phones, where the pages link to them).
 const menu = [
   { path: "", label: "Özet", icon: "home" },
   { path: "deney", label: "Deney", icon: "flask" },
-  { path: "sonuc", label: "Sonuç", icon: "target" },
-  { path: "karsilastirma", label: "Karşılaştırma", icon: "bars" },
+  { path: "sonuc", label: "Sonuç", icon: "target", subs: [
+    { key: "kayitlar", label: "Ham kayıtlar", to: (id) => (id ? `sonuc/${id}/kayitlar` : "sonuc") },
+    { key: "ayrinti", label: "Teknik ayrıntılar", to: (id) => (id ? `sonuc/${id}/ayrinti` : "sonuc") },
+  ] },
+  { path: "karsilastirma", label: "Karşılaştırma", icon: "bars", subs: [
+    { key: "ayrinti", label: "Tüm tablolar", to: () => "karsilastirma/ayrinti" },
+  ] },
+  { path: "loglar", label: "Log dosyaları", icon: "doc" },
+  { group: "Yardım" },
   { path: "nasil", label: "Nasıl çalışır?", icon: "flow" },
   { path: "asistan", label: "Asistan", icon: "chat" },
 ];
@@ -42,7 +51,7 @@ function Shell() {
   // Leaving a page closes any popup that belonged to it.
   useEffect(() => { if (modal) closeModal(); }, [parts.join("/")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const known = menu.some((item) => item.path === page);
+  const known = menu.some((item) => item.path === page && !item.group);
   let content;
   if (page === "" || !known) content = <Home go={go} />;
   else if (page === "deney") content = <Experiment go={go} />;
@@ -51,6 +60,7 @@ function Shell() {
   else if (page === "sonuc") content = <Results go={go} runId={parts[1]} />;
   else if (page === "karsilastirma" && parts[1] === "ayrinti") content = <CompareDetail go={go} />;
   else if (page === "karsilastirma") content = <Compare go={go} />;
+  else if (page === "loglar") content = <LogFiles />;
   else if (page === "nasil" && parts[1] === "ayrinti") content = <HowItWorksDetail go={go} />;
   else if (page === "nasil") content = <HowItWorks go={go} />;
   else content = <Assistant go={go} />;
@@ -61,13 +71,19 @@ function Shell() {
       <aside className="sidebar">
         <Brand />
         <nav className="nav" aria-label="Ana menü">
-          {menu.map((item) => (
-            <button key={item.path} type="button" className="nav__item" aria-current={(known ? page : "") === item.path ? "page" : undefined}
-              onClick={() => go(item.path)}>
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-              {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
-            </button>
+          {menu.map((item) => item.group ? <p key={item.group} className="nav__group">{item.group}</p> : (
+            <div key={item.path} className="nav__block">
+              <button type="button" className="nav__item" aria-current={(known ? page : "") === item.path && !(item.subs || []).some((sub) => parts[0] === item.path && parts[2] === sub.key || parts[1] === sub.key) ? "page" : undefined}
+                onClick={() => go(item.path)}>
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+                {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
+              </button>
+              {(item.subs || []).map((sub) => {
+                const active = parts[0] === item.path && (parts[2] === sub.key || (item.path === "karsilastirma" && parts[1] === sub.key));
+                return <button type="button" key={sub.key} className="nav__sub" aria-current={active ? "page" : undefined} onClick={() => go(sub.to(study.resultId))}>{sub.label}</button>;
+              })}
+            </div>
           ))}
         </nav>
         <div className="sidebar__foot">

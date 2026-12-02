@@ -5,14 +5,17 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 import numpy as np
-from sklearn.neighbors import LocalOutlierFactor
+from sklearn.ensemble import IsolationForest
+from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
 from sklearn.neural_network import MLPRegressor
 from sklearn.svm import OneClassSVM
 
 
 MODEL_NAME = "OneClassSVM"
 # AI models besides the SVM: three in total (OneClassSVM, LocalOutlierFactor, Autoencoder). Same protocol: fitted only on normal windows, boundary calibrated on held-out normal windows.
-EXTRA_MODELS = ("LocalOutlierFactor", "Autoencoder")
+# Isolation Forest (tree-based isolation) and KNN (mean distance to the nearest normal windows) are the two
+# alternative detectors suggested for comparison; they follow exactly the same fitting protocol.
+EXTRA_MODELS = ("LocalOutlierFactor", "Autoencoder", "IsolationForest", "KNN")
 MIN_MODEL_WINDOWS = 6
 MAX_MODEL_WINDOWS = 256
 NU = 0.10
@@ -92,7 +95,7 @@ def leave_one_out_minimum(standardized, feature_count):
 
 
 class ExtraModel:
-    """LocalOutlierFactor / Autoencoder behind the same score() interface (score > 1 = anomaly)."""
+    """LocalOutlierFactor / Autoencoder / IsolationForest / KNN behind the same score() interface (score > 1 = anomaly)."""
 
     def __init__(self, kind, detector, names, sources, center, scale, cutoff, spread, training_windows):
         self.kind, self.detector, self.names, self.sources = kind, detector, names, sources
@@ -129,9 +132,28 @@ class ExtraModel:
                 "score": float(np.clip(1 + (self.cutoff - normality) / self.spread, 0, 4)), "features": features}
 
 
+class KNNDetector:
+    """Distance-based detector: the mean distance to the k nearest normal training windows (higher = more unusual)."""
+
+    def __init__(self, k):
+        self.k = k
+
+    def fit(self, rows):
+        self.neighbors = NearestNeighbors(n_neighbors=min(self.k, len(rows))).fit(rows)
+        return self
+
+    def score_samples(self, rows):
+        distances, _ = self.neighbors.kneighbors(rows)
+        return -distances.mean(axis=1)
+
+
 def _build(kind, rows, features):
     if kind == "LocalOutlierFactor":
         return LocalOutlierFactor(n_neighbors=max(1, min(5, len(rows) - 1)), novelty=True).fit(rows)
+    if kind == "IsolationForest":
+        return IsolationForest(n_estimators=100, random_state=0).fit(rows)
+    if kind == "KNN":
+        return KNNDetector(max(1, min(5, len(rows) - 1))).fit(rows)
     hidden = max(1, features // 2)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

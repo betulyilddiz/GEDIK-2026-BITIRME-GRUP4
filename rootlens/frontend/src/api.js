@@ -48,6 +48,8 @@ export const api = {
   runs: (signal) => request("/study/runs", { signal }),
   run: (id, signal) => request("/study/runs/" + id, { signal }),
   report: () => request("/study/report"),
+  logFiles: () => request("/logs/files"),
+  logFileView: (path, limit, q) => request(`/logs/files/view?path=${encodeURIComponent(path)}&limit=${limit}&q=${encodeURIComponent(q || "")}`),
   faultStats: (id) => request(`/study/runs/${id}/fault-stats`),
   sources: () => request("/study/sources"),
   check: (service) => request("/system/check?service=" + encodeURIComponent(service)),
@@ -64,4 +66,5 @@ export const links = {
   featureFlags: "http://localhost:8080/feature",
   exportLogs: (runId) => `${API}/logs/export?run_id=${encodeURIComponent(runId)}`,
   exportRecentLogs: (minutes) => `${API}/logs/export?minutes=${minutes}`,
+  logFileDownload: (path) => `${API}/logs/files/download?path=${encodeURIComponent(path)}`,
 };

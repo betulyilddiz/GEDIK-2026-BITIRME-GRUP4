@@ -17,6 +17,7 @@ import { useModal } from "../ui/Modal";
 import RunJourney from "./Journey";
 import { recordsLink } from "./Records";
 import { ModelPicker, RunNotices, RunPicker, ServiceBadge, VerdictChip } from "./parts";
+import ModelReport from "./ModelReport";
 
 export default function Results({ go, runId }) {
   const study = useStudy();
@@ -70,11 +71,9 @@ export function ResultBody({ run, go, lab = false }) {
           : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
       </Card>
 
-      <Card title="Model karneleri" icon="brain" delay={5} headExtra={<span className="faint">Tıkla, ayrıntısını gör</span>}>
-        <div className="grid-3">
-          {aiMethods.map((key) => <ModelCard key={key} run={run} modelKey={key} selected={key === model}
-            onOpen={() => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />)}
-        </div>
+      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · satıra tıkla, ayrıntısını gör</span>}>
+        <ModelReport cells={run.result.evaluation.methods} caption="Bu deneyde denge puanı (F1) en yüksek model taçla işaretli."
+          onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
       </Card>
 
       <Card title="Zaman çizelgesi" icon="grid" delay={6}

@@ -24,12 +24,12 @@ def test_payment_and_app_lines_split_by_health():
 def test_files_keep_the_original_message_and_document(tmp_path):
     original = doc("payment", 17, "Payment request failed. Invalid token. demo.user_context.loyalty_level=gold")
     added = write_files(tmp_path, group([("id-1", original), ("id-2", doc("checkout", 9, "order placed"))]))
-    assert added == {"odeme/2026-12-02_sagliksiz.log": 1, "uygulama/2026-12-02_saglikli.log": 1}
+    assert added == {"odeme/2026-12-02_sagliksiz.log": 1, "uygulama/checkout/2026-12-02_saglikli.log": 1}   # every service its own folder
     line = (tmp_path / "odeme" / "2026-12-02_sagliksiz.log").read_text(encoding="utf-8")
     assert "| ERROR | payment | Payment request failed. Invalid token. demo.user_context.loyalty_level=gold | trace=abc" in line
     raw = json.loads((tmp_path / "odeme" / "2026-12-02_sagliksiz.jsonl").read_text(encoding="utf-8"))
     assert raw == {"_id": "id-1", "_source": original}   # unchanged
-    assert not (tmp_path / "uygulama" / "2026-12-02_saglikli.jsonl").exists()   # healthy app lines: text only
+    assert not (tmp_path / "uygulama" / "checkout" / "2026-12-02_saglikli.jsonl").exists()   # healthy app lines: text only
 
 
 def test_old_daily_files_are_removed(tmp_path):
@@ -69,6 +69,18 @@ def test_experiment_export_has_normal_and_fault_period(monkeypatch):
     assert list(periods) == ["normal_donem", "ariza_donemi"]
     data, counts = asyncio.run(export_zip({}, periods, "test"))
     names = zipfile.ZipFile(io.BytesIO(data)).namelist()
-    assert "normal_donem/odeme/saglikli.jsonl" in names and "normal_donem/uygulama/saglikli.jsonl" not in names
+    assert "normal_donem/odeme/saglikli.jsonl" in names and "normal_donem/uygulama/checkout/saglikli.jsonl" not in names
     assert "normal_donem/odeme/saglikli.log" in names and "ariza_donemi/odeme/sagliksiz.log" in names and "BENIOKU.txt" in names
     assert counts["normal_donem/odeme/saglikli.log"] == 1 and counts["ariza_donemi/odeme/sagliksiz.log"] == 1
+
+
+def test_file_list_and_tail_read_the_files_back(tmp_path):
+    rows = [("a", doc("payment", 9, f"line {i}", stamp=f"2026-12-02T10:00:{i:02d}Z")) for i in range(30)] + [("b", doc("cart", 17, "cart broke"))]
+    write_files(tmp_path, group(rows))
+    files = {f["path"]: f for f in log_archive.list_files(tmp_path)}
+    assert files["odeme/2026-12-02_saglikli.log"]["service"] == "payment" and files["odeme/2026-12-02_saglikli.log"]["raw"]
+    assert files["uygulama/cart/2026-12-02_sagliksiz.log"]["service"] == "cart" and files["uygulama/cart/2026-12-02_sagliksiz.log"]["health"] == "sagliksiz"
+    view = log_archive.tail(tmp_path, "odeme/2026-12-02_saglikli.log", limit=5)
+    assert [line.split(" | ")[3] for line in view["lines"]] == [f"line {i}" for i in range(25, 30)]   # newest five, oldest first
+    assert log_archive.tail(tmp_path, "odeme/2026-12-02_saglikli.log", limit=50, text="line 7")["lines"][0].endswith("trace=abc")
+    assert log_archive.tail(tmp_path, "../secret.log") is None

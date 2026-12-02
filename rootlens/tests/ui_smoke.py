@@ -61,8 +61,15 @@ with sync_playwright() as p:
     # ---------- Özet
     page.goto(UI + "/")
     page.wait_for_selector("text=Son deney", timeout=30000)
-    check("menü · 6 sayfa", page.locator(".nav__item").count() == 6)
+    check("menü · 7 ana sayfa", page.locator(".nav__item").count() == 7)
+    check("menü · alt sekmeler (Ham kayıtlar, Teknik ayrıntılar, Tüm tablolar) ve Yardım grubu",
+          page.locator(".nav__sub").count() == 3 and page.locator(".nav__group", has_text="Yardım").count() == 1)
     page.wait_for_selector(".status-pill >> text=kaynak bağlı", timeout=30000)
+    page.locator(".nav__sub", has_text="Ham kayıtlar").click()
+    page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
+    check("menü · 'Ham kayıtlar' alt sekmesi seçili deneyin kayıtlarını açıyor", "/kayitlar" in page.url)
+    page.goto(UI + "/")
+    page.wait_for_selector("text=Son deney", timeout=30000)
     check("menü · 3/3 kaynak bağlı", "3/3" in page.locator(".status-pill").first.inner_text())
     check("özet · başlık 'Şu an durum ne?'", page.get_by_role("heading", name="Şu an durum ne?").count() == 1)
     check("özet · model karnesi yok (Karşılaştırma'da)", page.get_by_text("Model karnesi").count() == 0)
@@ -90,6 +97,14 @@ with sync_playwright() as p:
         page.wait_for_selector("text=Sonuç ve kanıt", timeout=30000)
         page.wait_for_function("document.body.innerText.includes('hatalı çağrı oranı') || document.body.innerText.includes('güçlü ölçüm')", timeout=30000)
         check("sonuç · %100 ödeme: hatalı çağrı oranı normal ve arıza değerleriyle", page.get_by_text("hatalı çağrı oranı normalde").count() == 1)
+    report = page.locator("table.model-report").first
+    check("sonuç · model raporu: Precision, Recall, F1, karmaşıklık matrisi", report.count() == 1 and all(t in report.inner_text() for t in ("Precision", "Recall", "F1", "TP", "FN", "FP", "TN")))
+    check("sonuç · model raporunda 5 model", report.locator(":scope > tbody > tr").count() == 5, str(report.locator(":scope > tbody > tr").count()))
+    report.locator(":scope > tbody > tr").first.click()
+    page.wait_for_selector("dialog.modal[open] table.cm", timeout=15000)
+    check("sonuç · model satırı karmaşıklık matrisini açıyor", page.locator("dialog.modal[open] table.cm").count() == 1)
+    page.keyboard.press("Escape")
+    page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
     body = page.locator("main").inner_text()
     check("sonuç · şema, servis haritası, zaman çizelgesi", all(t in body for t in ("Bu sonuç nereden geldi?", "Servis haritası", "Zaman çizelgesi")))
     page.screenshot(path=str(OUT / "2_sonuc.png"))
@@ -117,7 +132,10 @@ with sync_playwright() as p:
     # ---------- Karşılaştırma
     page.goto(UI + "/#/karsilastirma")
     page.wait_for_selector("text=Kazanan", timeout=60000)
-    check("karşılaştırma · kazanan ve ölçütü yazıyor", page.get_by_text("denge puanına (F1) göre").count() == 1)
+    check("karşılaştırma · kazanan ve ölçütü yazıyor", page.get_by_text("seçim ölçütü: denge puanı (F1)").count() == 1)
+    table = page.locator("table.model-report").first
+    check("karşılaştırma · model raporu 5 model, Precision/Recall/F1 ve karmaşıklık matrisi",
+          table.locator(":scope > tbody > tr").count() == 5 and table.locator("table.cm").count() == 5 and all(t in table.inner_text() for t in ("Precision", "Recall", "F1", "Isolation Forest", "KNN")))
     check("karşılaştırma · yakalama ve F1 ayrı adlarla", page.get_by_role("button", name="Arızayı yakalama").count() == 1 and page.get_by_role("button", name="Denge puanı (F1)").count() == 1)
     check("karşılaştırma · 'Arızayı bulma' adı kalmadı", page.get_by_text("Arızayı bulma").count() == 0)
     page.get_by_role("button", name="Denge puanı (F1)").click()
@@ -126,11 +144,23 @@ with sync_playwright() as p:
     modal_opens("karşılaştırma · senaryo hücresi ayrıntıyı açıyor")
     page.screenshot(path=str(OUT / "4_karsilastirma.png"))
 
+    # ---------- Log dosyaları
+    page.goto(UI + "/#/loglar")
+    page.wait_for_selector("h1:has-text('Log dosyaları')", timeout=30000)
+    page.get_by_role("button", name="Sağlıklı (INFO)").click()
+    page.wait_for_selector(".logfile", timeout=20000)
+    names = page.locator(".logfile__name").all_inner_texts()
+    check("log dosyaları · ödeme ve diğer servisler ayrı dosyalar", any("Ödeme" in n for n in names) and sum("(" in n and "payment" not in n for n in names) >= 5, ", ".join(names[:6]))
+    page.wait_for_selector(".logfile-view .logline-raw", timeout=20000)
+    check("log dosyaları · seçili dosyanın orijinal satırları ekranda", page.locator(".logline-raw").count() >= 10 and " | " in page.locator(".logline-raw").first.inner_text())
+    check("log dosyaları · indirme bağlantısı", page.get_by_role("link", name=".log indir").count() == 1)
+    page.screenshot(path=str(OUT / "5b_loglar.png"))
+
     # ---------- Nasıl çalışır?
     page.goto(UI + "/#/nasil")
     page.wait_for_selector("h1:has-text('Nasıl çalışır?')", timeout=30000)
     page.wait_for_timeout(1500)
-    page.get_by_text("Ayrıntı").first.click()
+    page.locator("main").get_by_text("Ayrıntı", exact=True).first.click()
     modal_opens("nasıl çalışır · kutu ayrıntısı açılıyor")
     page.screenshot(path=str(OUT / "5_nasil.png"))
 
@@ -142,7 +172,7 @@ with sync_playwright() as p:
 
     # ---------- phone width: nothing spills sideways
     page.set_viewport_size({"width": 390, "height": 844})
-    for route in ("", "deney", "sonuc", "karsilastirma", "nasil", "asistan"):
+    for route in ("", "deney", "sonuc", "karsilastirma", "loglar", "nasil", "asistan"):
         page.goto(f"{UI}/#/{route}")
         page.wait_for_timeout(3000)
         overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

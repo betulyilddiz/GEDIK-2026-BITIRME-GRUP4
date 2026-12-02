@@ -122,3 +122,11 @@
   .mobile-top .status-pill { width: auto; padding: 6px 10px; }
   .page-head h1 { font-size: var(--fs-xl); }
 }
+
+/* side menu: section groups and sub sections */
+.nav__block { display: grid; gap: 2px; }
+.nav__sub { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 12px 6px 44px; font-size: var(--fs-sm, .85rem); color: var(--text-3); border-radius: var(--radius, 10px); }
+.nav__sub:hover, .nav__sub:focus-visible { background: var(--surface-2); color: var(--text); }
+.nav__sub[aria-current="page"] { color: var(--text); font-weight: 600; }
+.nav__group { margin: var(--s4, 16px) 12px 4px; font-size: var(--fs-xs, .75rem); text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); }
+@media (max-width: 760px) { .nav__sub, .nav__group { display: none; } .nav__block { display: contents; } }

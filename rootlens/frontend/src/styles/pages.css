@@ -288,3 +288,34 @@
 .sj__see:hover { background: var(--accent-soft); }
 .records th, .records td { vertical-align: middle; }
 .records td.num:first-child { text-align: left; }
+
+/* model report: one table, confusion matrix next to F1 */
+.model-report caption { caption-side: top; text-align: left; padding-bottom: 6px; }
+.model-report tr.is-best th { color: var(--text); }
+.model-report tr.is-best th svg { color: var(--mid, #e8a317); vertical-align: -2px; }
+.model-report tr.is-click { cursor: pointer; }
+.model-report tr.is-click:hover { background: var(--surface-2); }
+.cm { border-collapse: separate; border-spacing: 3px; font-size: var(--fs-sm, .85rem); }
+.cm th { font-weight: 500; color: var(--text-3); text-align: left; padding-right: 6px; }
+.cm td { padding: 6px 10px; border-radius: 6px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cm--compact td { padding: 2px 6px; font-size: var(--fs-xs, .75rem); }
+.cm__good { background: color-mix(in srgb, var(--good, #1fa84f) 22%, transparent); }
+.cm__bad { background: color-mix(in srgb, var(--bad, #d93a3a) 22%, transparent); }
+/* five models in a segmented control do not fit a phone: it scrolls sideways inside its card */
+@media (max-width: 760px) { .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .segmented > button { flex: none; } }
+
+/* log files page: file list on the left, the file's newest lines on the right */
+.logfiles { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--s4, 16px); align-items: start; }
+@media (max-width: 900px) { .logfiles { grid-template-columns: minmax(0, 1fr); } }
+.logfile-list { list-style: none; margin: 0 0 var(--s3, 12px); padding: 0; display: grid; gap: 2px; }
+.logfile { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: var(--fs-sm, .85rem); }
+.logfile:hover { background: var(--surface-2); }
+.logfile[aria-pressed="true"] { background: var(--surface-3, var(--surface-2)); font-weight: 600; outline: 1px solid var(--accent); }
+.logfile__size { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.logfile-view { margin: 0; max-height: 60vh; overflow: auto; padding: 10px 12px; background: var(--bg, #0a0f1d); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.logline-raw.is-warn { color: #f0b429; }
+.logline-raw.is-error { color: #ff6b6b; }
+.logfiles .input { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); margin-bottom: 6px; }
+
+/* five model names in the page-head picker: let the head actions wrap and shrink on phones */
+@media (max-width: 760px) { .page-head, .page-head__actions { min-width: 0; max-width: 100%; } .page-head__actions { flex-wrap: wrap; } .page-head__actions > * { min-width: 0; max-width: 100%; } }

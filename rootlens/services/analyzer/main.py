@@ -16,7 +16,7 @@ from analysis import analyze
 from assistant import selected_model, MODEL, AssistantQuestion, configured_key, generate_answer, summarize_analysis, provider_name, model_name
 from fault_control import FaultControl
 from logbrowser import run_logs, run_samples, search_logs, service_counts
-from log_archive import LogArchiver, export_zip, run_periods
+from log_archive import ARCHIVE_DIR, LogArchiver, _inside, export_zip, list_files, run_periods, tail
 from study import Study, create_study_tables, COLLECTION_POLICY, SCENARIO_OPTIONS, SCENARIOS, NO_FAULT, MANUAL_VARIANTS
 from diagnostics import check_system
 import telemetry
@@ -818,6 +818,31 @@ async def logs_search(service: str = "", level: Literal["all", "problems", "erro
 def logs_archive():
     """Where the continuous log files are written and how far they reach."""
     return log_archiver.status()
+
+
+@app.get("/logs/files")
+def logs_files():
+    """The daily log files on disk, for the dashboard's file list."""
+    return {"folder": "rootlens/log_kayitlari", "keep_days": log_archiver.status()["keep_days"], "until": log_archiver.status()["until"],
+            "files": list_files(log_archiver.root)}
+
+
+@app.get("/logs/files/view")
+def logs_file_view(path: str, limit: int = Query(200, ge=1, le=2000), q: str = ""):
+    """The newest lines of one log file, unchanged."""
+    data = tail(log_archiver.root, path, limit, q)
+    if data is None:
+        raise HTTPException(404, "Log dosyası bulunamadı.")
+    return data
+
+
+@app.get("/logs/files/download")
+def logs_file_download(path: str):
+    target = _inside(log_archiver.root, path)
+    if target is None:
+        raise HTTPException(404, "Log dosyası bulunamadı.")
+    from fastapi.responses import FileResponse
+    return FileResponse(target, media_type="text/plain; charset=utf-8", filename=path.replace("/", "_"))
 
 
 @app.get("/logs/export")

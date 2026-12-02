@@ -12,6 +12,7 @@ import { Banner, Button, Chip, Fact, Points, Segmented } from "../ui";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import ServiceJourney from "./ServiceJourney";
+import { ConfusionMatrix } from "../pages/ModelReport";
 
 const stateChip = {
   anomaly: ["bad", "Tuhaf (normalden saptı)"],
@@ -149,12 +150,13 @@ export function ModelModal({ modelKey }) {
   if (!r) return <p className="muted">Bu model için sonuç yok.</p>;
   const normal = isNormalRun(run);
   const grade = gradeModel(r, normal);
-  const keys = normal ? ["false_alarm_rate"] : ["recall", "false_alarm_rate", "top1", "precision"];
+  const keys = normal ? ["false_alarm_rate"] : ["precision", "recall", "f1", "false_alarm_rate", "top1"];
   const seconds = run.detection_seconds?.[modelKey];
   return (
     <>
       <div className="row"><Chip tone={grade.tone} size="lg">{grade.label}</Chip><span className="faint">{runLabel(run, true)}</span></div>
-      <Donut data={alarmSlices(r)} size={170} thickness={26} centerLabel="dakika" label="Alarm sonuçları" />
+      <h3 className="modal-sub">Karmaşıklık matrisi</h3>
+      <ConfusionMatrix c={r} />
       <Bars showTone label="Ölçütler" rows={keys.map((key) => ({
         key, label: measures[key].plain, note: measures[key].explain(r), value: r[key], tone: undefined,
       }))} invert={false} />

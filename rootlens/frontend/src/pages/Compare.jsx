@@ -11,6 +11,7 @@ import { Button, Card, Chip, EmptyState, LoadingCard, PageHead, Points, Segmente
 import Icon, { toneIcon } from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import { ServiceBadge } from "./parts";
+import ModelReport from "./ModelReport";
 
 const metricOptions = [
   { value: "recall", label: "Arızayı yakalama" },
@@ -50,23 +51,12 @@ export default function Compare({ go }) {
 }
 
 function Winners({ data }) {
-  const rows = Object.fromEntries(aiMethods.map((k) => [k, data?.rows?.[k]?.Hepsi]));
-  const best = winners(rows, aiMethods);
+  const cells = Object.fromEntries(aiMethods.map((k) => [k, data?.rows?.[k]?.Hepsi]));
+  const best = winners(cells, aiMethods);
   return (
-    <Card title={best.length ? `Kazanan: ${best.map((k) => methods[k]).join(" + ")}` : "Berabere"} icon="crown" delay={1}
-      headExtra={<span className="faint">üç veri türü birlikte · denge puanına (F1) göre</span>}>
-      <div className="grid-3">
-        {aiMethods.map((key) => (
-          <div key={key} className={"winner" + (best.includes(key) ? " is-best" : "")}>
-            <p className="winner__name">{best.includes(key) && <Icon name="crown" size={18} />}{methods[key]}</p>
-            <div className="rings-row">
-              <Ring value={rows[key]?.recall ?? null} size={84} stroke={9} label={measures.recall.plain} />
-              <Ring value={rows[key]?.false_alarm_rate ?? null} invert size={84} stroke={9} label={measures.false_alarm_rate.plain} />
-              <Ring value={rows[key]?.f1 ?? null} size={84} stroke={9} label="Denge puanı (F1)" />
-            </div>
-          </div>
-        ))}
-      </div>
+    <Card title={best.length ? `Kazanan: ${best.map((k) => methods[k]).join(" + ")}` : "Model raporu"} icon="crown" delay={1}
+      headExtra={<span className="faint">{data?.runs ?? "—"} deney · üç veri türü birlikte · seçim ölçütü: denge puanı (F1)</span>}>
+      <ModelReport cells={cells} caption="Tüm geçerli deneylerin toplamı; beş model aynı dakikalarda değerlendirildi." />
     </Card>
   );
 }

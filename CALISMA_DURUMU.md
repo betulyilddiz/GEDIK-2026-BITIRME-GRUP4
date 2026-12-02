@@ -8,7 +8,10 @@ Son güncelleme: 2026-12-01
 - **Sayı doğrulaması:** `rootlens/tools/hesap_dogrulama.py` tüm ölçüleri ve Top-1/Top-3'ü bağımsız hesaplar; son çalıştırmada birebir tuttu.
 - **Testler:** backend 174 test geçti; arayüz tarayıcı testi geçti.
 - **Önceki sade arayüz** (4 bölüm) `gelistirme-v18` dalında ve `son-hal-12-01-2115` etiketinde saklı; güncel arayüz `pazar-arayuz` dalında.
-- **Log dosyaları:** analiz servisi her dakika OpenSearch'teki yeni logları `rootlens/log_kayitlari/` altına günlük dosyalar olarak yazar: `odeme/` (ödeme servisi) ve `uygulama/` (diğer servisler), her biri `_saglikli` (INFO) ve `_sagliksiz` (WARN/ERROR) olarak ayrı. Mesajlar değiştirilmez; ödeme ve tüm sağlıksız kayıtların orijinal belgesi `.jsonl` olarak da tutulur. 3 günden eski dosyalar silinir. Ham kayıtlar sayfasındaki düğmelerle bir deneyin (normal / arıza dönemi ayrı) ya da son 1 saatin logları zip olarak indirilir.
+- **Log dosyaları:** analiz servisi her dakika OpenSearch'teki yeni logları `rootlens/log_kayitlari/` altına günlük dosyalar olarak yazar: `odeme/` (ödeme servisi) ve `uygulama/<servis>/` (her servis ayrı klasörde), her biri `_saglikli` (INFO) ve `_sagliksiz` (WARN/ERROR) olarak ayrı. Mesajlar değiştirilmez; ödeme ve tüm sağlıksız kayıtların orijinal belgesi `.jsonl` olarak da tutulur. 3 günden eski dosyalar silinir. Ham kayıtlar sayfasındaki düğmelerle bir deneyin (normal / arıza dönemi ayrı) ya da son 1 saatin logları zip olarak indirilir.
+- **Beş model:** One-Class SVM, LOF, Autoencoder ve sonradan eklenen Isolation Forest ile KNN. Karşılaştırma ve Sonuç sayfalarında tek model raporu tablosu: Precision, Recall, F1, yanlış alarm ve karmaşıklık matrisi (TP/FN/FP/TN) yan yana; kazanan F1'e göre.
+- **Log dosyaları sayfası:** menüde "Log dosyaları": ödeme ve her servis ayrı, sağlıklı/sağlıksız ayrı; son satırlar ekranda, dosya ve orijinal .jsonl indirilebilir.
+- **Yan menü:** ana sekmeler ve alt sekmeler (Sonuç → Ham kayıtlar, Teknik ayrıntılar; Karşılaştırma → Tüm tablolar; Yardım grubu).
 - **Güvenilirlik:** sipariş akışı sessizken arıza başlatılmaz; checkout koruyucusu; analiz servisi 2 CPU ile sınırlı; çağrı izleri kalıcı saklanır.
 - **Belgeler:** [GELISTIRME_VE_DENEY_RAPORU.md](GELISTIRME_VE_DENEY_RAPORU.md), [SUNUM_OZETI.md](SUNUM_OZETI.md).
 

@@ -67,7 +67,7 @@ def compare_runs(runs, methods, *, all_sources=False):
             window["window_start"]: window for window in target_windows if window["expected"] == "anomaly"
         }
         buckets.extend(
-            {**bucket, "assessed": {method: bucket["assessed"][method] and fault["scores"][method] is not None
+            {**bucket, "assessed": {method: bool(bucket["assessed"].get(method)) and fault["scores"].get(method) is not None
                                     for method in methods}}
             for bucket in result["time_buckets"]
             if bucket["expected_root"] == run["service"] and (fault := fault_by_time.get(bucket["window_start"]))
@@ -77,7 +77,7 @@ def compare_runs(runs, methods, *, all_sources=False):
         # every method. Methods that missed the fault stay in the denominator.
         complete_fault = sum(window["stage"] == "fault" for window in run["windows"])
         if (complete_fault and len(fault_by_time) == complete_fault
-                and all(window["scores"][method] is not None for window in fault_by_time.values() for method in methods)):
+                and all(window["scores"].get(method) is not None for window in fault_by_time.values() for method in methods)):
             measured_fault_runs += 1
             for method in methods:
                 if (seconds := run["detection_seconds"].get(method)) is not None:
@@ -85,7 +85,7 @@ def compare_runs(runs, methods, *, all_sources=False):
 
     result = evaluate(windows, buckets, methods=methods)
     scored = Counter(window["expected"] for window in windows
-                     if all(window["scores"][method] is not None for method in methods))
+                     if all(window["scores"].get(method) is not None for method in methods))
     result["planned_labeled_windows"] = planned_control_services + planned["fault"]
     result["planned_root_windows"] = planned["fault"]
     result["common_control_windows"] = scored["normal"]
