@@ -35,7 +35,7 @@ export default function Compare({ go, section = "model" }) {
   const sources = useSources(version);
   const [title, text] = sectionTitles[section] || sectionTitles.model;
   const head = <PageHead title={title} text={text}
-    actions={section === "model" && <><LinkButton icon="download" href={links.reportCsv()}>CSV</LinkButton><LinkButton icon="download" href={links.reportJson()} download>JSON</LinkButton></>} />;
+    actions={section === "model" && <><LinkButton icon="download" href={links.reportCsv()}>Tabloyu indir (CSV)</LinkButton><LinkButton icon="download" href={links.reportJson()} download>Tüm sayılar (JSON)</LinkButton></>} />;
   if (loadingRuns || (version && (report.loading || sources.loading) && !report.data)) return <>{head}<LoadingCard lines={4} /></>;
   if (!version || report.error || !report.data) {
     return <>{head}<EmptyState icon="bars" title="Karşılaştırma için tamamlanmış deney gerekli"
@@ -47,7 +47,8 @@ export default function Compare({ go, section = "model" }) {
       {head}
       {section === "model" && <Winners data={sources.data} go={go} />}
       {section === "senaryo" && <ScenarioCard report={report.data} go={go} />}
-      {section === "veri" && <Card><SourceTable matrix={sources.data} /></Card>}
+      {section === "veri" && <Card><SourceTable matrix={sources.data} />
+        <p className="faint"><b>Eşik kuralı</b>: yapay zekâ olmayan basit yöntem (normal dönemden belirgin sapma = alarm); modelleri kıyaslamak için taban çizgisi. Her hücrede: yakalanan arıza, yanlış alarm ve TP · FP · FN · TN sayıları.</p></Card>}
     </>
   );
 }
@@ -60,7 +61,7 @@ function Winners({ data, go }) {
       <ModelReport cells={cells} caption={`${data?.runs ?? "—"} deney.`} />
       {excluded.length > 0 && (
         <details className="more">
-          <summary>Hesaba katılmayan {excluded.length} deney ve nedeni</summary>
+          <summary>Hesaba katılmayan {excluded.length} deney ve nedeni <span className="faint">· deneye tıkla, sonucu açılır</span></summary>
           <div className="table-wrap"><table className="table"><thead><tr><th>Deney</th><th>Neden</th></tr></thead>
             <tbody>{excluded.map((item) => <tr key={item.id}><td><button type="button" className="link-btn" onClick={() => go(`sonuc/${item.id}`)}>{runLabel(item, true)} · {formatDate(item.started_at)}</button></td><td>{item.reason}</td></tr>)}</tbody></table></div>
         </details>
@@ -92,7 +93,7 @@ function ScenarioCard({ report, go }) {
           return { tone: value == null ? "empty" : t, icon: value == null ? null : toneIcon[t], text: value == null ? "—" : percentRound(value),
             title: `${row.label} · ${col.label}: ${value == null ? (normal ? "arıza yok; yalnız yanlış alarm ölçülür" : "hesaplanamadı") : percent(value)}` };
         }} />
-      <p className="faint">{invert ? "Yanlış alarmda düşük değer iyidir. " : ""}Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Bir hücreye tıkla, o senaryonun ayrıntısı açılır.</p>
+      <p className="faint">Renk: {invert ? "yeşil %10 ve altı · sarı %10–50 · kırmızı %50 üstü (yanlış alarmda düşük iyi)" : "yeşil %90 ve üstü · sarı %50–90 · kırmızı %50 altı"}. Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Bir hücreye tıkla: o senaryonun kaç dakikada fark edildiği ve deneyleri açılır.</p>
     </Card>
   );
 }
@@ -105,21 +106,20 @@ function ScenarioModal({ condition, go }) {
   if (!group) return <p className="muted">Yükleniyor…</p>;
   const normal = condition.startsWith("normal /");
   const list = (runs || []).filter((r) => group.run_ids?.includes(r.id));
-  const pick = (field) => aiMethods.map((key) => ({ key, label: methods[key], value: group.methods[key]?.[field] ?? null }));
   return (
     <>
       <Points items={[
-        `${group.runs} kez tekrarlandı · ${group.common_windows}/${group.planned_labeled_windows} dakika her modelde ortak.`,
-        !normal && `${group.common_fault_windows} arızalı, ${group.common_control_windows} normal dakika.`,
+        normal ? `${group.runs} kez tekrarlandı · ${group.common_control_windows} normal dakika ölçüldü.`
+          : `${group.runs} kez tekrarlandı · ${group.common_fault_windows} arıza dakikası ve ${group.common_control_windows} normal dakika ölçüldü.`,
       ]} />
-      {!normal && <><h3 className="modal-sub">{measures.f1.plain}</h3><Bars showTone rows={pick("f1")} label="Denge puanı (F1)" /></>}
-      <h3 className="modal-sub">{measures.false_alarm_rate.plain} <small className="faint">(düşük iyi)</small></h3>
-      <Bars showTone invert rows={pick("false_alarm_rate")} label="Yanlış alarm" />
       {!normal && (
+        <>
+        <h3 className="modal-sub">Arızayı ilk fark etme süresi <small className="faint">(arıza açıldıktan sonra, deneylerin ortancası)</small></h3>
         <div className="facts">
-          {aiMethods.map((key) => <div className="fact" key={key}><small>{methods[key]} · ilk fark etme (medyan)</small>
+          {aiMethods.map((key) => <div className="fact" key={key}><small>{methods[key]}</small>
             <strong className="num">{duration(group.methods[key]?.median_detection_seconds)}</strong></div>)}
         </div>
+        </>
       )}
       {list.length > 0 && (
         <>
