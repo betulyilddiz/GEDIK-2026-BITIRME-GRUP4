@@ -21,7 +21,7 @@ const metricCols = [
 ];
 
 const sections = [
-  ["ozet", "Özet"], ["yontemler", "Model ölçütleri"], ["kaynaklar", "Veri türleri"], ["siralama", "Aday sıralaması"],
+  ["kaynaklar", "Veri türleri"], ["siralama", "Aday sıralaması"],
   ["dogrulama", "Doğrulama"], ["tum-yontemler", "Tüm yöntemler"], ["ablasyon", "Ablasyon"], ["egitim", "Model eğitimi"], ["formuller", "Formüller"],
 ];
 
@@ -47,19 +47,6 @@ export default function ResultsDetail({ go, runId }) {
       <nav className="toc" aria-label="Bölümler">{sections.map(([id, name]) => <a key={id} href={`#/sonuc/${run.id}/ayrinti?${id}`}
         onClick={(event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }}>{name}</a>)}</nav>
 
-      <section id="ozet" className="detail-section card card--flat"><h2>Özet</h2><RunTiles run={run} /></section>
-
-      <section id="yontemler" className="detail-section card card--flat">
-        <h2>Model ölçütleri</h2>
-        <MetricTable methods={evaluation.methods} keys={rows} detection={run.detection_seconds} />
-        <div className="row">
-          {run.result.timing_ms && <Chip tone="none" icon="clock">Analiz süresi {number(run.result.timing_ms.total_ms)} ms</Chip>}
-          <Chip tone="none" icon="grid">{evaluation.common_windows} ortak etiketli dakika</Chip>
-          <Chip tone="none" icon="target">{evaluation.common_root_windows}/{evaluation.labeled_root_windows} kök neden dakikası</Chip>
-          <LateChip run={run} />
-        </div>
-      </section>
-
       <section id="kaynaklar" className="detail-section card card--flat">
         <h2>Hangi veri türü hatayı yakaladı?</h2>
         <p className="note">Satır: model · Sütun: modele verilen veri. Hücre: yakalama oranı ve yanlış alarm oranı (tp/fp/fn/tn).</p>
@@ -73,6 +60,12 @@ export default function ResultsDetail({ go, runId }) {
         <h2>Tüm yöntemler ve veri kaynakları</h2>
         <p className="note">Tek kaynaklı eşik yöntemleri (Metrik, Log, Trace), birleşik eşik (M+L+T) ve beş yapay zekâ modeli; {evaluation.common_windows}/{evaluation.labeled_windows} etiketli dakika ortak.</p>
         <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods)} detection={run.detection_seconds} />
+        <div className="row">
+          {run.result.timing_ms && <Chip tone="none" icon="clock">Analiz süresi {number(run.result.timing_ms.total_ms)} ms</Chip>}
+          <Chip tone="none" icon="grid">{evaluation.common_windows} ortak etiketli dakika</Chip>
+          <Chip tone="none" icon="target">{evaluation.common_root_windows}/{evaluation.labeled_root_windows} kök neden dakikası</Chip>
+          <LateChip run={run} />
+        </div>
       </section>
 
       {run.result.ablation?.methods && (

@@ -62,8 +62,8 @@ with sync_playwright() as p:
     page.goto(UI + "/")
     page.wait_for_selector("text=Son deney", timeout=30000)
     check("menü · 7 ana sayfa", page.locator(".nav__item").count() == 7)
-    check("menü · alt sekmeler (Sonuç 2, Karşılaştırma 4) ve Yardım grubu",
-          page.locator(".nav__sub").count() == 6 and page.locator(".nav__group", has_text="Yardım").count() == 1)
+    check("menü · alt sekmeler (Sonuç 2, Karşılaştırma 2) ve Yardım grubu",
+          page.locator(".nav__sub").count() == 4 and page.locator(".nav__group", has_text="Yardım").count() == 1)
     page.wait_for_selector(".status-pill >> text=kaynak bağlı", timeout=30000)
     page.locator(".nav__sub", has_text="Ham kayıtlar").click()
     page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
@@ -137,6 +137,8 @@ with sync_playwright() as p:
     check("karşılaştırma · model raporu 5 model, Precision/Recall/F1 ve karmaşıklık matrisi",
           table.locator(":scope > tbody > tr").count() == 5 and table.locator("table.cm").count() == 5 and all(t in table.inner_text() for t in ("Precision", "Recall", "F1", "Isolation Forest", "KNN")))
     check("karşılaştırma · model raporu sayfasında senaryo tablosu yok", page.locator(".heat").count() == 0)
+    check("karşılaştırma · 'Model raporu' ayrı alt sekme değil (ana sekmeyle aynı sayfa olmasın)", page.locator(".nav__sub", has_text="Model raporu").count() == 0)
+    check("karşılaştırma · CSV/JSON indirme ve hesaba katılmayan deneyler burada", page.get_by_role("link", name="CSV").count() == 1 and page.get_by_text("Hesaba katılmayan").count() == 1)
     page.screenshot(path=str(OUT / "4_karsilastirma.png"))
     page.locator(".nav__sub", has_text="Senaryo sonuçları").click()
     page.wait_for_selector(".heat__row", timeout=30000)
@@ -148,11 +150,9 @@ with sync_playwright() as p:
     modal_opens("karşılaştırma · senaryo hücresi ayrıntıyı açıyor")
     page.screenshot(path=str(OUT / "4b_senaryo.png"))
     page.locator(".nav__sub", has_text="Veri kaynakları").click()
-    page.wait_for_selector("text=Hangi veri işe yaradı?", timeout=30000)
-    check("karşılaştırma · 'Veri kaynakları' alt sekmesi", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0)
-    page.locator(".nav__sub", has_text="Tüm tablolar").click()
-    page.wait_for_selector("h1:has-text('Karşılaştırma ayrıntıları')", timeout=30000)
-    check("karşılaştırma · 'Tüm tablolar' alt sekmesi", "karsilastirma/ayrinti" in page.url)
+    page.wait_for_selector("h1:has-text('Veri kaynakları')", timeout=30000)
+    page.wait_for_selector("main table", timeout=30000)
+    check("karşılaştırma · 'Veri kaynakları' tek tablo (modeller x metrik/log/iz/hepsi)", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0 and "Isolation Forest" in page.locator("main table").first.inner_text())
 
     # ---------- Log dosyaları
     page.goto(UI + "/#/loglar")

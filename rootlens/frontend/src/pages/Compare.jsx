@@ -5,13 +5,15 @@ import Ring from "../charts/Ring";
 import { useReport, useSources } from "../hooks/usePooled";
 import { duration, formatDate, percent, percentRound } from "../lib/format";
 import { cellRates, measures, tone as toneOf, winners } from "../lib/grade";
-import { aiMethods, conditionRank, conditionTitle, matrixColumns, methods, modelColors } from "../lib/labels";
+import { aiMethods, conditionRank, conditionTitle, matrixColumns, methods, modelColors, runLabel } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import { Button, Card, Chip, EmptyState, LoadingCard, PageHead, Points, Segmented } from "../ui";
+import { Button, Card, Chip, EmptyState, LinkButton, LoadingCard, PageHead, Points, Segmented } from "../ui";
 import Icon, { toneIcon } from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 import { ServiceBadge } from "./parts";
 import ModelReport from "./ModelReport";
+import { SourceTable } from "./ResultsDetail";
+import { links } from "../api";
 
 const metricOptions = [
   { value: "recall", label: "Arızayı yakalama" },
@@ -21,9 +23,9 @@ const metricOptions = [
 ];
 
 const sectionTitles = {
-  model: ["Model raporu", "Beş model, üç veri türü birlikte, tüm geçerli deneylerin toplamı."],
+  model: ["Model raporu", "Beş model · üç veri türü birlikte · tüm geçerli deneylerin toplamı"],
   senaryo: ["Senaryo sonuçları", "Her arıza türünde modellerin başarısı."],
-  veri: ["Veri kaynakları", "Hangi veri türü (metrik, log, çağrı izi) arızayı yakaladı?"],
+  veri: ["Veri kaynakları", "Her model, her veri türüyle ayrı ayrı · yakalama, yanlış alarm ve TP/FP/FN/TN"],
 };
 
 export default function Compare({ go, section = "model" }) {
@@ -32,7 +34,8 @@ export default function Compare({ go, section = "model" }) {
   const report = useReport(version);
   const sources = useSources(version);
   const [title, text] = sectionTitles[section] || sectionTitles.model;
-  const head = <PageHead title={title} text={text} />;
+  const head = <PageHead title={title} text={text}
+    actions={section === "model" && <><LinkButton icon="download" href={links.reportCsv()}>CSV</LinkButton><LinkButton icon="download" href={links.reportJson()} download>JSON</LinkButton></>} />;
   if (loadingRuns || (version && (report.loading || sources.loading) && !report.data)) return <>{head}<LoadingCard lines={4} /></>;
   if (!version || report.error || !report.data) {
     return <>{head}<EmptyState icon="bars" title="Karşılaştırma için tamamlanmış deney gerekli"
@@ -42,25 +45,26 @@ export default function Compare({ go, section = "model" }) {
   return (
     <>
       {head}
-      {section === "model" && <Winners data={sources.data} />}
+      {section === "model" && <Winners data={sources.data} go={go} />}
       {section === "senaryo" && <ScenarioCard report={report.data} go={go} />}
-      {section === "veri" && <Card title="Hangi veri işe yaradı?" icon="layers" delay={1} headExtra={<span className="faint">Arızalı dakikaları yakalama · {sources.data?.runs ?? "—"} deney</span>}>
-        {sources.data ? (
-          <GroupedBars label="Veri türü ve modele göre yakalama"
-            groups={matrixColumns.map((c) => ({ key: c.key, label: c.plain }))}
-            series={aiMethods.map((key) => ({ key, label: methods[key], color: modelColors[key] }))}
-            value={(group, s) => sources.data.rows?.[s.key]?.[group.key]?.recall ?? cellRates(sources.data.rows?.[s.key]?.[group.key]).recall} />
-        ) : <p className="muted">Veri türü karşılaştırması yok.</p>}
-      </Card>}
+      {section === "veri" && <Card><SourceTable matrix={sources.data} /></Card>}
     </>
   );
 }
 
-function Winners({ data }) {
+function Winners({ data, go }) {
   const cells = Object.fromEntries(aiMethods.map((k) => [k, data?.rows?.[k]?.Hepsi]));
+  const excluded = data?.excluded_runs || [];
   return (
-    <Card title="Modeller" icon="bars" delay={1} headExtra={<span className="faint">{data?.runs ?? "—"} deney · üç veri türü birlikte</span>}>
-      <ModelReport cells={cells} caption="Beş model aynı dakikalarda değerlendirildi." />
+    <Card>
+      <ModelReport cells={cells} caption={`${data?.runs ?? "—"} deney.`} />
+      {excluded.length > 0 && (
+        <details className="more">
+          <summary>Hesaba katılmayan {excluded.length} deney ve nedeni</summary>
+          <div className="table-wrap"><table className="table"><thead><tr><th>Deney</th><th>Neden</th></tr></thead>
+            <tbody>{excluded.map((item) => <tr key={item.id}><td><button type="button" className="link-btn" onClick={() => go(`sonuc/${item.id}`)}>{runLabel(item, true)} · {formatDate(item.started_at)}</button></td><td>{item.reason}</td></tr>)}</tbody></table></div>
+        </details>
+      )}
     </Card>
   );
 }

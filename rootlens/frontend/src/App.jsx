@@ -13,7 +13,6 @@ import Results from "./pages/Results";
 import ResultsDetail from "./pages/ResultsDetail";
 import Records from "./pages/Records";
 import Compare from "./pages/Compare";
-import CompareDetail from "./pages/CompareDetail";
 import Assistant from "./pages/Assistant";
 import LogFiles from "./pages/LogFiles";
 
@@ -26,10 +25,8 @@ const menu = [
     { key: "ayrinti", label: "Teknik ayrıntılar", to: (id) => (id ? `sonuc/${id}/ayrinti` : "sonuc") },
   ] },
   { path: "karsilastirma", label: "Karşılaştırma", icon: "bars", subs: [
-    { key: "model", label: "Model raporu", to: () => "karsilastirma/model" },
     { key: "senaryo", label: "Senaryo sonuçları", to: () => "karsilastirma/senaryo" },
     { key: "veri", label: "Veri kaynakları", to: () => "karsilastirma/veri" },
-    { key: "ayrinti", label: "Tüm tablolar", to: () => "karsilastirma/ayrinti" },
   ] },
   { path: "loglar", label: "Log dosyaları", icon: "doc" },
   { group: "Yardım" },
@@ -61,7 +58,6 @@ function Shell() {
   else if (page === "sonuc" && parts[2] === "kayitlar") content = <Records go={go} runId={parts[1]} />;
   else if (page === "sonuc" && parts[2] === "ayrinti") content = <ResultsDetail go={go} runId={parts[1]} />;
   else if (page === "sonuc") content = <Results go={go} runId={parts[1]} />;
-  else if (page === "karsilastirma" && parts[1] === "ayrinti") content = <CompareDetail go={go} />;
   else if (page === "karsilastirma") content = <Compare go={go} section={parts[1] || "model"} />;
   else if (page === "loglar") content = <LogFiles />;
   else if (page === "nasil" && parts[1] === "ayrinti") content = <HowItWorksDetail go={go} />;
@@ -83,7 +79,7 @@ function Shell() {
                 {item.path === "deney" && live && <i className="nav__live" title="Deney sürüyor" />}
               </button>
               {(item.subs || []).map((sub) => {
-                const active = parts[0] === item.path && (item.path === "karsilastirma" ? (parts[1] || "model") === sub.key : parts[2] === sub.key);
+                const active = parts[0] === item.path && (item.path === "karsilastirma" ? parts[1] === sub.key : parts[2] === sub.key);
                 return <button type="button" key={sub.key} className="nav__sub" aria-current={active ? "page" : undefined} onClick={() => go(sub.to(study.resultId))}>{sub.label}</button>;
               })}
             </div>

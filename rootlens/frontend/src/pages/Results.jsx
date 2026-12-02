@@ -82,11 +82,6 @@ export function ResultBody({ run, go, lab = false }) {
           onCell={(service, start) => openModal({ title: `${serviceName(service)} · ${formatClock(start)}`, icon: "clock", content: <MinuteModal service={service} windowStart={start} />, wide: true })} />
       </Card>
 
-      {!normal && (
-        <Card title="Hangi veri yakaladı?" icon="layers" delay={6} onOpen={() => openModal({ title: "Hangi veri yakaladı?", icon: "layers", content: <SourcesModal modelKey={model} /> })}>
-          <SourceBars run={run} model={model} />
-        </Card>
-      )}
 
       <div className="row results-actions">
         <Button icon="chat" onClick={() => go("asistan")}>Asistana sor</Button>
