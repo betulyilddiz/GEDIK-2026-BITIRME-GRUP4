@@ -21,21 +21,12 @@ function usePoll(load, deps, every = 30000) {
   return state;
 }
 
-const clock = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("tr-TR"); };
 
-/** One log file: each distinct message once with its count (original text), then the original lines on request. */
+/** One log file: its original lines, newest at the bottom, searchable. */
 function Viewer({ file, title }) {
   const [text, setText] = useState("");
   const [view, setView] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [raw, setRaw] = useState(false);
-  useEffect(() => {
-    setSummary(null); setText(""); setRaw(false);
-    if (!file) return undefined;
-    let alive = true;
-    api.logFileSummary(file.path).then((d) => alive && setSummary(d)).catch(() => alive && setSummary({ messages: [] }));
-    return () => { alive = false; };
-  }, [file?.path]);
+  useEffect(() => { setText(""); }, [file?.path]);
   useEffect(() => {
     if (!file) { setView(null); return undefined; }
     let alive = true;
@@ -51,23 +42,6 @@ function Viewer({ file, title }) {
       </span>}>
       {!file ? <p className="muted">Soldan bir dosya seç.</p> : (
         <>
-          {!summary ? <p className="muted">Mesajlar okunuyor…</p> : summary.messages.length > 0 && (
-            <div className="table-wrap"><table className="table log-messages">
-              <thead><tr><th>Mesaj (orijinal)</th><th className="num">Kaç kez</th><th className="num">İlk</th><th className="num">Son</th></tr></thead>
-              <tbody>{summary.messages.map((m) => (
-                <tr key={m.level + m.pattern} className="is-click" tabIndex={0} title="Bu mesajın satırlarını göster"
-                  onClick={() => { setText(m.example.slice(0, 40)); setRaw(true); }}>
-                  <td><span className={"lvl-tag" + (m.level === "ERROR" ? " is-error" : m.level === "WARN" ? " is-warn" : "")}>{m.level}</span> {m.example ? <code>{m.example}</code> : <span className="faint">(bu eski deneyde log metni saklanmamış)</span>}</td>
-                  <td className="num">{m.count}</td>
-                  <td className="num">{clock(m.first)}</td>
-                  <td className="num">{clock(m.last)}</td>
-                </tr>
-              ))}</tbody>
-            </table></div>
-          )}
-          {summary && summary.distinct > summary.messages.length && <p className="faint">En sık {summary.messages.length} mesaj gösteriliyor ({summary.distinct} farklı mesaj).</p>}
-          <details className="more" open={raw} onToggle={(e) => setRaw(e.currentTarget.open)}>
-          <summary>Satır satır orijinal log</summary>
           <input className="input" type="search" placeholder="Satırlarda ara (ör. failed, trace kimliği)" value={text} onChange={(e) => setText(e.target.value)} aria-label="Satırlarda ara" />
           <p className="faint"><code>{file.path}</code>{file.note ? ` · ${file.note}` : ""} · en yeni {view?.lines?.length ?? "…"} satır (en yenisi en altta) · kalın saat Türkiye saati, devamı dosyadaki orijinal satır (UTC)</p>
           {!view ? <p className="muted">Okunuyor…</p> : !view.lines.length ? <p className="muted">Bu dosyada satır yok.</p> : (
@@ -78,7 +52,6 @@ function Viewer({ file, title }) {
               return <span key={i} className={"logline-raw" + (level === "ERROR" ? " is-error" : level === "WARN" ? " is-warn" : "")}>{local && <b className="logline-local">{local}  </b>}{line + "\n"}</span>;
             })}</pre>
           )}
-          </details>
         </>
       )}
     </Card>

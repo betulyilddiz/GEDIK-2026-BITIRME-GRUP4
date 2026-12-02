@@ -267,7 +267,7 @@ def run_samples(run, connection, *, source, service="", group="all", limit=100):
             groups[start] = "fault" if window["stage"] == "fault" else "healthy"
     summary = {name: {"minutes": set(), "total": 0, "failed": 0} for name in ("healthy", "fault")}
     # Per service, normal period next to fault period: trace counts / failed traces, or the mean of each metric.
-    by_service, metric_values = {}, {}
+    by_service, metric_values, trace_sets = {}, {}, {}
     items = []
     with connection() as db:
         for window_start, snapshot in db.execute(
@@ -287,9 +287,16 @@ def run_samples(run, connection, *, source, service="", group="all", limit=100):
                 bucket["total"] += 1
                 bucket["failed"] += int(failed)
                 owner = sample.get("service") or ""
-                cell = by_service.setdefault(owner, {"healthy": {"total": 0, "failed": 0}, "fault": {"total": 0, "failed": 0}})[name]
-                cell["total"] += 1
-                cell["failed"] += int(failed)
+                if source == "Jaeger":
+                    # One request leaves several spans in a service (server and client side): count distinct traces.
+                    trace_id = payload.get("trace_id") or f"span-{len(items)}-{bucket['total']}"
+                    sets = trace_sets.setdefault(owner, {"healthy": [set(), set()], "fault": [set(), set()]})[name]
+                    sets[0].add(trace_id)
+                    if failed:
+                        sets[1].add(trace_id)
+                else:
+                    cell = by_service.setdefault(owner, {"healthy": {"total": 0, "failed": 0}, "fault": {"total": 0, "failed": 0}})[name]
+                    cell["total"] += 1
                 if source == "Prometheus" and isinstance(sample.get("value"), (int, float)):
                     metric_values.setdefault(owner, {}).setdefault(sample.get("metric") or "", {"healthy": [], "fault": []})[name].append(sample["value"])
                 if group != "all" and name != group:
@@ -307,6 +314,8 @@ def run_samples(run, connection, *, source, service="", group="all", limit=100):
         bucket["minutes"] = len(bucket["minutes"])
     if not summary["healthy"]["total"] and not summary["fault"]["total"]:
         return {"available": False, "reason": "Bu deneyde bu servise ait kayıt yok."}
+    for owner, periods in trace_sets.items():
+        by_service[owner] = {name: {"total": len(all_ids), "failed": len(bad)} for name, (all_ids, bad) in periods.items()}
     metrics = {owner: {metric: {name: (sum(values) / len(values) if values else None) for name, values in periods.items()}
                        for metric, periods in by_metric.items()} for owner, by_metric in metric_values.items()}
     return {"available": True, "source": source, "summary": summary, "by_service": by_service, "metrics": metrics,

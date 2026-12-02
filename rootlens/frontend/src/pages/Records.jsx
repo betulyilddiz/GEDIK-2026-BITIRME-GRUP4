@@ -269,13 +269,17 @@ function PeriodGrid({ runId, source, target, onPick }) {
         {stats?.operation ? (
           <p className="plain-line">Arızanın uygulandığı işlem <b>{serviceName(target)} · {stats.operation}</b>: arıza döneminde <b>{stats.requests}</b> istekten <b>{stats.failed}</b> tanesi hatalı
             {stats.observed_rate != null ? ` (gerçekleşen %${Math.round(stats.observed_rate * 100)}` : " ("}{stats.configured_rate != null ? `, ayarlanan %${Math.round(stats.configured_rate * 100)})` : ")"}
-            {stats.effective === false ? " → arıza gerçekten uygulanamadı; bu deney hesaba katılmadı." : stats.failed > 0 ? " → arıza trace kayıtlarında görünüyor." : " → bu deneyde hatalı istek görülmedi."}</p>
+            {stats.effective === false ? " → arıza gerçekten uygulanamadı; bu deney hesaba katılmadı."
+              : stats.failed > 0 ? " → arıza trace kayıtlarında görünüyor."
+              : stats.requests === 0 ? " → bu işlem arıza döneminde hiç kayıt bırakmadı (servis yanıt vermedi ya da çağrılmadı); hata, onu çağıran servislerin trace kayıtlarında görünür."
+              : stats.configured_rate == null ? " → bu arıza hata değil yavaşlama üretir; yanıt süresi için Metrikler sekmesine bak."
+              : " → bu deneyde hatalı istek görülmedi."}</p>
         ) : t && <p className="plain-line"><b>{serviceName(target)}</b> (bozulan servis): hatalı trace normal dönemde <b>{t.healthy.failed}</b>, arıza döneminde <b>{t.fault.failed}</b>
           {t.fault.failed > t.healthy.failed ? " → arıza trace kayıtlarında görünüyor." : " → bu arıza trace kayıtlarında belirgin değil."}</p>}
         <div className="table-wrap"><table className="table log-grid">
           <thead>
             <tr><th rowSpan={2}>Servis</th><th colSpan={2} className="num">Normal dönem</th><th colSpan={2} className="num">Arıza dönemi</th></tr>
-            <tr><th className="num">Trace</th><th className="num">Hatalı</th><th className="num">Trace</th><th className="num">Hatalı</th></tr>
+            <tr><th className="num">İstek (trace)</th><th className="num">Hatalı</th><th className="num">İstek (trace)</th><th className="num">Hatalı</th></tr>
           </thead>
           <tbody>{rows.map(([service, c]) => (
             <tr key={service} className={service === target ? "is-target" : ""}>
@@ -287,7 +291,7 @@ function PeriodGrid({ runId, source, target, onPick }) {
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="faint">Trace: bir isteğin servisler arasındaki yolu. Hatalı: hata durumuyla biten trace. Sayılar deneyle kaydedilen trace örnekleridir (Jaeger her isteği saklamaz).</p>
+        <p className="faint">Her trace bir isteğin servisler arasındaki yoludur; sayılar farklı trace sayısıdır. Hatalı: o serviste hata durumuyla biten trace. Deneyle kaydedilen trace örnekleri sayılır (Jaeger her isteği saklamaz).</p>
       </Card>
     );
   }
@@ -300,11 +304,12 @@ function PeriodGrid({ runId, source, target, onPick }) {
         <tbody>{rows.map(([service, m]) => (
           <tr key={service} className={service === target ? "is-target" : ""}>
             <th scope="row">{serviceName(service)}{service === target && <small className="faint"> · bozulan servis</small>}</th>
-            {metricCols.map(([k]) => <td key={k} className={"num" + (up(m[k]) ? " is-up" : "")}>{fmt(m[k]?.healthy)} → <b>{fmt(m[k]?.fault)}</b></td>)}
+            {metricCols.map(([k]) => <td key={k} className={"num" + (up(m[k]) ? " is-up" : "")}>{fmt(m[k]?.healthy)} → <b>{fmt(m[k]?.fault)}</b>{k === "request_latency_ms" && Math.max(m[k]?.healthy ?? 0, m[k]?.fault ?? 0) > 10000 ? " *" : ""}</td>)}
           </tr>
         ))}</tbody>
       </table></div>
-      <p className="faint">Kırmızı: arıza döneminde belirgin artış (1,5 katından fazla).</p>
+      <p className="faint">Kırmızı: arıza döneminde belirgin artış (1,5 katından fazla). Değerler Prometheus'tan olduğu gibi alınır.
+        {rows.some(([, m]) => Math.max(m.request_latency_ms?.healthy ?? 0, m.request_latency_ms?.fault ?? 0) > 10000) && " * 10 saniyeden uzun ortalama: servisin uzun süre açık kalan bağlantıları (ör. sağlık kontrolü akışı) ortalamayı büyütüyor; tek tek isteklerin süresi değildir."}</p>
     </Card>
   );
 }
