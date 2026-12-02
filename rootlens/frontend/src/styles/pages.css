@@ -348,3 +348,10 @@
 .overview-chart h3 { margin: 0; font-size: 1rem; }
 .overview-chart h3 small { color: var(--text-3); font-weight: 500; }
 .overview-chart .faint { margin: 2px 0 8px; font-size: var(--fs-sm, .85rem); }
+
+/* log messages: each distinct message once, its Turkish meaning next to it */
+.log-messages code { white-space: normal; word-break: break-word; font-size: 12px; }
+.log-messages td:nth-child(2) { min-width: 220px; }
+.lvl-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--text-3); }
+.lvl-tag.is-warn { color: #f0b429; }
+.lvl-tag.is-error { color: #ff6b6b; }

@@ -106,3 +106,21 @@ def test_every_finished_experiment_gets_its_own_log_folder(tmp_path, monkeypatch
     assert all(not f["path"].startswith("deneyler") for f in log_archive.list_files(tmp_path))   # daily list stays apart
     LogArchiver(lambda: {}, root=tmp_path).prune(datetime(2027, 1, 1, tzinfo=timezone.utc))
     assert folder.exists() and (folder / "deney.json").exists()                                   # never pruned
+
+
+def test_summary_groups_identical_messages(tmp_path):
+    rows = [("a", doc("payment", 17, f"Payment request failed. Invalid token. id={i}abcdef12", stamp=f"2026-12-02T10:00:{i:02d}Z")) for i in range(5)]
+    rows += [("b", doc("payment", 9, "Charge request received."))]
+    write_files(tmp_path, group(rows))
+    s = log_archive.summarize(tmp_path, "odeme/2026-12-02_sagliksiz.log")
+    assert s["lines"] == 5 and len(s["messages"]) == 1 and s["messages"][0]["count"] == 5
+    assert s["messages"][0]["example"].startswith("Payment request failed. Invalid token.")
+
+
+def test_the_cause_of_a_failure_is_shown_from_the_original_attributes(tmp_path):
+    failed = doc("frontend", 17, "API request failed")
+    failed["attributes"] = {"exception.message": "9 FAILED_PRECONDITION: Can't access cart storage.", "http.response.status_code": 500,
+                            "http.request.method": "POST", "url.path": "/api/cart"}
+    line = log_archive.text_line(failed, "frontend", "error")
+    assert "| API request failed | http=500 POST /api/cart | exception=9 FAILED_PRECONDITION: Can't access cart storage. | trace=abc" in line
+    assert "(metin saklanmamış)" in log_archive.text_line({"@timestamp": "t"}, "cart", "error")

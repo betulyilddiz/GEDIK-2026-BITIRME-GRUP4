@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import os
+import re
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -59,7 +60,17 @@ def text_line(document, service, level):
     body = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False) if body is not None else ""
     trace = document.get("traceId") or document.get("trace_id") or ""
     stamp = document.get("@timestamp", "")
-    return f"{stamp} | {level.upper():5s} | {service} | {body.replace(chr(10), ' ')}" + (f" | trace={trace}" if trace else "")
+    # The cause of a failure is often not in the body but in the original exception / HTTP attributes: show those too, unchanged.
+    attributes = document.get("attributes") if isinstance(document.get("attributes"), dict) else {}
+    extra = []
+    status, path = attributes.get("http.response.status_code"), attributes.get("url.path")
+    if status or path:
+        extra.append(f"http={status or ''} {attributes.get('http.request.method', '')} {path or ''}".replace("  ", " ").strip())
+    cause = attributes.get("exception.message")
+    if isinstance(cause, str) and cause.strip() and cause.strip() != body.strip():
+        extra.append("exception=" + cause.strip().replace(chr(10), " ")[:500])
+    text = body.replace(chr(10), " ") if body else ("(metin saklanmamış)" if not extra else "")
+    return f"{stamp} | {level.upper():5s} | {service} | {text}" + "".join(f" | {item}" for item in extra) + (f" | trace={trace}" if trace else "")
 
 
 async def fetch(cfg, start, end):
@@ -380,3 +391,38 @@ def list_runs(root=ARCHIVE_DIR):
         meta["folder"] = f"{RUNS_DIR}/{meta_file.parent.name}"
         out.append(meta)
     return out
+
+
+def _pattern(message):
+    """The message with its changing parts (ids, numbers) replaced, so identical events group together."""
+    text = re.sub(r"\b[0-9a-fA-F]{8,}\b", "…", message)
+    text = re.sub(r"\d+(?:[.,]\d+)?", "#", text)
+    return text.strip()
+
+
+def summarize(root, relative, limit=50000):
+    """Every distinct message of one log file: how many times, first and last time, one original example."""
+    path = _inside(root, relative)
+    if path is None:
+        return None
+    groups, total = {}, 0
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            parts = line.rstrip(chr(13) + chr(10)).split(" | ")
+            if len(parts) < 4:
+                continue
+            total += 1
+            if total > limit:
+                break
+            stamp, level, service, message = parts[0], parts[1].strip(), parts[2].strip(), " | ".join(parts[3:])
+            if message.startswith("trace="):
+                message = ""
+            message = message.rsplit(" | trace=", 1)[0]
+            key = (level, _pattern(message))
+            group = groups.setdefault(key, {"level": level, "service": service, "pattern": key[1], "example": message,
+                                            "count": 0, "first": stamp, "last": stamp})
+            group["count"] += 1
+            group["last"] = stamp
+    order = {"ERROR": 0, "WARN": 1}
+    rows = sorted(groups.values(), key=lambda g: (order.get(g["level"], 2), -g["count"]))
+    return {"path": relative, "lines": total, "messages": rows[:30], "distinct": len(rows)}

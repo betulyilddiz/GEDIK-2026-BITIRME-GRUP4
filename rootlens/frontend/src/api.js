@@ -51,6 +51,7 @@ export const api = {
   samples: (id, params) => request(`/study/runs/${id}/samples?` + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")).toString()),
   logFiles: () => request("/logs/files"),
   logRuns: () => request("/logs/runs"),
+  logFileSummary: (path) => request(`/logs/files/summary?path=${encodeURIComponent(path)}`),
   logFileView: (path, limit, q) => request(`/logs/files/view?path=${encodeURIComponent(path)}&limit=${limit}&q=${encodeURIComponent(q || "")}`),
   faultStats: (id) => request(`/study/runs/${id}/fault-stats`),
   sources: () => request("/study/sources"),

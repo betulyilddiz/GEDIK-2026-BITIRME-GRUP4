@@ -16,7 +16,7 @@ from analysis import analyze
 from assistant import selected_model, MODEL, AssistantQuestion, configured_key, generate_answer, summarize_analysis, provider_name, model_name
 from fault_control import FaultControl
 from logbrowser import run_logs, run_samples, search_logs, service_counts
-from log_archive import ARCHIVE_DIR, LogArchiver, _inside, export_zip, list_files, list_runs, run_periods, tail
+from log_archive import ARCHIVE_DIR, LogArchiver, _inside, export_zip, list_files, list_runs, run_periods, summarize, tail
 from logbrowser import _stored as stored_log_rows
 from study import Study, create_study_tables, COLLECTION_POLICY, SCENARIO_OPTIONS, SCENARIOS, NO_FAULT, MANUAL_VARIANTS
 from diagnostics import check_system
@@ -838,6 +838,15 @@ def logs_runs():
 def logs_file_view(path: str, limit: int = Query(200, ge=1, le=2000), q: str = ""):
     """The newest lines of one log file, unchanged."""
     data = tail(log_archiver.root, path, limit, q)
+    if data is None:
+        raise HTTPException(404, "Log dosyası bulunamadı.")
+    return data
+
+
+@app.get("/logs/files/summary")
+def logs_file_summary(path: str):
+    """Distinct messages of one log file with their counts; the original text of each is kept as an example."""
+    data = summarize(log_archiver.root, path)
     if data is None:
         raise HTTPException(404, "Log dosyası bulunamadı.")
     return data
