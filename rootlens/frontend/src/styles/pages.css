@@ -341,3 +341,10 @@
 
 .plain-line { margin: 0 0 8px; }
 .log-grid td.is-up { color: #ff8a8a; }
+
+/* overview: four small charts, the five models in each, best on top */
+.overview-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px 36px; }
+@media (max-width: 760px) { .overview-charts { grid-template-columns: minmax(0, 1fr); } }
+.overview-chart h3 { margin: 0; font-size: 1rem; }
+.overview-chart h3 small { color: var(--text-3); font-weight: 500; }
+.overview-chart .faint { margin: 2px 0 8px; font-size: var(--fs-sm, .85rem); }

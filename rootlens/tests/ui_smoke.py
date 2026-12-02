@@ -71,7 +71,7 @@ with sync_playwright() as p:
     page.goto(UI + "/")
     page.wait_for_selector("text=Son deney", timeout=30000)
     check("menü · 3/3 kaynak bağlı", "3/3" in page.locator(".status-pill").first.inner_text())
-    check("özet · başlık 'Şu an durum ne?'", page.get_by_role("heading", name="Şu an durum ne?").count() == 1)
+    check("özet · başlık 'Proje özeti'", page.get_by_role("heading", name="Proje özeti").count() == 1)
     check("özet · model karnesi yok (Karşılaştırma'da)", page.get_by_text("Model karnesi").count() == 0)
     check("özet · veri yolculuğu yok (Nasıl çalışır?'da)", page.get_by_text("Veri yolculuğu").count() == 0)
     buttons = page.get_by_role("button", name="Yeni deney başlat").count() + page.get_by_role("button", name="Çalışan deneyi aç").count()

@@ -1,11 +1,12 @@
-import Bars, { GroupedBars } from "../charts/Bars";
+import Bars from "../charts/Bars";
 import Donut from "../charts/Donut";
 import Ring from "../charts/Ring";
 import { useReport, useSources } from "../hooks/usePooled";
 import { answerFor, isNormalRun, stageCounts, visibleRuns } from "../lib/derive";
 import { formatDate, percent } from "../lib/format";
 import { measures, winners } from "../lib/grade";
-import { aiMethods, dataSources, methods, runLabel, serviceColors, serviceName, services } from "../lib/labels";
+import { useEffect, useState } from "react";
+import { aiMethods, dataSources, methods, modelColors, runLabel, serviceColors, serviceName, services } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { Button, Card, Chip, EmptyState, LoadingCard, PageHead, Points } from "../ui";
 import Icon from "../ui/Icon";
@@ -14,22 +15,21 @@ import { RunList, ServiceBadge, VerdictChip } from "./parts";
 
 export default function Home({ go }) {
   const study = useStudy();
-  const { runs, loadingRuns } = study;
+  const { runs, loadingRuns, liveEntry } = study;
   const visible = visibleRuns(runs || []);
+  const action = liveEntry
+    ? <Button variant="primary" iconRight="arrow-right" onClick={() => go("deney")}>Çalışan deneyi aç</Button>
+    : <Button variant="primary" iconRight="arrow-right" onClick={() => go("deney")}>Yeni deney başlat</Button>;
   return (
     <>
-      <PageHead title="Şu an durum ne?" text="Mikroservislerde arıza tespiti: servisleri bilerek bozduk, 5 yapay zekâ modeli arızayı ve kaynağını bulmaya çalıştı." />
+      <PageHead title="Proje özeti" text="Mikroservislerde arıza tespiti: servisleri bilerek bozduk, 5 yapay zekâ modeli arızayı ve kaynağını bulmaya çalıştı." actions={action} />
       {loadingRuns ? <LoadingCard lines={3} /> : !visible.length ? (
-        <Card><EmptyState icon="flask" title="Henüz deney yok" text="İlk deneyi başlat; sonuçlar burada belirsin."
-          action={<Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go("deney")}>İlk deneyi başlat</Button>} /></Card>
+        <Card><EmptyState icon="flask" title="Henüz deney yok" text="İlk deneyi başlat; sonuçlar burada belirsin." /></Card>
       ) : (
         <>
           <ModelsOverview go={go} total={visible.length} />
           <div className="grid-2">
             <LastRunCard go={go} />
-            <NextCard go={go} />
-          </div>
-          <div className="grid-2">
             <RunsPieCard go={go} />
           </div>
         </>
@@ -39,8 +39,17 @@ export default function Home({ go }) {
 }
 
 function LastRunCard({ go }) {
-  const { resultRun: run, model, selectedId } = useStudy();
-  const title = selectedId ? "Seçili deney" : "Son deney";
+  const { resultRun: run, model, selectedId, selectRun, runs, completedCount } = useStudy();
+  const valid = new Set((useSources(completedCount || null).data?.by_run || []).map((r) => r.id));
+  const [auto, setAuto] = useState(false);
+  // Nobody picked an experiment: open on the newest experiment that entered the results, not on an excluded one.
+  useEffect(() => {
+    if (selectedId || !valid.size || (run && valid.has(run.id))) return;
+    const newest = (runs || []).find((r) => valid.has(r.id));
+    if (newest) { setAuto(true); selectRun(newest.id); }
+  }, [valid.size, run?.id, selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const title = auto || !selectedId ? "Son geçerli deney" : "Seçili deney";
+  const excluded = run && valid.size > 0 && !valid.has(run.id) && run.service !== "normal";
   if (!run) return <LoadingCard lines={2} />;
   if (!run.result) return <Card title={title} icon="target" onOpen={() => go(`sonuc/${run.id}`)}><p className="muted">{runLabel(run, true)} · sonuç hazırlanıyor.</p></Card>;
   const answer = answerFor(run, model, "");
@@ -51,6 +60,7 @@ function LastRunCard({ go }) {
         <ServiceBadge service={run.service} size={46} />
         <div>
           <p className="kicker">{runLabel(run, true)}</p>
+          {excluded && <Chip tone="mid">hesaba katılmadı</Chip>}
           <p className="faint">{formatDate(run.started_at)}</p>
         </div>
       </div>
@@ -66,25 +76,37 @@ function LastRunCard({ go }) {
   );
 }
 
-/** The whole project at a glance: every valid experiment pooled, the five models side by side. */
+/** The whole project at a glance: every valid experiment pooled; one chart per measure, the five models side by side. */
 function ModelsOverview({ go, total }) {
   const { completedCount } = useStudy();
   const sources = useSources(completedCount || null);
   const report = useReport(completedCount || null);
   const rows = sources.data?.rows || {};
   const root = report.data?.comparisons?.all?.including_one_class_svm?.methods || {};
-  const series = [
-    { key: "recall", label: "Arızayı yakalama (Recall)", color: "var(--series-6)" },
-    { key: "f1", label: "Denge puanı (F1)", color: "var(--series-1)" },
-    { key: "top1", label: "Bozuk servisi ilk tahminde bulma (Top-1)", color: "var(--series-7)" },
-    { key: "false_alarm_rate", label: "Yanlış alarm (düşük iyi)", color: "var(--series-8)" },
+  const charts = [
+    { key: "recall", title: "Arızayı yakalama", tech: "Recall", note: "Gerçek arıza dakikalarının ne kadarında alarm verdi?" },
+    { key: "f1", title: "Denge puanı", tech: "F1", note: "Yakalama ile alarm doğruluğunun dengesi" },
+    { key: "top1", title: "Bozuk servisi ilk tahminde bulma", tech: "Top-1", note: "Kaynak olarak ilk sıraya doğru servisi koydu mu?" },
+    { key: "false_alarm_rate", title: "Yanlış alarm", tech: "düşük iyi", note: "Arıza yokken ne kadar sık alarm verdi?", invert: true },
   ];
-  const value = (group, s) => (s.key === "top1" ? root[group.key]?.top1 : rows[group.key]?.Hepsi?.[s.key]) ?? null;
+  const value = (model, key) => (key === "top1" ? root[model]?.top1 : rows[model]?.Hepsi?.[key]) ?? null;
   return (
-    <Card className="overview-models" title="Tüm deneylerde 5 modelin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
+    <Card title="Tüm deneylerde 5 modelin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
       headExtra={<span className="faint">{total} deney yapıldı · {sources.data?.runs ?? "…"} geçerli deney · metrik + log + trace birlikte</span>}>
       {!sources.data ? <p className="muted">Hesaplanıyor…</p> : (
-        <GroupedBars label="Beş modelin tüm deneylerdeki sonuçları" groups={aiMethods.map((key) => ({ key, label: methods[key] }))} series={series} value={value} />
+        <div className="overview-charts">
+          {charts.map((c) => {
+            const list = aiMethods.map((m) => ({ key: m, label: methods[m], value: value(m, c.key), color: modelColors[m] }))
+              .sort((a, b) => ((c.invert ? 1 : -1) * ((a.value ?? (c.invert ? 9 : -1)) - (b.value ?? (c.invert ? 9 : -1)))));
+            return (
+              <section key={c.key} className="overview-chart" aria-label={c.title}>
+                <h3>{c.title} <small>({c.tech})</small></h3>
+                <p className="faint">{c.note}</p>
+                <Bars rows={list} label={c.title} />
+              </section>
+            );
+          })}
+        </div>
       )}
     </Card>
   );
@@ -106,32 +128,6 @@ function RunsPieCard({ go }) {
     <Card title="Hangi deneyler yapıldı?" icon="pie" delay={3}>
       <Donut data={counts} centerLabel="deney" onSelect={open} label="Servise göre deney sayısı" />
       <p className="faint">{counted != null && `${counted} tanesi hesaba girdi (arızanın gerçekten uygulandığı doğrulanan deneyler) · `}Bir dilime tıkla, o servisin deneylerini gör.</p>
-    </Card>
-  );
-}
-
-function NextCard({ go }) {
-  const { liveEntry, liveRun } = useStudy();
-  if (liveEntry) {
-    const counts = stageCounts(liveRun);
-    const value = counts.total ? counts.collected / counts.total : null;
-    return (
-      <Card title="Deney sürüyor" icon="pulse" delay={4}>
-        <div className="next-live">
-          <Ring value={value} size={120} tone="accent" showTone={false} label={`${counts.collected}/${counts.total} dakika`} />
-          <div className="stack-sm">
-            <span className="big-sm">{services[liveEntry.service]}</span>
-            <Chip tone="mid" icon="pulse">{liveRun ? { baseline: "Normal öğreniliyor", ready: "Arıza bekleniyor", fault: "Arıza izleniyor" }[liveRun.phase] : "Yükleniyor"}</Chip>
-          </div>
-        </div>
-        <Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go("deney")}>Çalışan deneyi aç</Button>
-      </Card>
-    );
-  }
-  return (
-    <Card title="Yeni deney" icon="flask" delay={4} className="next-card">
-      <p className="lead">Bir servisi bilerek boz, RootLens bulabilecek mi gör.</p>
-      <Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => go("deney")}>Yeni deney başlat</Button>
     </Card>
   );
 }
