@@ -6,9 +6,9 @@ import Ring from "../charts/Ring";
 import ServiceMap from "../charts/ServiceMap";
 import { api, links } from "../api";
 import { alarmSlices, answerFor, heatData, isNormalRun, mapData, story, windowState } from "../lib/derive";
-import { formatClock, formatDate, number, percent, signalValue } from "../lib/format";
+import { formatClock, number, percent, signalValue } from "../lib/format";
 import { cellRates, gradeModel, measures } from "../lib/grade";
-import { aiMethods, matrixColumns, methods, runLabel, serviceName } from "../lib/labels";
+import { aiMethods, matrixColumns, methods, serviceName } from "../lib/labels";
 import { AlarmModal, MinuteModal, ModelModal, ServiceModal, SourcesModal, StoryModal } from "../modals/ResultModals";
 import { useStudy } from "../state/StudyContext";
 import { Button, Card, Chip, EmptyState, LinkButton, LoadingCard, PageHead } from "../ui";
@@ -65,7 +65,7 @@ export function ResultBody({ run, go, lab = false }) {
       </Card>
 
       <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · satıra tıkla, ayrıntısını gör</span>}>
-        <ModelReport cells={run.result.evaluation.methods} caption="Bu deneyin dakikaları."
+        <ModelReport cells={run.result.evaluation.methods}
           onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
       </Card>
 
@@ -176,7 +176,6 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
         <Button size="sm" onClick={() => openModal({ title: `${serviceName(lead.service)} · puan hesabı`, icon: "target", content: <ServiceModal service={lead.service} />, wide: true })}>Puan hesabı</Button>
         {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Ham veriler</Button>}
       </div>
-      <p className="faint">{runLabel(run, true)} · {formatDate(run.started_at)}</p>
     </div>
   );
 }

@@ -92,7 +92,7 @@ function ModelsOverview({ go, total }) {
   const value = (model, key) => (key === "top1" ? root[model]?.top1 : rows[model]?.Hepsi?.[key]) ?? null;
   return (
     <Card title="Tüm deneylerde 5 modelin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
-      headExtra={<span className="faint">{total} deney yapıldı · {sources.data?.runs ?? "…"} geçerli deney · metrik + log + trace birlikte</span>}>
+      headExtra={<span className="faint">{sources.data?.runs ?? "…"} geçerli deneyin toplamı · metrik + log + trace birlikte</span>}>
       {!sources.data ? <p className="muted">Hesaplanıyor…</p> : (
         <div className="overview-charts">
           {charts.map((c) => {

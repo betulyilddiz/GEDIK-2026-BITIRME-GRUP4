@@ -147,7 +147,7 @@ export function SourceTable({ matrix }) {
   return (
     <div className="table-wrap">
       <table className="table">
-        <thead><tr><th>Model</th>{matrixColumns.map((c) => <th key={c.key}>{c.tech}<small>{c.plain}</small></th>)}</tr></thead>
+        <thead><tr><th>Model</th>{matrixColumns.map((c) => <th key={c.key}>{c.tech}</th>)}</tr></thead>
         <tbody>{Object.entries(matrix.rows).map(([model, cells]) => (
           <tr key={model}><th scope="row">{methodName(model)}</th>{matrixColumns.map((c) => {
             const cell = cells[c.key];
@@ -156,7 +156,7 @@ export function SourceTable({ matrix }) {
               <td key={c.key}>
                 <div>Yakaladı <b className={valueClass(rates.recall)}>{percent(rates.recall)}</b></div>
                 <div className="note">Yanlış alarm <span className={valueClass(rates.false_alarm_rate, true)}>{percent(rates.false_alarm_rate)}</span></div>
-                {cell && <div className="note num">{cell.tp}/{cell.fp}/{cell.fn}/{cell.tn}</div>}
+                {cell && <div className="note num">TP {cell.tp} · FP {cell.fp} · FN {cell.fn} · TN {cell.tn}</div>}
               </td>
             );
           })}</tr>

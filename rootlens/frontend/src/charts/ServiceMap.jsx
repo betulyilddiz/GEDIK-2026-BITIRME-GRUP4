@@ -88,7 +88,7 @@ function ServiceMap({ nodes, edges, onNode, label = "Servis haritası" }) {
             const t = 0.72, u = 1 - t;
             const mx = forward ? u ** 3 * x1 + 3 * u * u * t * (x1 + 30) + 3 * u * t * t * (x2 - 30) + t ** 3 * x2 : (x1 + x2) / 2;
             const my = forward ? u ** 3 * y1 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y2 : Math.min(y1, y2) - 33;
-            const tag = `${edge.traces} iz`;
+            const tag = `${edge.traces} trace`;
             return (
               <g key={edge.caller + ">" + edge.callee}>
                 <title>{`${serviceName(edge.caller)} → ${serviceName(edge.callee)}: bu dakikada ${edge.traces} trace`}</title>
@@ -133,7 +133,7 @@ function ServiceMap({ nodes, edges, onNode, label = "Servis haritası" }) {
           <li><i className="legend__dot tone-serious" />Etkilenen</li>
           <li><i className="legend__dot tone-mid" />Tuhaflık var</li>
           <li><i className="legend__dot tone-good" />Normal</li>
-          <li><i className="legend__arrow" />Çağırır (iz sayısı)</li>
+          <li><i className="legend__arrow" />Çağırır (trace sayısı)</li>
         </ul>
         <ul className="legend legend--row">
           <li>Gelen veri:</li>
