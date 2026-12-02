@@ -137,9 +137,9 @@ function ServicesInfo({ names }) {
 function CollectorInfo() {
   return (
     <Points items={[
-      { icon: "gauge", text: <><strong>Sayılar</strong>: istek hızı, hata oranı, yanıt süresi → Prometheus</> },
+      { icon: "gauge", text: <><strong>Metrikler</strong>: istek hızı, hata oranı, yanıt süresi → Prometheus</> },
       { icon: "doc", text: <><strong>Kayıtlar</strong>: servislerin yazdığı mesajlar → OpenSearch</> },
-      { icon: "route", text: <><strong>Çağrı izleri</strong>: hangi servis hangisini çağırdı → Jaeger</> },
+      { icon: "route", text: <><strong>Trace</strong>: hangi servis hangisini çağırdı → Jaeger</> },
       { icon: "info", text: "Toplayıcının adı OpenTelemetry Collector. RootLens bu üç depoyu yalnız okur, hiçbir şeyi değiştirmez." },
     ]} />
   );
@@ -148,7 +148,7 @@ function CollectorInfo() {
 const whatIs = {
   Prometheus: "Sayı (metrik): her servisin dakikalık özeti. Saniyede kaç istek geldi, kaçı hata verdi, ne kadar sürdü.",
   OpenSearch: "Kayıt (log): servisin çalışırken yazdığı kısa not. Her notun zamanı ve önem seviyesi (bilgi, uyarı, hata) vardır. RootLens dakikada kaç not geldiğine ve kaçının uyarı/hata olduğuna bakar.",
-  Jaeger: "Çağrı izi (trace): bir müşteri isteğinin servisler arasındaki yolu. Her adımda hangi servis, ne kadar sürdü, hata verdi mi yazar.",
+  Jaeger: "Trace: bir müşteri isteğinin servisler arasındaki yolu. Her adımda hangi servis, ne kadar sürdü, hata verdi mi yazar.",
 };
 
 function SourceInfo({ sourceKey }) {

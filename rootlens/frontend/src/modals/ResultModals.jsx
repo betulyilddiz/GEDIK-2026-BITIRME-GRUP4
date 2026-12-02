@@ -48,7 +48,11 @@ export function EvidenceList({ window }) {
   );
 }
 
-function DetailLink({ run, anchor }) {
+function DetailLink() {
+  return null;   // the separate technical-details page was removed; its useful parts are on the result page
+}
+
+function OldDetailLink({ run, anchor }) {
   const { closeModal } = useModal();
   return (
     <div className="modal__foot">
@@ -104,8 +108,8 @@ export function ServiceModal({ service }) {
         <section className="stack-sm">
           <h3 className="modal-sub">Kimlerle konuşuyor?</h3>
           <Points items={[
-            ...callers.map((e) => ({ icon: "arrow-right", text: <><strong>{serviceName(e.caller)}</strong> bunu çağırdı · {e.traces} çağrı izi</> })),
-            ...callees.map((e) => ({ icon: "arrow-right", text: <>Bu, <strong>{serviceName(e.callee)}</strong> servisini çağırdı · {e.traces} çağrı izi</> })),
+            ...callers.map((e) => ({ icon: "arrow-right", text: <><strong>{serviceName(e.caller)}</strong> bunu çağırdı · {e.traces} trace</> })),
+            ...callees.map((e) => ({ icon: "arrow-right", text: <>Bu, <strong>{serviceName(e.callee)}</strong> servisini çağırdı · {e.traces} trace</> })),
           ]} />
         </section>
       )}
@@ -116,7 +120,9 @@ export function ServiceModal({ service }) {
           <Fact label="Sapma puanı" value={number(candidate.score)} />
         </div>
       )}
-      <DetailLink run={run} />
+      <div className="modal__foot">
+        <Button icon="doc" onClick={() => { location.hash = `#/sonuc/${run.id}/kayitlar?servis=${encodeURIComponent(service)}`; }}>{serviceName(service)} servisinin logları</Button>
+      </div>
     </>
   );
 }

@@ -100,7 +100,7 @@ export function RunNotices({ run }) {
       {!run.fault_marked_at && run.service !== "normal" && (
         <Banner tone="mid">Bu deneyde henüz arıza ölçülmedi. Gördüğün sonuç yalnız normal kontrol dakikalarına ait; kaynağı bulma başarısını göstermez.</Banner>
       )}
-      {late === "pending" && <Banner tone="mid" icon="clock">İlk sonuç: geç gelen çağrı izleri hâlâ kontrol ediliyor. Sonuç değişebilir.</Banner>}
+      {late === "pending" && <Banner tone="mid" icon="clock">İlk sonuç: geç gelen trace'ler hâlâ kontrol ediliyor. Sonuç değişebilir.</Banner>}
       {late === "partial" && <Banner tone="bad">Geç kayıt kontrolü eksik kaldı. Bu deney toplu karşılaştırmaya alınmadı.</Banner>}
     </>
   );

@@ -78,17 +78,17 @@ export const methods = {
 export const methodName = (key) => methods[key] || key;
 
 export const dataSources = [
-  { key: "Prometheus", plain: "Sayılar", tech: "Metrik", tool: "Prometheus", icon: "gauge", text: "İstek hızı, hata oranı, süre" },
-  { key: "OpenSearch", plain: "Kayıtlar", tech: "Log", tool: "OpenSearch", icon: "doc", text: "Servislerin yazdığı mesajlar" },
-  { key: "Jaeger", plain: "Çağrı izleri", tech: "Trace", tool: "Jaeger", icon: "route", text: "Kim kimi, ne kadar sürede çağırdı" },
+  { key: "Prometheus", plain: "Metrikler", tech: "Metrik", tool: "Prometheus", icon: "gauge", text: "İstek hızı, hata oranı, süre" },
+  { key: "OpenSearch", plain: "Loglar", tech: "Log", tool: "OpenSearch", icon: "doc", text: "Servislerin yazdığı mesajlar" },
+  { key: "Jaeger", plain: "Trace", tech: "Trace", tool: "Jaeger", icon: "route", text: "Kim kimi, ne kadar sürede çağırdı" },
 ];
 export const sourceByKey = Object.fromEntries(dataSources.map((s) => [s.key, s]));
 
 /** Columns of the "which data caught the fault" matrix. */
 export const matrixColumns = [
-  { key: "Metrik", plain: "Sayılar", tech: "Yalnız metrik" },
-  { key: "Log", plain: "Kayıtlar", tech: "Yalnız log" },
-  { key: "Trace", plain: "Çağrı izleri", tech: "Yalnız trace" },
+  { key: "Metrik", plain: "Metrikler", tech: "Yalnız metrik" },
+  { key: "Log", plain: "Loglar", tech: "Yalnız log" },
+  { key: "Trace", plain: "Trace", tech: "Yalnız trace" },
   { key: "Hepsi", plain: "Üçü birlikte", tech: "Üçü birlikte" },
 ];
 

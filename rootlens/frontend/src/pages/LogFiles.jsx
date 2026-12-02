@@ -41,11 +41,13 @@ function Viewer({ file, title }) {
       {!file ? <p className="muted">Soldan bir dosya seç.</p> : (
         <>
           <input className="input" type="search" placeholder="Satırlarda ara (ör. failed, trace kimliği)" value={text} onChange={(e) => setText(e.target.value)} aria-label="Satırlarda ara" />
-          <p className="faint"><code>{file.path}</code>{file.note ? ` · ${file.note}` : ""} · en yeni {view?.lines?.length ?? "…"} satır (en yenisi en altta)</p>
+          <p className="faint"><code>{file.path}</code>{file.note ? ` · ${file.note}` : ""} · en yeni {view?.lines?.length ?? "…"} satır (en yenisi en altta) · kalın saat Türkiye saati, devamı dosyadaki orijinal satır (UTC)</p>
           {!view ? <p className="muted">Okunuyor…</p> : !view.lines.length ? <p className="muted">Bu dosyada satır yok.</p> : (
             <pre className="logfile-view">{view.lines.map((line, i) => {
               const level = line.split(" | ")[1]?.trim();
-              return <span key={i} className={"logline-raw" + (level === "ERROR" ? " is-error" : level === "WARN" ? " is-warn" : "")}>{line + "\n"}</span>;
+              const stamp = new Date(line.split(" | ")[0]);
+              const local = Number.isNaN(stamp.getTime()) ? "" : stamp.toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+              return <span key={i} className={"logline-raw" + (level === "ERROR" ? " is-error" : level === "WARN" ? " is-warn" : "")}>{local && <b className="logline-local">{local}  </b>}{line + "\n"}</span>;
             })}</pre>
           )}
         </>
@@ -75,7 +77,7 @@ function FileList({ payment, app, selected, onPick, empty }) {
 const fileName = (category, service) => (category === "odeme" ? "Ödeme (payment)" : `${serviceName(service)} (${service})`);
 
 /** Logs of one experiment: normal period and fault period apart, payment and every other service apart. */
-export function RunLogs({ runId: pinned }) {
+export function RunLogs({ runId: pinned, service: focus }) {
   const runs = usePoll(() => api.logRuns(), [], 60000);
   const [runId, setRunId] = useState("");
   const [period, setPeriod] = useState("ariza_donemi");
@@ -83,7 +85,7 @@ export function RunLogs({ runId: pinned }) {
   const [picked, setPicked] = useState("");
   const list = runs.data?.runs || [];
   const run = list.find((r) => r.id === (pinned || runId)) || (pinned ? null : list[0]);
-  const files = useMemo(() => Object.entries(run?.counts || {})
+  const allFiles = useMemo(() => Object.entries(run?.counts || {})
     .map(([key, count]) => {
       const [p, ...rest] = key.split("/");
       const health_ = rest.pop().replace(".log", "");
@@ -91,8 +93,19 @@ export function RunLogs({ runId: pinned }) {
       const service = folder === "odeme" ? "payment" : folder.split("/")[1];
       return { path: `${run.folder}/${key}`, period: p, health: health_, category: folder.split("/")[0], service, count,
         name: fileName(folder.split("/")[0], service), note: `${count} satır`, raw: folder === "odeme" || health_ === "sagliksiz" };
-    })
-    .filter((f) => f.period === period && f.health === health && f.count > 0), [run, period, health]);
+    }).filter((f) => f.count > 0), [run]);
+  const files = allFiles.filter((f) => f.period === period && f.health === health);
+  // Opened for one service (e.g. from the service map): show that service's file, faulty period and unhealthy lines first.
+  const [focused, setFocused] = useState("");
+  useEffect(() => {
+    if (!focus || !run || focused === run.id) return;
+    const order = [["ariza_donemi", "sagliksiz"], ["ariza_donemi", "saglikli"], ["normal_donem", "sagliksiz"], ["normal_donem", "saglikli"]];
+    for (const [p, h] of order) {
+      const hit = allFiles.find((f) => f.service === focus && f.period === p && f.health === h);
+      if (hit) { setPeriod(p); setHealth(h); setPicked(hit.path); break; }
+    }
+    setFocused(run.id);
+  }, [focus, run?.id, allFiles]); // eslint-disable-line react-hooks/exhaustive-deps
   const payment = files.filter((f) => f.category === "odeme");
   const app = files.filter((f) => f.category !== "odeme").sort((a, b) => b.count - a.count);
   const selected = files.find((f) => f.path === picked) || payment[0] || app[0] || null;

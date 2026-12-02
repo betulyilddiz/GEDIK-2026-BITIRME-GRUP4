@@ -166,7 +166,7 @@ export function SourceTable({ matrix }) {
   );
 }
 
-function RankingTable({ run, model, windowStart }) {
+export function RankingTable({ run, model, windowStart }) {
   const [start, setStart] = useState(windowStart);
   const answer = answerFor(run, model, start);
   const bucket = answer.bucket;
@@ -189,7 +189,7 @@ function RankingTable({ run, model, windowStart }) {
       )}
       {answer.tied && <Banner tone="mid">İlk sıradaki adayların puanı eşit; bu dakika “doğru buldu” sayılmaz.</Banner>}
       {bucket?.edges?.length > 0 && (
-        <details className="more"><summary>Bu dakikadaki çağrı izleri ({bucket.edges.length})</summary>
+        <details className="more"><summary>Bu dakikadaki trace bağlantıları ({bucket.edges.length})</summary>
           <div className="table-wrap"><table className="table"><thead><tr><th>Çağıran</th><th>Çağrılan</th><th className="num">İz</th></tr></thead>
             <tbody>{bucket.edges.map((e) => <tr key={e.caller + e.callee}><td>{serviceTitle(e.caller)}</td><td>{serviceTitle(e.callee)}</td><td className="num">{e.traces}</td></tr>)}</tbody></table></div>
         </details>
@@ -198,7 +198,7 @@ function RankingTable({ run, model, windowStart }) {
   );
 }
 
-function Validation({ run, model }) {
+export function Validation({ run, model }) {
   const intervals = run.windows.filter((w) => w.stage === "fault");
   if (!intervals.length) return <p className="muted">Bu deneyde arıza dakikası yok.</p>;
   const scoreAt = (start) => run.result.windows.find((w) => w.service === run.service && w.window_start === start)?.scores?.[model];

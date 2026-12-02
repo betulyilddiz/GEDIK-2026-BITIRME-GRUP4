@@ -4,7 +4,7 @@ import { serviceName } from "../lib/labels";
 
 const NW = 210, NH = 104, COL = NW + 48, ROW = NH + 18, PAD = 20;
 
-const sourceTags = { Prometheus: "Sayılar", OpenSearch: "Kayıtlar", Jaeger: "İzler" };
+const sourceTags = { Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "Trace" };
 const stateText = { root_candidate: "Arızanın kaynağı", affected: "Etkilenen", anomalous: "Tuhaflık var" };
 const plainState = { anomaly: "Tuhaf", normal: "Normal", missing: "Veri yetersiz", absent: "Ölçüm yok" };
 
@@ -91,7 +91,7 @@ function ServiceMap({ nodes, edges, onNode, label = "Servis haritası" }) {
             const tag = `${edge.traces} iz`;
             return (
               <g key={edge.caller + ">" + edge.callee}>
-                <title>{`${serviceName(edge.caller)} → ${serviceName(edge.callee)}: bu dakikada ${edge.traces} çağrı izi`}</title>
+                <title>{`${serviceName(edge.caller)} → ${serviceName(edge.callee)}: bu dakikada ${edge.traces} trace`}</title>
                 <path d={d} className="smap__edge" markerEnd="url(#smap-arrow)" />
                 <path d={d} className="smap__flow" />
                 <rect x={mx - tag.length * 3.3 - 5} y={my - 8} width={tag.length * 6.6 + 10} height="16" rx="8" className="smap__edge-tag" />

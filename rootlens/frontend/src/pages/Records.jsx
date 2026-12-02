@@ -6,7 +6,7 @@ import { dataSources, observabilityTools, runLabel, serviceName, sourceByKey } f
 import { useStudy } from "../state/StudyContext";
 import { Banner, Button, Chip, EmptyState, LinkButton, LoadingCard, PageHead, Segmented } from "../ui";
 import Icon from "../ui/Icon";
-import { DailyLogs, RunLogs } from "./LogFiles";
+import { RunLogs } from "./LogFiles";
 
 // The export holds every collected record of a finished run (several MB). Keep only the last one.
 let cached = { id: null, data: null };
@@ -72,7 +72,7 @@ export default function Records({ go, runId }) {
   useEffect(() => { setShown(PAGE); }, [source, service, minute, onlyProblems]);
 
   const back = <button type="button" className="back-link" onClick={() => go(`sonuc/${runId || run?.id || ""}`)}><Icon name="arrow-left" size={16} />Sonuca dön</button>;
-  const head = <PageHead title="Kayıtlar" text={run ? `${runLabel(run, true)} · loglar, metrikler ve çağrı izleri · zamanlar UTC (Türkiye = UTC+3)` : "Loglar, metrikler ve çağrı izleri"} back={back} />;
+  const head = <PageHead title="Ham veriler" text={run ? `${runLabel(run, true)} · loglar, metrikler ve trace` : "Loglar, metrikler ve trace"} back={back} />;
   if (exported.loading) return <>{head}<LoadingCard lines={6} /></>;
   if (exported.error) {
     return <>{head}<EmptyState icon="clock" title={exported.error.message === "running" ? "Deney bitince açılır" : "Kayıtlar yüklenemedi"}
@@ -88,7 +88,7 @@ export default function Records({ go, runId }) {
           {(runId || run?.id) && <LinkButton icon="download" href={links.exportLogs(runId || run.id)}>Bu deneyin logları (zip)</LinkButton>}
         </div>
       </section>
-      {source === "OpenSearch" ? <RunLogs runId={runId || run?.id} /> : source === "gunluk" ? <DailyLogs /> : <>
+      {source === "OpenSearch" ? <RunLogs runId={runId || run?.id} service={service} /> : <>
       <section className="card card--flat stack">
         <div className="row">
           <select className="select" value={service} onChange={(e) => setService(e.target.value)} aria-label="Servis">
@@ -110,7 +110,7 @@ export default function Records({ go, runId }) {
       <Summary source={source} rows={rows} />
 
       <section className="card card--flat stack">
-        <div className="row-between"><h2 className="card__title">{integer(rows.length)} {source === "OpenSearch" ? "log kaydı" : source === "Jaeger" ? "çağrı izi" : "ölçüm"}</h2>
+        <div className="row-between"><h2 className="card__title">{integer(rows.length)} {source === "OpenSearch" ? "log kaydı" : source === "Jaeger" ? "trace" : "ölçüm"}</h2>
           {rows.length > shown && <span className="faint">İlk {shown} tanesi gösteriliyor</span>}</div>
         {!rows.length ? <p className="muted">Bu filtreye uyan kayıt yok.</p> : (
           <div className="table-wrap"><table className="table records">
@@ -126,14 +126,14 @@ export default function Records({ go, runId }) {
   );
 }
 
-const kinds = [{ value: "OpenSearch", label: "Loglar" }, { value: "Prometheus", label: "Metrikler" }, { value: "Jaeger", label: "Çağrı izleri" }, { value: "gunluk", label: "Günlük loglar" }];
+const kinds = [{ value: "OpenSearch", label: "Loglar" }, { value: "Prometheus", label: "Metrikler" }, { value: "Jaeger", label: "Trace" }];
 
 function SourceExplainer({ source }) {
   const info = sourceByKey[source];
   const text = {
     OpenSearch: "Log, bir servisin çalışırken yazdığı kısa nottur (“ödeme alındı”, “kart reddedildi” gibi). Her notun bir zamanı ve önem seviyesi vardır: bilgi, uyarı ya da hata. RootLens notların metnini değil, dakikada kaç not geldiğini ve kaçının uyarı/hata olduğunu kullanır.",
-    Jaeger: "Çağrı izi, bir isteğin servisler arasındaki yolculuğudur. Her satır bir adımdır: hangi servis, ne kadar sürdü, hata verdi mi. Aynı iz kimliğine sahip satırlar aynı müşteri isteğine aittir.",
-    Prometheus: "Sayılar, her servisin dakikalık özetidir: saniyede kaç istek geldi, kaçı hata verdi, ortalama kaç milisaniye sürdü.",
+    Jaeger: "Trace, bir isteğin servisler arasındaki yolculuğudur. Her satır bir adımdır: hangi servis, ne kadar sürdü, hata verdi mi. Aynı iz kimliğine sahip satırlar aynı müşteri isteğine aittir.",
+    Prometheus: "Metrikler, her servisin dakikalık özetidir: saniyede kaç istek geldi, kaçı hata verdi, ortalama kaç milisaniye sürdü.",
   }[source];
   return <Banner tone="accent" icon={info.icon}><strong>{info.plain} ({info.tech}, {info.tool}):</strong> {text}</Banner>;
 }

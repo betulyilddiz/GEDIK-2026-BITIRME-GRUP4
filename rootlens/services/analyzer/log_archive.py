@@ -35,6 +35,8 @@ STEP = timedelta(minutes=1)
 PAGE = 5000
 NL = chr(10)
 RUNS_DIR = "deneyler"   # one folder per experiment, never pruned
+# Daily files of all traffic are off by default: only the experiments' logs are needed. LOG_ARCHIVE_DAILY=1 turns them on.
+DAILY = os.environ.get("LOG_ARCHIVE_DAILY", "0") == "1"
 KEEP_DAYS = int(os.environ.get("LOG_ARCHIVE_DAYS", "3"))
 CATEGORY_NAMES = {"odeme": "Ödeme hareketleri", "uygulama": "Uygulama içi hareketler"}
 HEALTH_NAMES = {"saglikli": "Sağlıklı (INFO)", "sagliksiz": "Sağlıksız (WARN / ERROR)"}
@@ -198,10 +200,11 @@ class LogArchiver:
 
     async def watch(self, every=60):
         while True:
-            try:
-                await self.step()
-            except Exception as error:   # OpenSearch down or disk full must not stop the analyzer
-                LOGGER.warning("Log arşivi bu turda yazılamadı: %s", error)
+            if DAILY:
+                try:
+                    await self.step()
+                except Exception as error:   # OpenSearch down or disk full must not stop the analyzer
+                    LOGGER.warning("Log arşivi bu turda yazılamadı: %s", error)
             try:
                 await self.sync_runs()
             except Exception as error:

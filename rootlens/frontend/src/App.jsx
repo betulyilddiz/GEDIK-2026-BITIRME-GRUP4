@@ -21,8 +21,7 @@ const menu = [
   { path: "", label: "Özet", icon: "home" },
   { path: "deney", label: "Deney", icon: "flask" },
   { path: "sonuc", label: "Sonuç", icon: "target", subs: [
-    { key: "kayitlar", label: "Kayıtlar", to: (id) => (id ? `sonuc/${id}/kayitlar` : "sonuc") },
-    { key: "ayrinti", label: "Teknik ayrıntılar", to: (id) => (id ? `sonuc/${id}/ayrinti` : "sonuc") },
+    { key: "kayitlar", label: "Ham veriler", to: (id) => (id ? `sonuc/${id}/kayitlar` : "sonuc") },
   ] },
   { path: "karsilastirma", label: "Karşılaştırma", icon: "bars", subs: [
     { key: "senaryo", label: "Senaryo sonuçları", to: () => "karsilastirma/senaryo" },

@@ -66,7 +66,8 @@ function LastRunCard({ go }) {
 }
 
 function RunsPieCard({ go }) {
-  const { runs } = useStudy();
+  const { runs, completedCount } = useStudy();
+  const counted = useSources(completedCount || null).data?.runs ?? null;
   const { openModal, closeModal } = useModal();
   const visible = visibleRuns(runs || []);
   const counts = Object.keys(services).map((key) => ({
@@ -79,7 +80,7 @@ function RunsPieCard({ go }) {
   return (
     <Card title="Hangi deneyler yapıldı?" icon="pie" delay={3}>
       <Donut data={counts} centerLabel="deney" onSelect={open} label="Servise göre deney sayısı" />
-      <p className="faint">Bir dilime tıkla, o servisin deneylerini gör.</p>
+      <p className="faint">{counted != null && `${counted} tanesi hesaba girdi (arızanın gerçekten uygulandığı doğrulanan deneyler) · `}Bir dilime tıkla, o servisin deneylerini gör.</p>
     </Card>
   );
 }

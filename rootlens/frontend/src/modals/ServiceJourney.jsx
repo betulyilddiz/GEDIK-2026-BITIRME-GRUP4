@@ -8,7 +8,7 @@ import { useModal } from "../ui/Modal";
 import { recordsLink } from "../pages/Records";
 
 const prefix = { Prometheus: "prometheus__", OpenSearch: "opensearch__", Jaeger: "jaeger__" };
-const unit = { Prometheus: "ölçüm", OpenSearch: "kayıt", Jaeger: "çağrı izi" };
+const unit = { Prometheus: "ölçüm", OpenSearch: "kayıt", Jaeger: "trace" };
 
 /** How many records of one source this service produced in that minute (largest feature sample count). */
 function recordCount(window, source) {

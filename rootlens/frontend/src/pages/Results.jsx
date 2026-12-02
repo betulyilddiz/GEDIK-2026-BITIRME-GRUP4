@@ -18,6 +18,7 @@ import RunJourney from "./Journey";
 import { recordsLink } from "./Records";
 import { ModelPicker, RunNotices, RunPicker, ServiceBadge, VerdictChip } from "./parts";
 import ModelReport from "./ModelReport";
+import { RankingTable, Validation } from "./ResultsDetail";
 
 export default function Results({ go, runId }) {
   const study = useStudy();
@@ -75,9 +76,18 @@ export function ResultBody({ run, go, lab = false }) {
       </Card>
 
 
+      <Card>
+        <details className="more">
+          <summary>Hesap ayrıntısı · aday puanları ve arızanın gerçekten uygulandığının kontrolü</summary>
+          <h3 className="modal-sub">Aday sıralaması</h3>
+          <RankingTable run={run} model={model} windowStart={windowStart} />
+          <h3 className="modal-sub">Deney doğrulaması</h3>
+          <Validation run={run} model={model} />
+        </details>
+      </Card>
+
       <div className="row results-actions">
         <Button icon="chat" onClick={() => go("asistan")}>Asistana sor</Button>
-        <Button variant="primary" iconRight="arrow-right" onClick={() => go(`sonuc/${run.id}/ayrinti`)}>Tüm ayrıntılar</Button>
         {!lab && <LinkButton icon="download" href={links.exportRun(run.id)}>Veriyi indir</LinkButton>}
       </div>
     </>
@@ -164,7 +174,7 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
       )}
       <div className="row">
         <Button size="sm" onClick={() => openModal({ title: `${serviceName(lead.service)} · puan hesabı`, icon: "target", content: <ServiceModal service={lead.service} />, wide: true })}>Puan hesabı</Button>
-        {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Kayıtlar</Button>}
+        {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Ham veriler</Button>}
       </div>
       <p className="faint">{runLabel(run, true)} · {formatDate(run.started_at)}</p>
     </div>

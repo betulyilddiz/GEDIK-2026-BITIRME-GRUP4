@@ -73,7 +73,9 @@ function ScenarioCard({ report, go }) {
   const [metric, setMetric] = useState("recall");
   const { openModal } = useModal();
   const invert = metric === "false_alarm_rate";
-  const conditions = Object.entries(report.conditions).sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
+  const order = ["payment", "cart", "ad", "shipping", "normal"];
+  const groupOf = (c) => { const i = order.indexOf(c.split(" / ")[0]); return i < 0 ? order.length : i; };
+  const conditions = Object.entries(report.conditions).sort((a, b) => groupOf(a[0]) - groupOf(b[0]) || conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
   return (
     <Card delay={2}>
       <Segmented label="Ölçüt" value={metric} onChange={setMetric} options={metricOptions} />
