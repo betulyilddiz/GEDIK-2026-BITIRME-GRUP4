@@ -60,7 +60,9 @@ with sync_playwright() as p:
 
     # ---------- Özet
     page.goto(UI + "/")
-    page.wait_for_selector("text=Son deney", timeout=30000)
+    page.wait_for_selector("text=Son geçerli deney", timeout=30000)
+    page.wait_for_selector(".overview-chart", timeout=60000)
+    check("özet · dört ölçü grafiği, her birinde 5 model", page.locator(".overview-chart").count() == 4 and all(page.locator(".overview-chart").nth(k).locator(".bars__row").count() == 5 for k in range(4)))
     check("menü · 6 ana sayfa (Log dosyaları Sonuç → Kayıtlar içinde)", page.locator(".nav__item").count() == 6)
     check("menü · alt sekmeler (Sonuç: Ham veriler; Karşılaştırma: Senaryo, Veri kaynakları) ve Yardım grubu",
           page.locator(".nav__sub").count() == 3 and page.locator(".nav__group", has_text="Yardım").count() == 1)
@@ -69,7 +71,7 @@ with sync_playwright() as p:
     page.wait_for_selector("h1:has-text('Ham veriler')", timeout=20000)
     check("menü · 'Ham veriler' alt sekmesi seçili deneyin kayıtlarını açıyor", "/kayitlar" in page.url)
     page.goto(UI + "/")
-    page.wait_for_selector("text=Son deney", timeout=30000)
+    page.wait_for_selector("text=Son geçerli deney", timeout=30000)
     check("menü · 3/3 kaynak bağlı", "3/3" in page.locator(".status-pill").first.inner_text())
     check("özet · başlık 'Proje özeti'", page.get_by_role("heading", name="Proje özeti").count() == 1)
     check("özet · model karnesi yok (Karşılaştırma'da)", page.get_by_text("Model karnesi").count() == 0)
