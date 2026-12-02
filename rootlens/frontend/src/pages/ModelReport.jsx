@@ -37,24 +37,33 @@ export function ConfusionMatrix({ c, compact = false }) {
 export default function ModelReport({ cells, onOpen, caption }) {
   const rows = aiMethods.map((key) => ({ key, r: rates(cells?.[key]) })).filter((row) => row.r);
   if (!rows.length) return <p className="muted">Model sonucu yok.</p>;
+  const head = (name, question) => <>{name}<small className="th-note">{question}</small></>;
+  const share = (value, a, b) => <>{percent(value)}<small className="th-note">{a} / {b}</small></>;
   return (
     <div className="table-wrap">
       <table className="table model-report">
-        <caption className="faint">{caption ? caption + " " : ""}Yanlış alarmda düşük değer iyidir.</caption>
-        <thead><tr><th>Model</th><th className="num">Precision</th><th className="num">Recall (yakalama)</th><th className="num">F1</th><th className="num">Yanlış alarm</th><th>Karmaşıklık matrisi</th></tr></thead>
+        {caption && <caption className="faint">{caption}</caption>}
+        <thead><tr>
+          <th>Model</th>
+          <th className="num">{head("Recall", "arızaların kaçını yakaladı?")}</th>
+          <th className="num">{head("Precision", "alarmlarının kaçı gerçekti?")}</th>
+          <th className="num">{head("F1", "ikisinin dengesi")}</th>
+          <th className="num">{head("Yanlış alarm", "normalde boşuna alarm (düşük iyi)")}</th>
+          <th>{head("Karmaşıklık matrisi", "dakika sayıları")}</th>
+        </tr></thead>
         <tbody>{rows.map(({ key, r }) => (
           <tr key={key} className={onOpen ? "is-click" : ""} tabIndex={onOpen ? 0 : undefined}
             onClick={onOpen ? () => onOpen(key) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === "Enter") onOpen(key); } : undefined}>
             <th scope="row">{methods[key]}</th>
-            <td className="num">{percent(r.precision)}</td>
-            <td className="num">{percent(r.recall)}</td>
+            <td className="num">{share(r.recall, r.tp, r.tp + r.fn)}</td>
+            <td className="num">{share(r.precision, r.tp, r.tp + r.fp)}</td>
             <td className="num"><b>{percent(r.f1)}</b></td>
-            <td className="num">{percent(r.false_alarm_rate)}</td>
-            <td><ConfusionMatrix c={r} compact /></td>
+            <td className="num">{share(r.false_alarm_rate, r.fp, r.fp + r.tn)}</td>
+            <td><ConfusionMatrix c={r} /></td>
           </tr>
         ))}</tbody>
       </table>
-      <p className="faint">TP: arıza vardı, alarm verdi · FN: arıza vardı, kaçırdı · FP: arıza yoktu, boşuna alarm · TN: arıza yoktu, sessiz kaldı. Precision = TP / (TP + FP) · Recall = TP / (TP + FN) · F1 = 2·TP / (2·TP + FP + FN).</p>
+      <p className="faint">Matris: satır = gerçekte arıza var mıydı, sütun = model alarm verdi mi. TP: arızayı yakaladı · FN: arızayı kaçırdı · FP: arıza yokken boşuna alarm · TN: arıza yokken doğru sessiz kaldı. Yüzdelerin altındaki sayılar bu dakikalardan gelir.</p>
     </div>
   );
 }
