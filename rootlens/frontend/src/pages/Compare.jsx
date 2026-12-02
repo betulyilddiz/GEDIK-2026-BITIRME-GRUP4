@@ -75,8 +75,7 @@ function ScenarioCard({ report, go }) {
   const invert = metric === "false_alarm_rate";
   const conditions = Object.entries(report.conditions).sort((a, b) => conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
   return (
-    <Card title="Senaryo senaryo sonuçlar" icon="grid" delay={2}
-      headExtra={<span className="grow" />}>
+    <Card delay={2}>
       <Segmented label="Ölçüt" value={metric} onChange={setMetric} options={metricOptions} />
       <HeatGrid label="Senaryo ve modele göre sonuç" rowHead="Senaryo" labelWidth="250px"
         cols={[...aiMethods.map((key) => ({ key, label: methods[key] })), { key: "runs", label: "Tekrar" }]}

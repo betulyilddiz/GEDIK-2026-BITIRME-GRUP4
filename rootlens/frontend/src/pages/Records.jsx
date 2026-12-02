@@ -89,7 +89,7 @@ export default function Records({ go, runId }) {
             <LinkButton icon="download" href={links.exportRecentLogs(60)}>Son 1 saatin logları (zip)</LinkButton>
           </div>
         </div>
-        <p className="faint">Orijinal log mesajları değiştirilmeden yazılır. Ödeme hareketleri (ödeme servisi) ve uygulama içi hareketler (diğer servisler) ayrı klasörde; sağlıklı (INFO) ve sağlıksız (WARN / ERROR) kayıtlar ayrı dosyada. Deney zip'inde normal dönem ve arıza dönemi de ayrıdır. Sistem ayrıca her dakika yeni logları proje içindeki <code>rootlens/log_kayitlari</code> klasörüne günlük dosyalar olarak kaydeder.</p>
+        <p className="faint">Ödeme ve her servis ayrı, normal ve arıza dönemi ayrı, sağlıklı ve sağlıksız ayrı. Satırları ekranda görmek için menüdeki <b>Log dosyaları</b>.</p>
       </section>
       <section className="card card--flat stack">
         <div className="row">

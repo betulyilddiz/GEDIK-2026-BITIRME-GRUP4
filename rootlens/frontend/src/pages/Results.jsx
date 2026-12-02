@@ -57,14 +57,6 @@ export function ResultBody({ run, go, lab = false }) {
 
       <StoryStrip steps={steps.filter((s) => s.key !== "found")} normal={normal} onOpen={(key, title) => openModal({ title, icon: "flow", content: <StoryModal step={key} /> })} />
 
-      <Card title="Bu sonuç nereden geldi?" icon="flow" delay={1} headExtra={<span className="faint">Veriden sonuca, bu deneyin gerçek sayılarıyla · kutulara tıkla</span>}>
-        <RunJourney go={go} embedded />
-      </Card>
-
-      <Card title="Alarmlar nasıldı?" icon="pie" delay={3} onOpen={() => openModal({ title: "Alarmlar nasıldı?", icon: "pie", content: <AlarmModal modelKey={model} /> })}>
-        <Donut data={alarmSlices(run.result.evaluation.methods[model])} size={170} thickness={26} centerLabel="dakika" label="Alarm sonuçları" />
-      </Card>
-
       <Card title="Servis haritası" icon="map" delay={4}
         headExtra={<span className="faint">{formatClock(answer.bucket?.window_start)} dakikası · bir servise tıkla</span>}>
         {map.nodes.length ? <ServiceMap nodes={map.nodes} edges={map.edges} onNode={openService} label="Servisler ve birbirlerini çağırma ilişkisi" />

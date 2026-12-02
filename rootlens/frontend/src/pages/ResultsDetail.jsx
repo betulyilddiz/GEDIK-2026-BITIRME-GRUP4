@@ -22,7 +22,7 @@ const metricCols = [
 
 const sections = [
   ["kaynaklar", "Veri türleri"], ["siralama", "Aday sıralaması"],
-  ["dogrulama", "Doğrulama"], ["tum-yontemler", "Tüm yöntemler"], ["ablasyon", "Ablasyon"],
+  ["dogrulama", "Doğrulama"], ["tum-yontemler", "Eşik yöntemleri"], ["ablasyon", "Ablasyon"],
 ];
 
 export default function ResultsDetail({ go, runId }) {
@@ -57,9 +57,9 @@ export default function ResultsDetail({ go, runId }) {
       <section id="dogrulama" className="detail-section card card--flat"><h2>Deney doğrulaması</h2><Validation run={run} model={model} /></section>
 
       <section id="tum-yontemler" className="detail-section card card--flat">
-        <h2>Tüm yöntemler ve veri kaynakları</h2>
-        <p className="note">Tek kaynaklı eşik yöntemleri (Metrik, Log, Trace), birleşik eşik (M+L+T) ve beş yapay zekâ modeli; {evaluation.common_windows}/{evaluation.labeled_windows} etiketli dakika ortak.</p>
-        <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods)} detection={run.detection_seconds} />
+        <h2>Yapay zekâsız eşik yöntemleri</h2>
+        <p className="note">Tek kaynaklı eşikler (Metrik, Log, Trace) ve birleşik eşik (M+L+T), modellerle aynı {evaluation.common_windows}/{evaluation.labeled_windows} dakikada. Beş modelin sonucu Sonuç sayfasındaki model raporunda.</p>
+        <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods).filter((key) => !aiMethods.includes(key))} detection={run.detection_seconds} />
         <TrainingNote run={run} />
         <div className="row">
           {run.result.timing_ms && <Chip tone="none" icon="clock">Analiz süresi {number(run.result.timing_ms.total_ms)} ms</Chip>}

@@ -106,7 +106,7 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     page.wait_for_selector("dialog.modal[open]", state="detached", timeout=5000)
     body = page.locator("main").inner_text()
-    check("sonuç · şema, servis haritası, zaman çizelgesi", all(t in body for t in ("Bu sonuç nereden geldi?", "Servis haritası", "Zaman çizelgesi")))
+    check("sonuç · servis haritası ve zaman çizelgesi; tekrar eden şema ve alarm halkası yok", all(t in body for t in ("Servis haritası", "Zaman çizelgesi")) and "Bu sonuç nereden geldi?" not in body and "Alarmlar nasıldı?" not in body)
     page.screenshot(path=str(OUT / "2_sonuc.png"))
     page.locator(".card", has_text="Sonuç ve kanıt").first.get_by_role("button", name="Ham kayıtlar").click()
     page.wait_for_selector("h1:has-text('Ham kayıtlar')", timeout=20000)
