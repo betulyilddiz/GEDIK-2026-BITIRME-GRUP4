@@ -62,7 +62,8 @@ with sync_playwright() as p:
     page.goto(UI + "/")
     page.wait_for_selector("text=Son geçerli deney", timeout=30000)
     page.wait_for_selector(".overview-chart", timeout=60000)
-    check("özet · dört ölçü grafiği, her birinde 5 model", page.locator(".overview-chart").count() == 4 and all(page.locator(".overview-chart").nth(k).locator(".bars__row").count() == 5 for k in range(4)))
+    check("özet · dört ölçü grafiği, her birinde 9 yeni model + Autoencoder (ekstra)", page.locator(".overview-chart").count() == 4 and all(page.locator(".overview-chart").nth(k).locator(".bars__row").count() == 10 for k in range(4))
+          and all(t in page.locator(".overview-charts").inner_text() for t in ("Hibrit", "Ensemble", "BERT", "RoBERTa", "LSTM", "Random Forest", "XGBoost", "Autoencoder (ekstra)")))
     check("menü · 6 ana sayfa (Log dosyaları Sonuç → Kayıtlar içinde)", page.locator(".nav__item").count() == 6)
     check("menü · alt sekmeler (Sonuç: Ham veriler; Karşılaştırma: Senaryo, Veri kaynakları) ve Yardım grubu",
           page.locator(".nav__sub").count() == 3 and page.locator(".nav__group", has_text="Yardım").count() == 1)
@@ -104,7 +105,7 @@ with sync_playwright() as p:
         check("sonuç · %100 ödeme: hatalı çağrı oranı normal ve arıza değerleriyle", page.get_by_text("hatalı çağrı oranı normalde").count() == 1)
     report = page.locator("table.model-report").first
     check("sonuç · model raporu: Precision, Recall, F1, karmaşıklık matrisi", report.count() == 1 and all(t in report.inner_text() for t in ("Precision", "Recall", "F1", "TP", "FN", "FP", "TN")))
-    check("sonuç · model raporunda 5 model", report.locator(":scope > tbody > tr").count() == 5, str(report.locator(":scope > tbody > tr").count()))
+    check("sonuç · model raporunda 4 ekstra model (Isolation Forest yok)", report.locator(":scope > tbody > tr").count() == 4 and "Isolation Forest" not in report.inner_text(), str(report.locator(":scope > tbody > tr").count()))
     report.locator(":scope > tbody > tr").first.click()
     page.wait_for_selector("dialog.modal[open] table.cm", timeout=15000)
     check("sonuç · model satırı karmaşıklık matrisini açıyor", page.locator("dialog.modal[open] table.cm").count() == 1)
@@ -139,8 +140,12 @@ with sync_playwright() as p:
     page.wait_for_selector("table.model-report", timeout=60000)
     check("karşılaştırma · 'Kazanan' yok", page.get_by_text("Kazanan").count() == 0 and page.locator("table.model-report svg").count() == 0)
     table = page.locator("table.model-report").first
-    check("karşılaştırma · model raporu 5 model, Precision/Recall/F1 ve karmaşıklık matrisi",
-          table.locator(":scope > tbody > tr").count() == 5 and table.locator("table.cm").count() == 5 and all(t in table.inner_text() for t in ("Precision", "Recall", "F1", "Isolation Forest", "KNN")))
+    check("karşılaştırma · veri türüne göre 9 model, 4 grup (metrik / log / trace / hibrit-ensemble), Top-1 sütunu",
+          table.locator("table.cm").count() == 9 and table.locator("tr.model-report__group").count() == 4 and "Top-1" in table.inner_text()
+          and all(t in table.inner_text() for t in ("SVM", "Random Forest", "XGBoost", "LSTM", "BERT", "RoBERTa", "Çağrı grafiği", "Hibrit", "Ensemble")))
+    extra = page.locator("table.model-report").nth(1)
+    check("karşılaştırma · ekstra modeller tablosu 4 model, Isolation Forest yok",
+          extra.locator(":scope > tbody > tr").count() == 4 and extra.locator("table.cm").count() == 4 and "Isolation Forest" not in extra.inner_text() and all(t in extra.inner_text() for t in ("Precision", "Recall", "F1", "KNN", "Autoencoder")))
     check("karşılaştırma · model raporu sayfasında senaryo tablosu yok", page.locator(".heat").count() == 0)
     check("karşılaştırma · 'Model raporu' ayrı alt sekme değil (ana sekmeyle aynı sayfa olmasın)", page.locator(".nav__sub", has_text="Model raporu").count() == 0)
     check("karşılaştırma · CSV/JSON indirme ve hesaba katılmayan deneyler burada", page.get_by_role("link", name="CSV").count() == 1 and page.get_by_text("Hesaba katılmayan").count() == 1)
@@ -157,7 +162,7 @@ with sync_playwright() as p:
     page.locator(".nav__sub", has_text="Veri kaynakları").click()
     page.wait_for_selector("h1:has-text('Veri kaynakları')", timeout=30000)
     page.wait_for_selector("main table", timeout=30000)
-    check("karşılaştırma · 'Veri kaynakları' tek tablo (modeller x metrik/log/iz/hepsi)", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0 and "Isolation Forest" in page.locator("main table").first.inner_text())
+    check("karşılaştırma · 'Veri kaynakları' tek tablo (modeller x metrik/log/iz/hepsi)", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0 and "KNN" in page.locator("main table").first.inner_text())
 
     # ---------- Kayıtlar: logs of one experiment (from the log files), metrics, traces and the daily logs on one page
     if payment:

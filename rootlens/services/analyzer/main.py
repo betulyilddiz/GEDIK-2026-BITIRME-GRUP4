@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import re
 import sqlite3
@@ -584,6 +585,20 @@ def cached(name, build):
 @app.get("/study/sources")
 def study_sources():
     return cached("sources", _study_sources)
+
+
+SOURCE_MODELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaynak_modelleri.json")
+
+
+@app.get("/study/source-models")
+def study_source_models():
+    """Per-source models (metric / log / trace, hybrid, ensemble), evaluated offline with
+    leave-one-experiment-out by rootlens/tools/model_karsilastirma.py on the valid experiments."""
+    if not os.path.exists(SOURCE_MODELS_FILE):
+        return {"available": False}
+    with open(SOURCE_MODELS_FILE, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return {"available": True, **data}
 
 
 def pool_exclusion(run):

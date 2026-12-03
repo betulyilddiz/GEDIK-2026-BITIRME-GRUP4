@@ -163,7 +163,6 @@ def summarize_analysis(result, method, window_start):
             "anomaly_detection": {"OneClassSVM": "One-Class SVM (RBF) normal pencerelerden öğrenir",
                                   "Autoencoder": "Autoencoder: yalnız normal dakikalardan öğrenir; normalden sapma (yeniden kurma hatası) arttıkça skor yükselir, skor > 1 alarmdır",
                                   "LocalOutlierFactor": "LOF: normal dakikaların yoğunluğuna göre uzak kalan dakikayı olağandışı sayar",
-                                  "IsolationForest": "Isolation Forest: rastgele bölmelerle az adımda yalıtılabilen dakikayı olağandışı sayar",
                                   "KNN": "KNN: en yakın normal dakikalara ortalama uzaklığı büyük olan dakikayı olağandışı sayar",
                                   "Fused": "Metrik+log+trace eşik skorlarının ortalaması",
                                   "Prometheus": "Yalnız metrik eşikleri", "OpenSearch": "Yalnız log eşikleri",

@@ -3,7 +3,7 @@ import { api } from "../api";
 
 // The pooled report and source matrix are expensive on the server and only change when another
 // experiment completes. Keep one copy per "number of completed runs" for the whole session.
-const cache = { report: new Map(), sources: new Map() };
+const cache = { report: new Map(), sources: new Map(), sourceModels: new Map() };
 
 function usePooled(name, load, version) {
   const hit = cache[name].get(version);
@@ -29,3 +29,5 @@ function usePooled(name, load, version) {
 /** `version` should change whenever a run completes (e.g. the count of completed runs). */
 export const useReport = (version) => usePooled("report", api.report, version);
 export const useSources = (version) => usePooled("sources", api.sources, version);
+/** Per-source models (offline study, fixed file): loaded once per session. */
+export const useSourceModels = () => usePooled("sourceModels", api.sourceModels, 1);

@@ -16,6 +16,8 @@ Mikroservislerde anomali tespiti ve kök neden analizi. Test sistemi: OpenTeleme
 | Kök nedeni ilk sırada bulma (Top-1) | %63,1 (70 / 111) |
 | Kök nedeni ilk üçte bulma (Top-3) | %70,3 |
 | Alarm gecikmesi (ortanca) | 229 sn (arıza onayından alarma) |
+| **Veri türüne göre modeller (bölüm 6.5)** | Hibrit (metrik + log + trace, XGBoost): F1 %80,2, Precision %86,5, yanlış alarm %2,5, Top-1 %82,9, Top-3 %96,4 |
+| Log modelleri (BERT / RoBERTa, 20 deney) | F1 %85,5 / %86,5, yanlış alarm %1,2 |
 
 **Önemli bulgu (dürüst yorum):** Yapay zekâsız basit eşik kuralı, üç veri kaynağı birlikte kullanıldığında F1 = %70,5 verir. Bu, Autoencoder'ın %72,0'sinden yalnız 1,5 puan düşüktür. Bu veriyle yapay zekânın belirgin bir üstünlüğü kanıtlanmış değildir. Üç veri kaynağını birlikte kullanmanın tek başına metrik veya trace kullanmaktan açıkça daha iyi olduğu ise görülmüştür.
 
@@ -159,7 +161,37 @@ Karşılaştırma için iki alternatif anomali modeli eklendi: **Isolation Fores
 
 Yorum: Autoencoder en yüksek F1'i korur. KNN arızaları en çok yakalayan modeldir (Recall %86,5) ve Top-3'te Autoencoder'la eşittir, ancak yanlış alarmı iki kat fazladır. Isolation Forest bu küçük eğitim kümelerinde (servis başına 6–256 normal dakika) zayıf kalmıştır. Eklenen modeller önceki üç modelin sonuçlarını değiştirmemiştir (bağımsız doğrulamayla birebir aynı).
 
-### 6.5 Alarm gecikmesi
+### 6.5 Veri türüne göre modeller (danışman önerisi)
+
+Danışmanın önerisiyle her veri türü için ayrı modeller denendi: metrik (sayısal) için **SVM, Random Forest, XGBoost, LSTM**; log (metin) için **BERT ve RoBERTa**; trace için bizim seçtiğimiz **çağrı grafiği + XGBoost**; üç veri türü birlikte **Hibrit** (bütün özellikler tek XGBoost'ta) ve **Ensemble** (metrik XGBoost, trace ve BERT olasılıklarının ortalaması). Önceki modeller (One-Class SVM, LOF, Autoencoder, KNN) "ekstra" olarak tutuldu; en zayıf model olan Isolation Forest (F1 %39,5) çıkarıldı.
+
+**Fark:** Ekstra modeller yalnız normal dakikalardan öğrenir (etiket kullanmaz). Bu modeller ise arıza örneklerinden öğrenir (denetimli). Sızıntıyı önlemek için **bir deneyi dışarıda bırakma** uygulandı: her deney, o deneyi hiç görmemiş, diğer 36 deneyle eğitilmiş modelle test edildi. Her ölçüm o deneyin kendi normal dönemine göre sapma olarak verilir; böylece model servis adını ezberlemez. Alarm sınırı önceden 0,5 olarak sabitlendi (test sonuçlarına göre ayar yapılmadı).
+
+**Özellikler.**
+- Metrik: istek hızı, hata hızı, başarılı ödeme hızı, yanıt süresi, HTTP hata oranı, erişilemeyen hedef; her biri normal döneme göre sapma (z) ve "veri kesildi" bilgisi. LSTM son 4 dakikanın dizisini kullanır.
+- Log: log mesajları kalıba indirgenir (zaman, kimlik, sayı maskelenir; HTTP durum sınıfı korunur; 105 farklı kalıp). BERT / RoBERTa ile her kalıbın anlam vektörü çıkarılır; dakikadaki mesajların normal dönemdekilere ne kadar benzemediği (yenilik) ve log seviyesi oranları sınıflandırıcıya verilir.
+- Trace: gelen istek süresi, çağıranın gördüğü süre, hatalı span oranı sapmaları ve çağrı grafiği (servisi çağıranların ve servisin çağırdıklarının ne kadar bozuk olduğu).
+
+**Sonuçlar** (37 geçerli deney; ekstra modellerle aynı etiketli dakikalar; log modelleri log metni saklanan 20 deneyde, trace modeli trace verisi olan dakikalarda):
+
+| Model | Veri | TP | FP | FN | TN | Precision | Recall | F1 | Yanlış alarm | Top-1 | Top-3 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SVM | Metrik | 69 | 44 | 42 | 477 | %61,1 | %62,2 | %61,6 | %8,4 | %45,0 | %75,7 |
+| Random Forest | Metrik | 57 | 4 | 54 | 517 | %93,4 | %51,4 | %66,3 | %0,8 | %59,5 | %74,8 |
+| XGBoost | Metrik | 69 | 29 | 42 | 492 | %70,4 | %62,2 | %66,0 | %5,6 | %63,1 | %74,8 |
+| LSTM | Metrik | 70 | 67 | 41 | 454 | %51,1 | %63,1 | %56,5 | %12,9 | %51,4 | %76,6 |
+| BERT | Log (20 deney) | 47 | 3 | 13 | 249 | %94,0 | %78,3 | %85,5 | %1,2 | %73,3 | %83,3 |
+| RoBERTa | Log (20 deney) | 48 | 3 | 12 | 249 | %94,1 | %80,0 | %86,5 | %1,2 | %80,0 | %81,7 |
+| Çağrı grafiği + XGBoost | Trace | 74 | 28 | 37 | 320 | %72,5 | %66,7 | %69,5 | %8,0 | %56,8 | %87,4 |
+| **Hibrit** | Üçü birlikte | 83 | 13 | 28 | 508 | %86,5 | %74,8 | **%80,2** | %2,5 | **%82,9** | **%96,4** |
+| Ensemble | Üçü birlikte | 73 | 9 | 38 | 512 | %89,0 | %65,8 | %75,6 | %1,7 | %72,1 | %86,5 |
+| Autoencoder (ekstra, karşılaştırma) | Üçü birlikte | 94 | 56 | 17 | 465 | %62,7 | %84,7 | %72,0 | %10,7 | %63,1 | %70,3 |
+
+Yorum: Hibrit model en yüksek F1'i (%80,2) ve en iyi kök neden sonucunu (Top-1 %82,9, Top-3 %96,4) verir; yanlış alarmı Autoencoder'ın dörtte biridir (%2,5 / %10,7). Ancak arızaları daha az yakalar (Recall %74,8 / %84,7): denetimli modeller daha temkinlidir. Log metni olan deneylerde BERT/RoBERTa çok temiz çalışır (yanlış alarm %1,2); aynı 20 deneyde Autoencoder'ın F1'i %71,9'dur. Metrik tek başına en zayıf kaynaktır. Sınırlılık: denetimli modeller bu 11 senaryonun arıza örnekleriyle eğitildi; hiç görülmemiş bir arıza türünde başarı düşebilir (ekstra modeller bu açıdan daha genel). Log metni yalnız 30 Kasım sonrası deneylerde saklandığı için log modelleri 20 deneyle ölçüldü.
+
+Yeniden üretme: `rootlens/tools/model_veri_aktar.py` (analiz servisinin pencerelerini ve etiketlerini dışa aktarır; mevcut modellerin TP/FP/FN/TN sayıları ekrandakiyle birebir aynı çıkar) ve `rootlens/tools/model_karsilastirma.py` (eğitim ve test; sonuç `rootlens/services/analyzer/kaynak_modelleri.json`). Arayüzde Karşılaştırma → Model raporu ve Özet.
+
+### 6.6 Alarm gecikmesi
 
 Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyinin 44'ünde alarm üretildi. Süre, bir pencerenin tamamlanması ve veri alım payının (20 sn) toplamıyla belirlenir; bu yüzden tüm yöntemlerde birbirine yakındır.
 

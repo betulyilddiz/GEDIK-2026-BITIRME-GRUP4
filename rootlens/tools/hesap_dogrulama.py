@@ -13,7 +13,7 @@ import urllib.request
 
 API = "http://localhost:8002"
 sys.stdout.reconfigure(encoding="utf-8")
-MODELS = ["Autoencoder", "OneClassSVM", "LocalOutlierFactor", "IsolationForest", "KNN"]
+MODELS = ["Autoencoder", "OneClassSVM", "LocalOutlierFactor", "KNN"]
 COLUMNS = {"Metrik": "Prometheus", "Log": "OpenSearch", "Trace": "Jaeger", "Hepsi": "Fused"}
 
 

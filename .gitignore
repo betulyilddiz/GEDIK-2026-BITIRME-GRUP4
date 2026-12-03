@@ -15,3 +15,4 @@ deneyler/yedek/
 
 # log files written by the archiver (may be large)
 rootlens/log_kayitlari/
+rootlens/tools/.venv-modeller/

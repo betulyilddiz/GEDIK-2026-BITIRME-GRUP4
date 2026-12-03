@@ -1,7 +1,7 @@
 import Bars from "../charts/Bars";
 import Donut from "../charts/Donut";
 import Ring from "../charts/Ring";
-import { useReport, useSources } from "../hooks/usePooled";
+import { useReport, useSourceModels, useSources } from "../hooks/usePooled";
 import { answerFor, isNormalRun, stageCounts, visibleRuns } from "../lib/derive";
 import { formatDate, percent } from "../lib/format";
 import { measures, winners } from "../lib/grade";
@@ -22,7 +22,7 @@ export default function Home({ go }) {
     : <Button variant="primary" iconRight="arrow-right" onClick={() => go("deney")}>Yeni deney başlat</Button>;
   return (
     <>
-      <PageHead title="Proje özeti" text="Mikroservislerde arıza tespiti: servisleri bilerek bozduk, 5 yapay zekâ modeli arızayı ve kaynağını bulmaya çalıştı." actions={action} />
+      <PageHead title="Proje özeti" text="Mikroservislerde arıza tespiti: servisleri bilerek bozduk; metrik, log ve trace için yapay zekâ modelleri arızayı ve kaynağını bulmaya çalıştı." actions={action} />
       {loadingRuns ? <LoadingCard lines={3} /> : !visible.length ? (
         <Card><EmptyState icon="flask" title="Henüz deney yok" text="İlk deneyi başlat; sonuçlar burada belirsin." /></Card>
       ) : (
@@ -77,6 +77,10 @@ function LastRunCard({ go }) {
 }
 
 /** The whole project at a glance: every valid experiment pooled; one chart per measure, the five models side by side. */
+const groupColors = { Metrik: "var(--series-1)", Log: "var(--series-2)", Trace: "var(--series-3)", "Üçü birlikte": "var(--series-4)" };
+const groupShort = { Metrik: "metrik", Log: "log", Trace: "" };
+const groupLegend = { Metrik: "metrik modeli", Log: "log modeli", Trace: "trace modeli", "Üçü birlikte": "üç veri birlikte (hibrit / ensemble)" };
+
 function ModelsOverview({ go, total }) {
   const { completedCount } = useStudy();
   const sources = useSources(completedCount || null);
@@ -89,14 +93,23 @@ function ModelsOverview({ go, total }) {
     { key: "top1", title: "Bozuk servisi ilk tahminde bulma", tech: "Top-1", note: "Kaynak olarak ilk sıraya doğru servisi koydu mu?" },
     { key: "false_alarm_rate", title: "Yanlış alarm", tech: "düşük iyi", note: "Arıza yokken ne kadar sık alarm verdi?", invert: true },
   ];
+  const studied = useSourceModels().data;
   const value = (model, key) => (key === "top1" ? root[model]?.top1 : rows[model]?.Hepsi?.[key]) ?? null;
+  const best = "Autoencoder";
+  const entries = studied?.available
+    ? [...Object.entries(studied.models).map(([key, m]) => ({ key, label: m.title + (groupShort[m.group] ? ` (${groupShort[m.group]})` : "") + (m.group === "Log" ? " *" : ""),
+        color: groupColors[m.group], get: (k) => studied.pooled[key]?.[k] ?? null })),
+       { key: best, label: `${methods[best]} (ekstra)`, color: "var(--text-3)", get: (k) => value(best, k) }]
+    : aiMethods.map((m) => ({ key: m, label: methods[m], color: modelColors[m], get: (k) => value(m, k) }));
   return (
-    <Card title="Tüm deneylerde 5 modelin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
-      headExtra={<span className="faint">{sources.data?.runs ?? "…"} geçerli deneyin toplamı · metrik + log + trace birlikte</span>}>
-      {!sources.data ? <p className="muted">Hesaplanıyor…</p> : (
+    <Card title="Tüm deneylerde modellerin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
+      headExtra={<span className="faint">{studied?.runs ?? sources.data?.runs ?? "…"} geçerli deneyin toplamı</span>}>
+      {!(studied?.available || sources.data) ? <p className="muted">Hesaplanıyor…</p> : (
+        <>
+        {studied?.available && <p className="overview-legend">{Object.entries(groupColors).map(([g, color]) => <span key={g}><i style={{ background: color }} />{groupLegend[g]}</span>)}<span><i style={{ background: "var(--text-3)" }} />ekstra model (karşılaştırma için)</span></p>}
         <div className="overview-charts">
           {charts.map((c) => {
-            const list = aiMethods.map((m) => ({ key: m, label: methods[m], value: value(m, c.key), color: modelColors[m] }))
+            const list = entries.map((m) => ({ key: m.key, label: m.label, value: m.get(c.key), color: m.color }))
               .sort((a, b) => ((c.invert ? 1 : -1) * ((a.value ?? (c.invert ? 9 : -1)) - (b.value ?? (c.invert ? 9 : -1)))));
             return (
               <section key={c.key} className="overview-chart" aria-label={c.title}>
@@ -107,6 +120,8 @@ function ModelsOverview({ go, total }) {
             );
           })}
         </div>
+        {studied?.available && <p className="faint">Her deney, o deneyi hiç görmemiş modelle test edildi. * Log modelleri log metni saklanan {studied.text_runs} deneyde ölçüldü.</p>}
+        </>
       )}
     </Card>
   );

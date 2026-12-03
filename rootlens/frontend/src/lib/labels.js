@@ -68,8 +68,8 @@ export const serviceName = (name) => shopNames[name] || name;
 export const serviceTitle = (name) => (shopNames[name] ? `${shopNames[name]} (${name})` : name);
 
 /** Only these five are AI models; the other method keys (Metrik, Log, Trace, Birleşik) are data sources or combinations, not models. */
-export const aiMethods = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "IsolationForest", "KNN"];
-export const modelColors = { OneClassSVM: "var(--series-1)", LocalOutlierFactor: "var(--series-2)", Autoencoder: "var(--series-3)", IsolationForest: "var(--series-4)", KNN: "var(--series-5)" };
+export const aiMethods = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "KNN"];
+export const modelColors = { OneClassSVM: "var(--series-1)", LocalOutlierFactor: "var(--series-2)", Autoencoder: "var(--series-3)", KNN: "var(--series-5)" };
 export const methods = {
   OneClassSVM: "One-Class SVM", LocalOutlierFactor: "LOF", Autoencoder: "Autoencoder", IsolationForest: "Isolation Forest", KNN: "KNN", Fused: "Birleşik (M+L+T)",
   Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "Trace",

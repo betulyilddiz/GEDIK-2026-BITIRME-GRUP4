@@ -1,0 +1,8 @@
+# Per-source model study (rootlens/tools/model_karsilastirma.py). Install in a separate venv:
+#   python -m venv rootlens/tools/.venv-modeller
+#   rootlens/tools/.venv-modeller/Scripts/python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+#   rootlens/tools/.venv-modeller/Scripts/python -m pip install -r rootlens/tools/requirements-modeller.txt
+transformers==5.25.1
+xgboost==3.4.1
+scikit-learn==1.8.0
+numpy==2.5.5

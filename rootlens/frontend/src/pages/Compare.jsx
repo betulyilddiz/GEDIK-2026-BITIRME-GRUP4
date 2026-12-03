@@ -2,7 +2,7 @@ import { useState } from "react";
 import Bars, { GroupedBars } from "../charts/Bars";
 import HeatGrid from "../charts/HeatGrid";
 import Ring from "../charts/Ring";
-import { useReport, useSources } from "../hooks/usePooled";
+import { useReport, useSourceModels, useSources } from "../hooks/usePooled";
 import { duration, formatDate, percent, percentRound } from "../lib/format";
 import { cellRates, measures, tone as toneOf, winners } from "../lib/grade";
 import { aiMethods, conditionRank, conditionTitle, matrixColumns, methods, modelColors, runLabel } from "../lib/labels";
@@ -23,7 +23,7 @@ const metricOptions = [
 ];
 
 const sectionTitles = {
-  model: ["Model raporu", "Beş model · üç veri türü birlikte · tüm geçerli deneylerin toplamı"],
+  model: ["Model raporu", "Veri türüne göre modeller, hibrit ve ensemble · ekstra modeller · tüm geçerli deneylerin toplamı"],
   senaryo: ["Senaryo sonuçları", "Her arıza türünde modellerin başarısı."],
   veri: ["Veri kaynakları", "Her model, her veri türüyle ayrı ayrı · yakalama, yanlış alarm ve TP/FP/FN/TN"],
 };
@@ -35,7 +35,7 @@ export default function Compare({ go, section = "model" }) {
   const sources = useSources(version);
   const [title, text] = sectionTitles[section] || sectionTitles.model;
   const head = <PageHead title={title} text={text}
-    actions={section === "model" && <><LinkButton icon="download" href={links.reportCsv()}>Tabloyu indir (CSV)</LinkButton><LinkButton icon="download" href={links.reportJson()} download>Tüm sayılar (JSON)</LinkButton></>} />;
+    actions={section === "model" && <><LinkButton icon="download" href={links.reportCsv()}>Tabloyu indir (CSV)</LinkButton><LinkButton icon="download" href={links.reportJson()} download>Ekstra modeller (JSON)</LinkButton><LinkButton icon="download" href={links.sourceModelsJson()} download>Veri türüne göre modeller (JSON)</LinkButton></>} />;
   if (loadingRuns || (version && (report.loading || sources.loading) && !report.data)) return <>{head}<LoadingCard lines={4} /></>;
   if (!version || report.error || !report.data) {
     return <>{head}<EmptyState icon="bars" title="Karşılaştırma için tamamlanmış deney gerekli"
@@ -45,7 +45,7 @@ export default function Compare({ go, section = "model" }) {
   return (
     <>
       {head}
-      {section === "model" && <Winners data={sources.data} go={go} />}
+      {section === "model" && <Winners data={sources.data} report={report.data} go={go} />}
       {section === "senaryo" && <ScenarioCard report={report.data} go={go} />}
       {section === "veri" && <Card><SourceTable matrix={sources.data} />
         <p className="faint"><b>Eşik kuralı</b>: yapay zekâ olmayan basit yöntem (normal dönemden belirgin sapma = alarm); modelleri kıyaslamak için taban çizgisi. Her hücrede: yakalanan arıza, yanlış alarm ve TP · FP · FN · TN sayıları.</p></Card>}
@@ -53,23 +53,42 @@ export default function Compare({ go, section = "model" }) {
   );
 }
 
-function Winners({ data, go }) {
+const groupTitles = {
+  Metrik: "Metrik modelleri · sayısal veri",
+  Log: "Log modelleri · metin (log metni saklanan deneylerde)",
+  Trace: "Trace modeli · çağrı grafiği",
+  "Üçü birlikte": "Hibrit ve ensemble · metrik + log + trace birlikte",
+};
+
+function Winners({ data, report, go }) {
+  const sourceModels = useSourceModels().data;
   const cells = Object.fromEntries(aiMethods.map((k) => [k, data?.rows?.[k]?.Hepsi]));
+  const extraTop1 = Object.fromEntries(aiMethods.map((k) => [k, report?.comparisons?.all?.including_one_class_svm?.methods?.[k]?.top1]));
   const excluded = data?.excluded_runs || [];
+  const minutes = (() => { const c = cells[aiMethods[0]]; return c ? ` · ${c.tp + c.fn} arıza dakikası + ${c.fp + c.tn} normal dakika` : ""; })();
+  const items = sourceModels?.available ? Object.entries(sourceModels.models).map(([key, m]) => ({ key, label: m.title, note: m.description, group: groupTitles[m.group] || m.group })) : [];
   return (
-    <Card>
-      <ModelReport cells={cells} caption={(() => {
-        const c = cells[aiMethods[0]];
-        return `${data?.runs ?? "—"} geçerli deney` + (c ? ` · ${c.tp + c.fn} arıza dakikası + ${c.fp + c.tn} normal dakika (her model aynı dakikalarda ölçüldü).` : ".");
-      })()} />
-      {excluded.length > 0 && (
-        <details className="more">
-          <summary>Hesaba katılmayan {excluded.length} deney ve nedeni <span className="faint">· deneye tıkla, sonucu açılır</span></summary>
-          <div className="table-wrap"><table className="table"><thead><tr><th>Deney</th><th>Neden</th></tr></thead>
-            <tbody>{excluded.map((item) => <tr key={item.id}><td><button type="button" className="link-btn" onClick={() => go(`sonuc/${item.id}`)}>{runLabel(item, true)} · {formatDate(item.started_at)}</button></td><td>{item.reason}</td></tr>)}</tbody></table></div>
-        </details>
+    <>
+      {items.length > 0 && (
+        <Card title="Veri türüne göre modeller" icon="brain"
+          headExtra={<span className="faint">arıza örneklerinden öğrenen (denetimli) modeller</span>}>
+          <ModelReport cells={sourceModels.pooled} items={items} top1={Object.fromEntries(items.map((i) => [i.key, sourceModels.pooled[i.key]?.top1]))}
+            caption={`${sourceModels.runs} geçerli deney. Her deney, o deneyi hiç görmemiş modelle test edildi (bir deneyi dışarıda bırakma). Metrik modelleri, hibrit ve ensemble ekstra modellerle aynı dakikalarda; trace modeli trace verisi olan dakikalarda; log modelleri log metni saklanan ${sourceModels.text_runs} deneyde ölçüldü (her yüzdenin altında dakika sayısı yazar).`} />
+        </Card>
       )}
-    </Card>
+      <Card title={items.length ? "Ekstra modeller" : undefined} icon={items.length ? "brain" : undefined}
+        headExtra={items.length ? <span className="faint">yalnız normal dakikalardan öğrenen modeller · üç veri birlikte</span> : undefined}>
+        <ModelReport cells={cells} top1={extraTop1}
+          caption={`${data?.runs ?? "—"} geçerli deney${minutes} (her model aynı dakikalarda ölçüldü).`} />
+        {excluded.length > 0 && (
+          <details className="more">
+            <summary>Hesaba katılmayan {excluded.length} deney ve nedeni <span className="faint">· deneye tıkla, sonucu açılır</span></summary>
+            <div className="table-wrap"><table className="table"><thead><tr><th>Deney</th><th>Neden</th></tr></thead>
+              <tbody>{excluded.map((item) => <tr key={item.id}><td><button type="button" className="link-btn" onClick={() => go(`sonuc/${item.id}`)}>{runLabel(item, true)} · {formatDate(item.started_at)}</button></td><td>{item.reason}</td></tr>)}</tbody></table></div>
+          </details>
+        )}
+      </Card>
+    </>
   );
 }
 

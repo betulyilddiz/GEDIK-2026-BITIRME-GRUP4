@@ -5,7 +5,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 import numpy as np
-from sklearn.ensemble import IsolationForest
 from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
 from sklearn.neural_network import MLPRegressor
 from sklearn.svm import OneClassSVM
@@ -13,9 +12,9 @@ from sklearn.svm import OneClassSVM
 
 MODEL_NAME = "OneClassSVM"
 # AI models besides the SVM: three in total (OneClassSVM, LocalOutlierFactor, Autoencoder). Same protocol: fitted only on normal windows, boundary calibrated on held-out normal windows.
-# Isolation Forest (tree-based isolation) and KNN (mean distance to the nearest normal windows) are the two
-# alternative detectors suggested for comparison; they follow exactly the same fitting protocol.
-EXTRA_MODELS = ("LocalOutlierFactor", "Autoencoder", "IsolationForest", "KNN")
+# KNN (mean distance to the nearest normal windows) is the alternative detector suggested for comparison
+# (Isolation Forest was removed: weakest results, F1 0.40); it follows exactly the same fitting protocol.
+EXTRA_MODELS = ("LocalOutlierFactor", "Autoencoder", "KNN")
 MIN_MODEL_WINDOWS = 6
 MAX_MODEL_WINDOWS = 256
 NU = 0.10
@@ -95,7 +94,7 @@ def leave_one_out_minimum(standardized, feature_count):
 
 
 class ExtraModel:
-    """LocalOutlierFactor / Autoencoder / IsolationForest / KNN behind the same score() interface (score > 1 = anomaly)."""
+    """LocalOutlierFactor / Autoencoder / KNN behind the same score() interface (score > 1 = anomaly)."""
 
     def __init__(self, kind, detector, names, sources, center, scale, cutoff, spread, training_windows):
         self.kind, self.detector, self.names, self.sources = kind, detector, names, sources
@@ -150,8 +149,6 @@ class KNNDetector:
 def _build(kind, rows, features):
     if kind == "LocalOutlierFactor":
         return LocalOutlierFactor(n_neighbors=max(1, min(5, len(rows) - 1)), novelty=True).fit(rows)
-    if kind == "IsolationForest":
-        return IsolationForest(n_estimators=100, random_state=0).fit(rows)
     if kind == "KNN":
         return KNNDetector(max(1, min(5, len(rows) - 1))).fit(rows)
     hidden = max(1, features // 2)
