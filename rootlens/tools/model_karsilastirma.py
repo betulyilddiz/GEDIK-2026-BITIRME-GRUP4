@@ -333,7 +333,7 @@ def evaluate(runs, preds, model, run_filter=None):
         p = preds[run["id"]].get(model, {})
         if not p:
             continue  # the model was not run on this experiment (e.g. a log model without stored log text)
-        rp, rpos = [], []
+        rp, rpos, minutes = [], [], []
         for w in run["observed"]:
             if w["expected"] in ("normal", "anomaly") and w["_common"] and id(w) in p:
                 rp.append((w["expected"] == "anomaly", p[id(w)]))
@@ -343,10 +343,14 @@ def evaluate(runs, preds, model, run_filter=None):
             scores = {w["service"]: p[id(w)] for w in run["observed"] if w["window_start"] == b["window_start"] and id(w) in p}
             pos = rank_position(scores, b["expected_root"])
             rpos.append(pos)
+            top = sorted(scores.items(), key=lambda item: -item[1])[:3]
+            minutes.append({"window_start": b["window_start"], "root": b["expected_root"], "position": pos,
+                            "top": [[service, round(value, 4)] for service, value in top]})
         pairs += rp
         positions += rpos
         per_run[run["id"]] = {**summarise(rp), "top1": (sum(x == 1 for x in rpos) / len(rpos)) if rpos else None,
-                               "root_minutes": len(rpos), "top1_hits": sum(x == 1 for x in rpos), "top3_hits": sum(x is not None and x <= 3 for x in rpos)}
+                               "root_minutes": len(rpos), "top1_hits": sum(x == 1 for x in rpos), "top3_hits": sum(x is not None and x <= 3 for x in rpos),
+                               "minutes": minutes}
     result = summarise(pairs)
     result["root_minutes"] = len(positions)
     result["top1"] = sum(x == 1 for x in positions if x) / len(positions) if positions else None

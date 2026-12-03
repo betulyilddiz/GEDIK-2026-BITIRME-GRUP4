@@ -103,9 +103,13 @@ with sync_playwright() as p:
         page.wait_for_selector("text=Sonuç ve kanıt", timeout=30000)
         page.wait_for_function("document.body.innerText.includes('hatalı çağrı oranı') || document.body.innerText.includes('güçlü ölçüm')", timeout=30000)
         check("sonuç · %100 ödeme: hatalı çağrı oranı normal ve arıza değerleriyle", page.get_by_text("hatalı çağrı oranı normalde").count() == 1)
-    report = page.locator("table.model-report").first
-    check("sonuç · model raporu: Precision, Recall, F1, karmaşıklık matrisi", report.count() == 1 and all(t in report.inner_text() for t in ("Precision", "Recall", "F1", "TP", "FN", "FP", "TN")))
+    reports = page.locator("table.model-report")
+    report = reports.last
+    check("sonuç · model raporu: Precision, Recall, F1, karmaşıklık matrisi", reports.count() in (1, 2) and all(t in report.inner_text() for t in ("Precision", "Recall", "F1", "TP", "FN", "FP", "TN")), str(reports.count()))
     check("sonuç · model raporunda 4 ekstra model (Isolation Forest yok)", report.locator(":scope > tbody > tr").count() == 4 and "Isolation Forest" not in report.inner_text(), str(report.locator(":scope > tbody > tr").count()))
+    if reports.count() == 2:
+        source = reports.first.inner_text()
+        check("sonuç · bu deneyde veri türüne göre modeller (Hibrit, XGBoost) ve hibrit kararı", all(t in source for t in ("Hibrit", "XGBoost")) and page.get_by_text("Hibrit modele göre kaynak").count() == 1)
     report.locator(":scope > tbody > tr").first.click()
     page.wait_for_selector("dialog.modal[open] table.cm", timeout=15000)
     check("sonuç · model satırı karmaşıklık matrisini açıyor", page.locator("dialog.modal[open] table.cm").count() == 1)
@@ -153,6 +157,7 @@ with sync_playwright() as p:
     page.locator(".nav__sub", has_text="Senaryo sonuçları").click()
     page.wait_for_selector(".heat__row", timeout=30000)
     check("karşılaştırma · 'Senaryo sonuçları' alt sekmesi yalnız senaryo tablosunu açıyor", "karsilastirma/senaryo" in page.url and page.locator("table.model-report").count() == 0)
+    check("karşılaştırma · senaryoda model ailesi seçimi (veri türüne göre / ekstra)", page.get_by_role("button", name="Veri türüne göre modeller").count() == 1 and page.get_by_role("button", name="Ekstra modeller").count() == 1)
     check("karşılaştırma · yakalama ve F1 ayrı adlarla", page.get_by_role("button", name="Arızayı yakalama").count() == 1 and page.get_by_role("button", name="Denge puanı (F1)").count() == 1)
     page.get_by_role("button", name="Denge puanı (F1)").click()
     page.wait_for_timeout(600)

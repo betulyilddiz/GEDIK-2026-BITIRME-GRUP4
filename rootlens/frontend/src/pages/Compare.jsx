@@ -92,8 +92,33 @@ function Winners({ data, report, go }) {
   );
 }
 
+const shortTitles = { metric_svm: "SVM", metric_rf: "RF", metric_xgb: "XGBoost", metric_lstm: "LSTM", log_bert: "BERT", log_roberta: "RoBERTa", trace_graph: "Trace", hybrid: "Hibrit", ensemble: "Ensemble" };
+
+/** Pool the per-source models' per-experiment counts over the experiments of one scenario. */
+function poolRuns(perRun, ids, model) {
+  const sum = { tp: 0, fp: 0, fn: 0, tn: 0, root: 0, hits: 0 };
+  let seen = false;
+  for (const id of ids || []) {
+    const r = perRun?.[id]?.[model];
+    if (!r || !r.windows) continue;
+    seen = true;
+    for (const k of ["tp", "fp", "fn", "tn"]) sum[k] += r[k];
+    sum.root += r.root_minutes || 0;
+    sum.hits += r.top1_hits || 0;
+  }
+  if (!seen) return null;
+  const ratio = (a, b) => (b ? a / b : null);
+  return { recall: ratio(sum.tp, sum.tp + sum.fn), f1: ratio(2 * sum.tp, 2 * sum.tp + sum.fp + sum.fn),
+    false_alarm_rate: ratio(sum.fp, sum.fp + sum.tn), top1: ratio(sum.hits, sum.root) };
+}
+
 function ScenarioCard({ report, go }) {
   const [metric, setMetric] = useState("recall");
+  const studied = useSourceModels().data;
+  const [family, setFamily] = useState("source");
+  const useSource = family === "source" && studied?.available;
+  const modelCols = useSource ? Object.keys(studied.models).map((key) => ({ key, label: shortTitles[key] || studied.models[key].title }))
+    : aiMethods.map((key) => ({ key, label: methods[key] }));
   const { openModal } = useModal();
   const invert = metric === "false_alarm_rate";
   const order = ["payment", "cart", "ad", "shipping", "normal"];
@@ -101,21 +126,24 @@ function ScenarioCard({ report, go }) {
   const conditions = Object.entries(report.conditions).sort((a, b) => groupOf(a[0]) - groupOf(b[0]) || conditionRank(a[0]) - conditionRank(b[0]) || a[0].localeCompare(b[0]));
   return (
     <Card delay={2}>
+      {studied?.available && <Segmented label="Modeller" value={family} onChange={setFamily}
+        options={[{ value: "source", label: "Veri türüne göre modeller" }, { value: "extra", label: "Ekstra modeller" }]} />}
       <Segmented label="Ölçüt" value={metric} onChange={setMetric} options={metricOptions} />
       <HeatGrid label="Senaryo ve modele göre sonuç" rowHead="Senaryo" labelWidth="250px"
-        cols={[...aiMethods.map((key) => ({ key, label: methods[key] })), { key: "runs", label: "Tekrar" }]}
+        cols={[...modelCols, { key: "runs", label: "Tekrar" }]}
         rows={conditions.map(([cond, cohorts]) => ({ key: cond, label: conditionTitle(cond, true), cohorts, service: cond.split(" / ")[0] }))}
         onCell={(row) => openModal({ title: conditionTitle(row.key), icon: "grid", content: <ScenarioModal condition={row.key} go={go} />, wide: true })}
         cell={(row, col) => {
           const group = row.cohorts.including_one_class_svm;
           if (col.key === "runs") return { tone: "empty", text: `${group.runs} kez`, title: `${row.label}: ${group.runs} tekrar` };
           const normal = row.service === "normal";
-          const value = normal && metric !== "false_alarm_rate" ? null : group.methods[col.key]?.[metric] ?? null;
+          const cellData = useSource ? poolRuns(studied.per_run, group.run_ids, col.key) : group.methods[col.key];
+          const value = normal && metric !== "false_alarm_rate" ? null : cellData?.[metric] ?? null;
           const t = toneOf(value, invert);
           return { tone: value == null ? "empty" : t, icon: value == null ? null : toneIcon[t], text: value == null ? "—" : percentRound(value),
             title: `${row.label} · ${col.label}: ${value == null ? (normal ? "arıza yok; yalnız yanlış alarm ölçülür" : "hesaplanamadı") : percent(value)}` };
         }} />
-      <p className="faint">Renk: {invert ? "yeşil %10 ve altı · sarı %10–50 · kırmızı %50 üstü (yanlış alarmda düşük iyi)" : "yeşil %90 ve üstü · sarı %50–90 · kırmızı %50 altı"}. Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir. Bir hücreye tıkla: o senaryonun kaç dakikada fark edildiği ve deneyleri açılır.</p>
+      <p className="faint">Renk: {invert ? "yeşil %10 ve altı · sarı %10–50 · kırmızı %50 üstü (yanlış alarmda düşük iyi)" : "yeşil %90 ve üstü · sarı %50–90 · kırmızı %50 altı"}. Normal çalışmada arıza olmadığı için yalnız yanlış alarm gösterilir{useSource ? "; veri türüne göre modeller normal çalışma deneylerinde ölçülmedi, log modelleri yalnız log metni olan deneylerde" : ""}. Bir hücreye tıkla: o senaryonun kaç dakikada fark edildiği ve deneyleri açılır.</p>
     </Card>
   );
 }

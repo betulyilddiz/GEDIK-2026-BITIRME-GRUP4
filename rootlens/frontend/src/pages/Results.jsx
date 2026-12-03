@@ -10,6 +10,7 @@ import { formatClock, number, percent, signalValue } from "../lib/format";
 import { cellRates, gradeModel, measures } from "../lib/grade";
 import { aiMethods, matrixColumns, methods, serviceName } from "../lib/labels";
 import { AlarmModal, MinuteModal, ModelModal, ServiceModal, SourcesModal } from "../modals/ResultModals";
+import { useSourceModels } from "../hooks/usePooled";
 import { useStudy } from "../state/StudyContext";
 import { Button, Card, Chip, EmptyState, LinkButton, LoadingCard, PageHead } from "../ui";
 import Icon from "../ui/Icon";
@@ -61,7 +62,9 @@ export function ResultBody({ run, go, lab = false }) {
           : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
       </Card>
 
-      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · satıra tıkla, ayrıntısını gör</span>}>
+      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları</span>}>
+        <RunSourceModels run={run} />
+        <h3 className="modal-sub">Ekstra modeller <small className="faint">yalnız normal dakikalardan öğrenen · satıra tıkla, ayrıntısını gör</small></h3>
         <ModelReport cells={run.result.evaluation.methods}
           onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
       </Card>
@@ -133,6 +136,7 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
         {verdict === "wrong" && <span className="faint">Bozulan servis: {serviceName(answer.expected)}</span>}
         {normal && <span className="faint">Bu deneyde hiçbir servis bozulmadı.</span>}
       </div>
+      {!normal && <HybridVerdict run={run} />}
       {!normal && (
         <div className="stack-sm">
           <p className="kicker">Destekleyen gerçek ölçüm</p>
@@ -144,6 +148,39 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
         {!lab && <Button size="sm" icon="doc" onClick={() => go(recordsLink(run.id))}>Ham veriler</Button>}
       </div>
     </div>
+  );
+}
+
+const groupTitles = { Metrik: "Metrik modelleri", Log: "Log modelleri", Trace: "Trace modeli", "Üçü birlikte": "Hibrit ve ensemble" };
+
+/** The per-source models (offline leave-one-experiment-out study) on this experiment's minutes, if it was part of the study. */
+function RunSourceModels({ run }) {
+  const studied = useSourceModels().data;
+  if (!studied?.available || isNormalRun(run)) return null;
+  const mine = studied.per_run?.[run.id];
+  if (!mine) return <p className="faint">Veri türüne göre modeller bu deneyi içermiyor (yalnız hesaba giren {studied.runs} deneyde ölçüldü).</p>;
+  const items = Object.entries(studied.models).filter(([key]) => mine[key]?.windows)
+    .map(([key, m]) => ({ key, label: m.title, group: groupTitles[m.group] || m.group }));
+  return (
+    <>
+      <h3 className="modal-sub">Veri türüne göre modeller <small className="faint">bu deneyi hiç görmemiş, diğer deneylerle eğitilmiş modeller</small></h3>
+      <ModelReport cells={mine} items={items} top1={Object.fromEntries(items.map((i) => [i.key, mine[i.key]?.top1]))} />
+      {!mine.log_bert?.windows && <p className="faint">Bu deneyde log metni saklanmadığı için log modelleri (BERT, RoBERTa) ölçülemedi.</p>}
+    </>
+  );
+}
+
+/** What the best per-source model (Hibrit) named as the source in this experiment's last fault minute. */
+function HybridVerdict({ run }) {
+  const studied = useSourceModels().data;
+  const minutes = studied?.per_run?.[run.id]?.hybrid?.minutes || [];
+  const last = minutes[minutes.length - 1];
+  if (!last?.top?.length) return null;
+  const [service] = last.top[0];
+  const right = last.position === 1;
+  return (
+    <p className="plain-line">Hibrit modele göre kaynak: <b>{serviceName(service)}</b> {right ? <Chip tone="good" icon="check">doğru</Chip> : <Chip tone="bad" icon="x">yanlış</Chip>}
+      <span className="faint"> · arıza dakikalarının {minutes.filter((m) => m.position === 1).length}/{minutes.length} tanesinde doğru servisi ilk sıraya koydu</span></p>
   );
 }
 
