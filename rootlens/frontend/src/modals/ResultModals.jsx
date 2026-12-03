@@ -168,7 +168,7 @@ export function ModelModal({ modelKey }) {
       }))} invert={false} />
       <p className="faint">
         {keys.includes("false_alarm_rate") && "Yanlış alarmda düşük değer iyidir. "}
-        {!normal && `İlk fark etme: ${seconds == null ? "yok" : duration(seconds) + " (veri toplama beklemeleri dahil)"}. `}
+        {!normal && modelKey in (run.detection_seconds || {}) && `İlk fark etme: ${seconds == null ? "yok" : duration(seconds) + " (veri toplama beklemeleri dahil)"}. `}
         Tek deneyde dakika sayısı az olduğu için yüzdeler yuvarlak görünebilir.
       </p>
       <DetailLink run={run} />

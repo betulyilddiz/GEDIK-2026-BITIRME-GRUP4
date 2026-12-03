@@ -10,7 +10,6 @@ import { formatClock, number, percent, signalValue } from "../lib/format";
 import { cellRates, gradeModel, measures } from "../lib/grade";
 import { aiMethods, matrixColumns, methods, serviceName } from "../lib/labels";
 import { AlarmModal, MinuteModal, ModelModal, ServiceModal, SourcesModal } from "../modals/ResultModals";
-import { useSourceModels } from "../hooks/usePooled";
 import { useStudy } from "../state/StudyContext";
 import { Button, Card, Chip, EmptyState, LinkButton, LoadingCard, PageHead } from "../ui";
 import Icon from "../ui/Icon";
@@ -62,11 +61,8 @@ export function ResultBody({ run, go, lab = false }) {
           : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
       </Card>
 
-      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları</span>}>
-        <RunSourceModels run={run} />
-        <h3 className="modal-sub">Ekstra modeller <small className="faint">yalnız normal dakikalardan öğrenen · satıra tıkla, ayrıntısını gör</small></h3>
-        <ModelReport cells={run.result.evaluation.methods}
-          onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
+      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · bu deneyi hiç görmemiş, diğer deneylerle eğitilmiş modeller · satıra tıkla</span>}>
+        <RunModels run={run} onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
       </Card>
 
       <Card title="Zaman çizelgesi" icon="grid" delay={6}
@@ -136,7 +132,7 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
         {verdict === "wrong" && <span className="faint">Bozulan servis: {serviceName(answer.expected)}</span>}
         {normal && <span className="faint">Bu deneyde hiçbir servis bozulmadı.</span>}
       </div>
-      {!normal && <HybridVerdict run={run} />}
+      {!normal && <MinuteScore run={run} model={model} />}
       {!normal && (
         <div className="stack-sm">
           <p className="kicker">Destekleyen gerçek ölçüm</p>
@@ -151,37 +147,24 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
   );
 }
 
-const groupTitles = { Metrik: "Metrik modelleri", Log: "Log modelleri", Trace: "Trace modeli", "Üçü birlikte": "Hibrit ve ensemble" };
-
-/** The per-source models (offline leave-one-experiment-out study) on this experiment's minutes, if it was part of the study. */
-function RunSourceModels({ run }) {
-  const studied = useSourceModels().data;
-  if (!studied?.available || isNormalRun(run)) return null;
-  const mine = studied.per_run?.[run.id];
-  if (!mine) return <p className="faint">Veri türüne göre modeller bu deneyi içermiyor (yalnız hesaba giren {studied.runs} deneyde ölçüldü).</p>;
-  const items = Object.entries(studied.models).filter(([key]) => mine[key]?.windows)
-    .map(([key, m]) => ({ key, label: m.title, group: groupTitles[m.group] || m.group }));
+/** The models on this experiment's minutes (each trained without this experiment). */
+function RunModels({ run, onOpen }) {
+  const cells = run.result.evaluation.methods;
+  const present = aiMethods.filter((key) => cells?.[key]?.windows);
+  if (!present.length) return <p className="muted">Bu deney model çalışmasında yok; modeller yalnız hesaba giren arıza deneylerinde ölçüldü.</p>;
   return (
     <>
-      <h3 className="modal-sub">Veri türüne göre modeller <small className="faint">bu deneyi hiç görmemiş, diğer deneylerle eğitilmiş modeller</small></h3>
-      <ModelReport cells={mine} items={items} top1={Object.fromEntries(items.map((i) => [i.key, mine[i.key]?.top1]))} />
-      {!mine.log_bert?.windows && <p className="faint">Bu deneyde log metni saklanmadığı için log modelleri (BERT, RoBERTa) ölçülemedi.</p>}
+      <ModelReport cells={cells} onOpen={onOpen} top1={isNormalRun(run) ? undefined : Object.fromEntries(present.map((key) => [key, cells[key]?.top1]))} />
+      {!cells.xgb_log?.windows && <p className="faint">Bu deneyde log metni saklanmadığı için yöntemler log verisiyle ölçülemedi (Log satırları boş).</p>}
     </>
   );
 }
 
-/** What the best per-source model (Hibrit) named as the source in this experiment's last fault minute. */
-function HybridVerdict({ run }) {
-  const studied = useSourceModels().data;
-  const minutes = studied?.per_run?.[run.id]?.hybrid?.minutes || [];
-  const last = minutes[minutes.length - 1];
-  if (!last?.top?.length) return null;
-  const [service] = last.top[0];
-  const right = last.position === 1;
-  return (
-    <p className="plain-line">Hibrit modele göre kaynak: <b>{serviceName(service)}</b> {right ? <Chip tone="good" icon="check">doğru</Chip> : <Chip tone="bad" icon="x">yanlış</Chip>}
-      <span className="faint"> · arıza dakikalarının {minutes.filter((m) => m.position === 1).length}/{minutes.length} tanesinde doğru servisi ilk sıraya koydu</span></p>
-  );
+/** Over all fault minutes of this experiment: how often the chosen model put the faulty service first. */
+function MinuteScore({ run, model }) {
+  const r = run.result.evaluation.methods?.[model];
+  if (!r?.root_minutes) return null;
+  return <p className="faint">{methods[model]}: arıza dakikalarının {r.top1_hits}/{r.root_minutes} tanesinde bozulan servisi ilk sıraya koydu.</p>;
 }
 
 function ModelCard({ run, modelKey, selected, onOpen }) {

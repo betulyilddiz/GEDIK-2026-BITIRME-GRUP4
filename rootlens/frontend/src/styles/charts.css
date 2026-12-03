@@ -132,6 +132,7 @@
 .heat__cell svg { color: var(--tone); }
 .heat__cell.tone-empty { background: transparent; border-style: dashed; border-color: var(--border); }
 button.heat__cell:hover { transform: scale(1.06); z-index: 1; }
+.heat__cell.is-best { box-shadow: inset 0 0 0 2px var(--text); font-weight: 800; }
 .heat__mark { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
 .heat--compact .heat__cell { min-height: 30px; }
 

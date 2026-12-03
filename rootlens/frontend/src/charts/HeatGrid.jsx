@@ -5,7 +5,7 @@ import Icon from "../ui/Icon";
  * A grid of coloured cells (rows x columns) built from buttons, so every cell is reachable by keyboard.
  * cols: [{ key, label, fault?, selected? }]
  * rows: [{ key, label, note? }]
- * cell(row, col) -> { tone, text?, icon?, mark?, title } ; tone: good | mid | bad | serious | none | empty
+ * cell(row, col) -> { tone, text?, icon?, mark?, best?, title } ; tone: good | mid | bad | serious | none | empty
  */
 function HeatGrid({ rows, cols, cell, onCol, onCell, rowHead = "", compact = false, label, labelWidth }) {
   return (
@@ -37,8 +37,8 @@ function HeatGrid({ rows, cols, cell, onCol, onCell, rowHead = "", compact = fal
             return (
               <span role="cell" key={col.key} className={"heat__cell-wrap" + (col.selected ? " is-selected" : "")}>
                 {onCell
-                  ? <button type="button" className={`heat__cell tone-${c.tone}`} title={c.title} aria-label={c.title} onClick={() => onCell(row, col)}>{body}</button>
-                  : <span className={`heat__cell tone-${c.tone}`} title={c.title}>{body}</span>}
+                  ? <button type="button" className={`heat__cell tone-${c.tone}${c.best ? " is-best" : ""}`} title={c.title} aria-label={c.title} onClick={() => onCell(row, col)}>{body}</button>
+                  : <span className={`heat__cell tone-${c.tone}${c.best ? " is-best" : ""}`} title={c.title}>{body}</span>}
               </span>
             );
           })}

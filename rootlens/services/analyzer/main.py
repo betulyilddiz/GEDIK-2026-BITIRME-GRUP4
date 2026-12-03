@@ -1,8 +1,10 @@
 import asyncio
+import copy
 import json
 import os
 import re
 import sqlite3
+from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -465,6 +467,7 @@ async def assistant_chat(question: AssistantQuestion):
         run = await run_in_threadpool(study.get, question.study_id)
         if run is None:
             raise HTTPException(404, "Deney bulunamadı.")
+        run = with_source_models(run)
         result = run["result"]
         selected = question.window_start or (result["time_buckets"][-1]["window_start"] if result and result["time_buckets"] else None)
         evidence = {
@@ -590,15 +593,68 @@ def study_sources():
 SOURCE_MODELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kaynak_modelleri.json")
 
 
+_source_models_cache = {"mtime": None, "data": None}
+
+
+def load_source_models():
+    """The study file, re-read only when it changes on disk."""
+    if not os.path.exists(SOURCE_MODELS_FILE):
+        return None
+    mtime = os.path.getmtime(SOURCE_MODELS_FILE)
+    if _source_models_cache["mtime"] != mtime:
+        with open(SOURCE_MODELS_FILE, encoding="utf-8") as handle:
+            _source_models_cache.update(mtime=mtime, data=json.load(handle))
+    return _source_models_cache["data"]
+
+
 @app.get("/study/source-models")
 def study_source_models():
-    """Per-source models (metric / log / trace, hybrid, ensemble), evaluated offline with
+    """Five methods (SVM, Random Forest, XGBoost, LSTM, Ensemble), each on metric, log, trace and all three, evaluated offline with
     leave-one-experiment-out by rootlens/tools/model_karsilastirma.py on the valid experiments."""
-    if not os.path.exists(SOURCE_MODELS_FILE):
+    data = load_source_models()
+    if data is None:
         return {"available": False}
-    with open(SOURCE_MODELS_FILE, encoding="utf-8") as handle:
-        data = json.load(handle)
-    return {"available": True, **data}
+    return {"available": True, **{k: v for k, v in data.items() if k != "per_run"},
+            "per_run": {run_id: {model: {k: v for k, v in item.items() if k != "scores"} for model, item in models.items()}
+                        for run_id, models in (data.get("per_run") or {}).items()}}
+
+
+SUMMARY_KEYS = ("windows", "tp", "fp", "fn", "tn", "precision", "recall", "f1", "false_alarm_rate", "accuracy", "top1", "root_minutes", "top1_hits", "top3_hits")
+
+
+def with_source_models(run):
+    """Adds the per-source models' minute scores to a run's result, in the same shape as the analyzer's own
+    models: window score > 1 = alarm, one ranking per minute (all scored services, highest root-cause score first),
+    and the run's confusion counts. Runs that were not part of the study are returned unchanged."""
+    data = load_source_models()
+    result = run.get("result") if run else None
+    mine = ((data or {}).get("per_run") or {}).get(run.get("id")) if result else None
+    if not mine:
+        return run
+    result = copy.deepcopy(result)
+    evaluation = result.setdefault("evaluation", {}).setdefault("methods", {})
+    for model in data.get("models", {}):
+        item = mine.get(model) or {}
+        if not item.get("scores"):
+            continue
+        lookup = {(service, start): (alarm, rank) for service, start, alarm, rank in item["scores"]}
+        for window in result.get("windows", []):
+            hit = lookup.get((window["service"], window["window_start"]))
+            if hit:
+                window.setdefault("scores", {})[model] = hit[0] * 2  # unrounded: alarm when > 1
+        by_minute = defaultdict(list)
+        for (service, start), (alarm, rank) in lookup.items():
+            by_minute[start].append({"service": service, "score": alarm * 2, "rank_score": rank, "tie_strength": 0.0})
+        for bucket in result.get("time_buckets", []):
+            ranked = sorted(by_minute.get(bucket["window_start"], []), key=lambda c: (-c["rank_score"], c["service"]))
+            for index, candidate in enumerate(ranked):
+                candidate["role"] = "root_candidate" if index == 0 else ("anomalous" if candidate["score"] > 1 else None)
+            bucket.setdefault("rankings", {})[model] = ranked
+            bucket.setdefault("assessed", {})[model] = bool(ranked)
+        summary = {key: item.get(key) for key in SUMMARY_KEYS}
+        summary["top3"] = item["top3_hits"] / item["root_minutes"] if item.get("root_minutes") else None
+        evaluation[model] = summary
+    return {**run, "result": result}
 
 
 def pool_exclusion(run):
@@ -708,7 +764,7 @@ def get_study(run_id: str):
     run = study.get(run_id)
     if run is None:
         raise HTTPException(404, "Deney bulunamadı.")
-    return run
+    return with_source_models(run)
 
 
 @app.post("/study/runs/{run_id}/fault")

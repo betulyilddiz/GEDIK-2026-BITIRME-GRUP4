@@ -47,7 +47,7 @@ export default function LabApp() {
 function LabProvider({ children }) {
   const [run, setRun] = useState(null);
   const [counter, setCounter] = useState(0);
-  const [model, setModel] = useState("OneClassSVM");
+  const [model, setModel] = useState("xgb_all");
   const [windowStart, setWindowStart] = useState("");
   const [assistant, setAssistant] = useState(null);
   useEffect(() => {

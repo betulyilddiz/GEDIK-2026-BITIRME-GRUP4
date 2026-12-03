@@ -67,11 +67,28 @@ export const observabilityTools = new Set(["jaeger", "otelcol-contrib", "otel-co
 export const serviceName = (name) => shopNames[name] || name;
 export const serviceTitle = (name) => (shopNames[name] ? `${shopNames[name]} (${name})` : name);
 
-/** Only these five are AI models; the other method keys (Metrik, Log, Trace, Birleşik) are data sources or combinations, not models. */
-export const aiMethods = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "KNN"];
-export const modelColors = { OneClassSVM: "var(--series-1)", LocalOutlierFactor: "var(--series-2)", Autoencoder: "var(--series-3)", KNN: "var(--series-5)" };
+/** Five methods (as the advisor asked), each trained separately on each data type: metric, log, trace and all three.
+ *  A model key is "<method>_<source>" (e.g. "xgb_log"). Evaluated leave-one-experiment-out by
+ *  rootlens/tools/model_karsilastirma.py. */
+export const methodKeys = ["svm", "rf", "xgb", "lstm", "ens"];
+export const methodTitles = { svm: "SVM", rf: "Random Forest", xgb: "XGBoost", lstm: "LSTM", ens: "Ensemble" };
+export const sourceKeys = ["metric", "log", "trace", "all"];
+export const sourceTitles = { metric: "Metrik", log: "Log", trace: "Trace", all: "Üçü birlikte" };
+export const modelKey = (method, source = "all") => `${method}_${source}`;
+export const modelMethod = (key) => String(key).split("_")[0];
+export const modelSource = (key) => String(key).split("_")[1];
+/** Every model: method by method, each on metric, log, trace and all three. */
+export const aiMethods = methodKeys.flatMap((m) => sourceKeys.map((s) => modelKey(m, s)));
+/** One per method: the method on all three data types. */
+export const mainModels = methodKeys.map((m) => modelKey(m));
+export const defaultModel = "xgb_all";
+export const modelGroup = Object.fromEntries(aiMethods.map((key) => [key, methodTitles[modelMethod(key)]]));
+export const modelGroupTitles = Object.fromEntries(Object.values(methodTitles).map((t) => [t, t]));
+export const sourceColors = { metric: "var(--series-1)", log: "var(--series-2)", trace: "var(--series-3)", all: "var(--series-4)" };
+export const modelColors = Object.fromEntries(aiMethods.map((key) => [key, sourceColors[modelSource(key)]]));
 export const methods = {
-  OneClassSVM: "One-Class SVM", LocalOutlierFactor: "LOF", Autoencoder: "Autoencoder", IsolationForest: "Isolation Forest", KNN: "KNN", Fused: "Birleşik (M+L+T)",
+  ...Object.fromEntries(aiMethods.map((key) => [key, `${methodTitles[modelMethod(key)]} · ${sourceTitles[modelSource(key)]}`])),
+  Fused: "Birleşik (M+L+T)",
   Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "Trace",
   "Prometheus+OpenSearch": "Metrik+Log", "Prometheus+Jaeger": "Metrik+Trace", "OpenSearch+Jaeger": "Log+Trace",
 };

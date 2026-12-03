@@ -1,4 +1,4 @@
-"""Per-source model study: metric, log and trace models plus hybrid / ensemble.
+"""Model study: five methods (SVM, Random Forest, XGBoost, LSTM, Ensemble), each on metric, log, trace and all three.
 
 Input : model_veri.json written by model_veri_aktar.py (the analyzer's own windows and labels).
 Output: model_sonuclari.json (pooled + per-run results) for the dashboard and the report.
@@ -25,6 +25,7 @@ import numpy as np
 
 SEED = 0
 SEQ = 4  # LSTM: the current minute and the three before it
+RUN_OF = {}  # id(window) -> its run (LSTM needs the previous minutes of the same run)
 
 SIGNALS = {  # name -> (source, floor) ; same names and floors as analysis.signals()
     "İstek hızı": ("Prometheus", 0.1), "Hata hızı": ("Prometheus", 0.05),
@@ -38,17 +39,23 @@ SIGNALS = {  # name -> (source, floor) ; same names and floors as analysis.signa
 BY_SOURCE = {src: [n for n, (s, _) in SIGNALS.items() if s == src] for src in ("Prometheus", "OpenSearch", "Jaeger")}
 EXISTING = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "KNN", "IsolationForest"]
 
-MODELS = {  # key -> (title, source group, description)
-    "metric_svm": ("SVM", "Metrik", "Destek vektör makinesi (RBF çekirdek), metrik sapmaları"),
-    "metric_rf": ("Random Forest", "Metrik", "300 karar ağacı, metrik sapmaları"),
-    "metric_xgb": ("XGBoost", "Metrik", "Gradyan artırmalı ağaçlar, metrik sapmaları"),
-    "metric_lstm": ("LSTM", "Metrik", "Son 4 dakikanın metrik dizisi, LSTM sinir ağı"),
-    "log_bert": ("BERT", "Log", "bert-base-uncased ile log metinlerinin anlam vektörü; normalde görülmeyen mesajlar"),
-    "log_roberta": ("RoBERTa", "Log", "roberta-base ile log metinlerinin anlam vektörü; normalde görülmeyen mesajlar"),
-    "trace_graph": ("Çağrı grafiği + XGBoost", "Trace", "Trace süre/hata sapmaları ve çağrı grafiği (çağıran/çağrılan servisler)"),
-    "hybrid": ("Hibrit", "Üçü birlikte", "Metrik + log + trace özellikleri tek XGBoost modelinde"),
-    "ensemble": ("Ensemble", "Üçü birlikte", "Metrik XGBoost, trace ve BERT olasılıklarının ortalaması (oylama)"),
+# Five methods, each trained separately on each data type (as the advisor asked): metric, log, trace and all three.
+METHODS = {  # key -> (title, description)
+    "svm": ("SVM", "Destek vektör makinesi (RBF çekirdek)"),
+    "rf": ("Random Forest", "300 karar ağacı"),
+    "xgb": ("XGBoost", "Gradyan artırmalı ağaçlar"),
+    "lstm": ("LSTM", "Son 4 dakikanın dizisi, LSTM sinir ağı"),
+    "ens": ("Ensemble", "SVM, Random Forest, XGBoost ve LSTM alarm puanlarının ortalaması"),
 }
+SOURCES = {  # key -> (title, what the method sees)
+    "metric": ("Metrik", "metrik sapmaları (Prometheus)"),
+    "log": ("Log", "log mesajlarının BERT anlam vektörüyle yenilik ölçüleri ve log sayıları (OpenSearch)"),
+    "trace": ("Trace", "trace süre/hata sapmaları ve çağrı grafiği (Jaeger)"),
+    "all": ("Üçü birlikte", "metrik + log + trace özelliklerinin hepsi"),
+}
+TRAINED = ("svm", "rf", "xgb", "lstm")
+MODELS = {f"{m}_{s}": (f"{METHODS[m][0]} · {SOURCES[s][0]}", m, s, f"{METHODS[m][1]}; {SOURCES[s][1]}")
+          for m in METHODS for s in SOURCES}
 
 
 # ---------------------------------------------------------------- features
@@ -219,9 +226,10 @@ def make(kind, pos, neg):
     raise KeyError(kind)
 
 
-def training_rows(runs):
+def training_rows(runs, symptoms=True):
     """Positive: faulty service in its fault minutes. Negative: every service in normal minutes
-    (reference + control) and the other services in fault minutes (symptoms, not the cause)."""
+    (reference + control). With symptoms=True (root-cause ranker) the other services in fault minutes are
+    negatives too (affected, not the cause); the alarm model leaves them out because their label is unknown."""
     rows = []
     for run in runs:
         for w in run["references"]:
@@ -229,17 +237,83 @@ def training_rows(runs):
         for w in run["observed"]:
             if w["expected"] == "anomaly":
                 rows.append((w, 1))
-            elif w["expected"] == "normal" or w["stage"] == "fault":
+            elif w["expected"] == "normal" or (symptoms and w["stage"] == "fault"):
                 rows.append((w, 0))
     return rows
+
+
+def eval_windows(run, model):
+    """The windows a run is judged on: labelled normal/anomaly, scored by every model of the report, data present."""
+    return [w for w in run["observed"] if w["expected"] in ("normal", "anomaly") and w["_common"] and available(w, model)]
+
+
+def fit_predict(kind, cols, train, test_windows, symptoms):
+    """Train on the given runs, return the 0..1 score of each test window."""
+    if kind == "lstm":
+        return lstm_fit_predict(train, test_windows, cols, symptoms)
+    rows = training_rows(train, symptoms)
+    x = matrix([w for w, _ in rows], cols)
+    y = np.array([label for _, label in rows])
+    tx = matrix(test_windows, cols)
+    if kind != "xgb":
+        x, tx = fill(x, cols), fill(tx, cols)
+    clf = make(kind, int(y.sum()), int(len(y) - y.sum())).fit(x, y)
+    if kind == "svm":
+        # The SVM's own boundary (decision value > 0), mapped to 0..1 so 0.5 is that boundary.
+        return 1 / (1 + np.exp(-clf.decision_function(tx)))
+    return clf.predict_proba(tx)[:, 1]
+
+
+def inner_threshold(kind, cols, train, model, folds=4):
+    """Alarm threshold chosen ONLY from the training experiments: they are split into groups by experiment,
+    each group is scored by a model trained on the others, and the threshold with the best F1 on those
+    out-of-group scores is used for the held-out experiment."""
+    ordered = sorted(train, key=lambda r: r["id"])
+    scores, labels = [], []
+    for k in range(folds):
+        held = [r for i, r in enumerate(ordered) if i % folds == k]
+        rest = [r for i, r in enumerate(ordered) if i % folds != k]
+        windows = [w for r in held for w in eval_windows(r, model)]
+        if not windows:
+            continue
+        scores += list(fit_predict(kind, cols, rest, windows, symptoms=False))
+        labels += [w["expected"] == "anomaly" for w in windows]
+    scores, labels = np.array(scores), np.array(labels)
+    best, best_t = -1.0, 0.5
+    for t in np.unique(np.round(scores, 4)):
+        alarm = scores >= t
+        tp = int((alarm & labels).sum()); fp = int((alarm & ~labels).sum()); fn = int((~alarm & labels).sum())
+        f1 = 2 * tp / max(1, 2 * tp + fp + fn)
+        if f1 > best + 1e-12 or (abs(f1 - best) <= 1e-12 and abs(t - 0.5) < abs(best_t - 0.5)):
+            best, best_t = f1, float(t)
+    return min(max(best_t, 1e-4), 1 - 1e-4)
+
+
+def to_half(p, t):
+    """Rescale a score so that the chosen threshold t sits at 0.5 (alarm = value > 0.5, order unchanged)."""
+    p = np.asarray(p, dtype=float)
+    return np.where(p < t, 0.5 * p / t, 0.5 + 0.5 * (p - t) / (1 - t) + 1e-9)
 
 
 def matrix(windows, cols):
     return np.array([[w["_f"].get(c, 0.0) for c in cols] for w in windows], dtype=float)
 
 
+def fill(x, cols):
+    """Learners without missing-value support: an experiment without stored log text = 'no text' (1), its
+    text measures 0. XGBoost keeps NaN and learns the missing branch itself."""
+    x = np.asarray(x, dtype=float)
+    value = np.array([1.0 if c.endswith("|no_text") else 0.0 for c in cols])
+    return np.where(np.isnan(x), value, x)
+
+
 def sequences(run_windows, cols):
-    """For each window: its features and those of the same service's previous SEQ-1 minutes (zeros before)."""
+    """For each window: its features and those of the same service's previous SEQ-1 minutes (zeros before).
+    The call-graph columns are kept only for the current minute. They exist only for control/fault minutes
+    (the normal-period minutes have no call-graph buckets, so they are 0), so in the earlier minutes they would
+    tell the LSTM how far into the experiment schedule a window is, not how abnormal it is: that leaked the
+    label (trace F1 100%). Every earlier minute therefore gets 0 there, normal or not."""
+    graph = [c.startswith("graph|") for c in cols]
     by_service = defaultdict(list)
     for w in run_windows:
         by_service[w["service"]].append(w)
@@ -247,24 +321,25 @@ def sequences(run_windows, cols):
     for service, items in by_service.items():
         items.sort(key=lambda w: w["window_start"])
         vecs = [[w["_f"].get(c, 0.0) for c in cols] for w in items]
+        past = [[0.0 if g else v for v, g in zip(vec, graph)] for vec in vecs]
         for i, w in enumerate(items):
-            block = vecs[max(0, i - SEQ + 1): i + 1]
+            block = past[max(0, i - SEQ + 1): i] + [vecs[i]]
             block = [[0.0] * len(cols)] * (SEQ - len(block)) + block
             seq[id(w)] = block
     return seq
 
 
-def lstm_fit_predict(train_runs, test_run, cols):
+def lstm_fit_predict(train_runs, test_windows, cols, symptoms=True):
     import torch
     torch.manual_seed(SEED)
     np.random.seed(SEED)
     xs, ys = [], []
     for run in train_runs:
         seq = sequences(run["references"] + run["observed"], cols)
-        for w, y in training_rows([run]):
+        for w, y in training_rows([run], symptoms):
             xs.append(seq[id(w)])
             ys.append(y)
-    x = torch.tensor(np.clip(np.array(xs, dtype=np.float32), -20, 20) / 5)
+    x = torch.tensor((np.clip(fill(np.array(xs), cols), -20, 20) / 5).astype(np.float32))
     y = torch.tensor(ys, dtype=torch.float32)
 
     class Net(torch.nn.Module):
@@ -288,8 +363,11 @@ def lstm_fit_predict(train_runs, test_run, cols):
             opt.zero_grad()
             loss_fn(net(x[idx]), y[idx]).backward()
             opt.step()
-    seq = sequences(test_run["references"] + test_run["observed"], cols)
-    test = torch.tensor(np.clip(np.array([seq[id(w)] for w in test_run["observed"]], dtype=np.float32), -20, 20) / 5)
+    seq = {}
+    wanted = {id(w) for w in test_windows}
+    for run in {id(RUN_OF[id(w)]): RUN_OF[id(w)] for w in test_windows}.values():
+        seq.update({k: v for k, v in sequences(run["references"] + run["observed"], cols).items() if k in wanted})
+    test = torch.tensor((np.clip(fill(np.array([seq[id(w)] for w in test_windows]), cols), -20, 20) / 5).astype(np.float32))
     with torch.no_grad():
         return torch.sigmoid(net(test)).numpy()
 
@@ -299,11 +377,12 @@ def lstm_fit_predict(train_runs, test_run, cols):
 def available(w, model):
     """A per-source model scores a window only if the service has that kind of data in the run."""
     f = w["_f"]
-    if model.startswith("metric"):
+    source = model.rsplit("_", 1)[-1]
+    if source == "metric":
         return any(n + "|z" in f and (w["signals"].get(n) or f[n + "|gone"]) for n in BY_SOURCE["Prometheus"]) or f["absent|Prometheus"]
-    if model.startswith("trace"):
+    if source == "trace":
         return any(w["signals"].get(n) or f[n + "|gone"] for n in BY_SOURCE["Jaeger"]) or f["absent|Jaeger"]
-    if model.startswith("log"):
+    if source == "log":
         return w["_has_ref_text"] or bool(w["logs"])
     return True
 
@@ -319,18 +398,23 @@ def summarise(pairs):
             "accuracy": r(tp + tn, tp + tn + fp + fn)}
 
 
+def sig(value, digits=6):
+    return float(f"{value:.{digits}g}")
+
+
 def rank_position(scores, root):
     if root not in scores:
         return None
     return sum(v >= scores[root] for v in scores.values())
 
 
-def evaluate(runs, preds, model, run_filter=None):
+def evaluate(runs, preds, ranks, model, run_filter=None):
     pairs, positions, per_run = [], [], {}
     for run in runs:
         if run_filter and not run_filter(run):
             continue
         p = preds[run["id"]].get(model, {})
+        q = ranks[run["id"]].get(model, p)
         if not p:
             continue  # the model was not run on this experiment (e.g. a log model without stored log text)
         rp, rpos, minutes = [], [], []
@@ -340,17 +424,22 @@ def evaluate(runs, preds, model, run_filter=None):
         for b in run["buckets"]:
             if not b["expected_root"] or not all(b["assessed"].get(m) for m in EXISTING):
                 continue
-            scores = {w["service"]: p[id(w)] for w in run["observed"] if w["window_start"] == b["window_start"] and id(w) in p}
+            scores = {w["service"]: q[id(w)] for w in run["observed"] if w["window_start"] == b["window_start"] and id(w) in q}
             pos = rank_position(scores, b["expected_root"])
             rpos.append(pos)
             top = sorted(scores.items(), key=lambda item: -item[1])[:3]
             minutes.append({"window_start": b["window_start"], "root": b["expected_root"], "position": pos,
-                            "top": [[service, round(value, 4)] for service, value in top]})
+                            "top": [[service, sig(value)] for service, value in top]})
         pairs += rp
         positions += rpos
         per_run[run["id"]] = {**summarise(rp), "top1": (sum(x == 1 for x in rpos) / len(rpos)) if rpos else None,
                                "root_minutes": len(rpos), "top1_hits": sum(x == 1 for x in rpos), "top3_hits": sum(x is not None and x <= 3 for x in rpos),
-                               "minutes": minutes}
+                               "minutes": minutes,
+                               # every minute of every service: [service, minute, alarm score (alarm if > 0.5), root-cause score]
+                               # alarm 12 significant digits (a score just above the threshold must stay above 0.5);
+                               # root-cause 6 (scores are often tiny: 0.0032 vs 0.0032 would tie at 4 decimals)
+                               "scores": [[w["service"], w["window_start"], sig(p[id(w)], 12), sig(q.get(id(w), p[id(w)]))]
+                                          for w in run["observed"] if id(w) in p and p[id(w)] is not None]}
     result = summarise(pairs)
     result["root_minutes"] = len(positions)
     result["top1"] = sum(x == 1 for x in positions if x) / len(positions) if positions else None
@@ -382,42 +471,42 @@ def main(src, out, cache):
 
     metric_cols, trace_cols = columns("Metrik"), columns("Trace")
     log_struct = columns("LogStruct")
-    plans = {
-        "metric_svm": ("svm", metric_cols, runs), "metric_rf": ("rf", metric_cols, runs), "metric_xgb": ("xgb", metric_cols, runs),
-        "trace_graph": ("xgb", trace_cols, runs),
-        "log_bert": ("xgb", text_columns("bert") + log_struct, text_runs),
-        "log_roberta": ("xgb", text_columns("roberta") + log_struct, text_runs),
-        "hybrid": ("xgb", metric_cols + trace_cols + log_struct + text_columns("bert"), runs),
+    data = {  # source -> (feature columns, experiments it can run on)
+        "metric": (metric_cols, runs),
+        "log": (text_columns("bert") + log_struct, text_runs),
+        "trace": (trace_cols, runs),
+        "all": (metric_cols + trace_cols + log_struct + text_columns("bert"), runs),
     }
-    preds = {run["id"]: {} for run in runs}
+    plans = {f"{m}_{src}": (m, cols, pool) for src, (cols, pool) in data.items() for m in TRAINED}
+    preds = {run["id"]: {} for run in runs}   # alarm score, rescaled so the alarm threshold is 0.5
+    ranks = {run["id"]: {} for run in runs}   # root-cause ranker score (Top-1 / Top-3)
+    thresholds = defaultdict(dict)
+    for run in runs:
+        for w in run["references"] + run["observed"]:
+            RUN_OF[id(w)] = run
     for i, test in enumerate(runs):
         others = [r for r in runs if r["id"] != test["id"]]
         for model, (kind, cols, pool) in plans.items():
             if test not in pool:
                 continue
             train = [r for r in others if r in pool]
-            rows = training_rows(train)
-            x = matrix([w for w, _ in rows], cols)
-            y = np.array([label for _, label in rows])
-            if kind == "svm":
-                x = np.nan_to_num(x)
-            clf = make(kind, int(y.sum()), int(len(y) - y.sum())).fit(x, y)
-            tx = matrix(test["observed"], cols)
-            if kind == "svm":
-                # The SVM's own boundary (decision value > 0 = anomaly), mapped to 0..1 so 0.5 is that boundary.
-                prob = 1 / (1 + np.exp(-clf.decision_function(np.nan_to_num(tx))))
-            else:
-                prob = clf.predict_proba(tx)[:, 1]
-            preds[test["id"]][model] = {id(w): float(p) for w, p in zip(test["observed"], prob) if available(w, model) or model == "hybrid"}
-        prob = lstm_fit_predict(others, test, metric_cols)
-        preds[test["id"]]["metric_lstm"] = {id(w): float(p) for w, p in zip(test["observed"], prob) if available(w, "metric_lstm")}
-        ens = {}
-        for w in test["observed"]:
-            parts = [preds[test["id"]].get(m, {}).get(id(w)) for m in ("metric_xgb", "trace_graph", "log_bert")]
-            parts = [p for p in parts if p is not None]
-            if parts:
-                ens[id(w)] = sum(parts) / len(parts)
-        preds[test["id"]]["ensemble"] = ens
+            keep = [w for w in test["observed"] if available(w, model)]
+            t = inner_threshold(kind, cols, train, model)
+            alarm = to_half(fit_predict(kind, cols, train, keep, symptoms=False), t)
+            rank = fit_predict(kind, cols, train, keep, symptoms=True)
+            thresholds[model][test["id"]] = round(t, 4)
+            preds[test["id"]][model] = {id(w): float(p) for w, p in zip(keep, alarm)}
+            ranks[test["id"]][model] = {id(w): float(p) for w, p in zip(keep, rank)}
+        for src in SOURCES:  # ensemble of the four methods on the same data
+            members = [f"{m}_{src}" for m in TRAINED]
+            ens, ens_rank = {}, {}
+            for w in test["observed"]:
+                parts = [preds[test["id"]][m][id(w)] for m in members if id(w) in preds[test["id"]].get(m, {})]
+                if parts:
+                    ens[id(w)] = sum(parts) / len(parts)
+                    ens_rank[id(w)] = sum(ranks[test["id"]][m][id(w)] for m in members if id(w) in ranks[test["id"]].get(m, {})) / len(parts)
+            if ens:
+                preds[test["id"]][f"ens_{src}"], ranks[test["id"]][f"ens_{src}"] = ens, ens_rank
         for m in EXISTING:
             preds[test["id"]][m] = {id(w): (w["scores"][m] / 2 if w["scores"].get(m) is not None else None)
                                     for w in test["observed"] if w["scores"].get(m) is not None}
@@ -426,8 +515,8 @@ def main(src, out, cache):
     every = list(MODELS) + EXISTING
     pooled, subset, per_run = {}, {}, defaultdict(dict)
     for model in every:
-        pooled[model], runs_result = evaluate(runs, preds, model)
-        subset[model], _ = evaluate(runs, preds, model, run_filter=lambda r: r["has_log_text"])
+        pooled[model], runs_result = evaluate(runs, preds, ranks, model)
+        subset[model], _ = evaluate(runs, preds, ranks, model, run_filter=lambda r: r["has_log_text"])
         for run_id, value in runs_result.items():
             per_run[run_id][model] = value
     # Existing models: detection counts are checked against the dashboard; their official root-cause
@@ -443,14 +532,16 @@ def main(src, out, cache):
     conditions = {}
     for cond, info in by_condition.items():
         ids = set(info["runs"])
-        conditions[cond] = {"runs": len(ids), "methods": {m: evaluate(runs, preds, m, run_filter=lambda r, ids=ids: r["id"] in ids)[0] for m in every}}
+        conditions[cond] = {"runs": len(ids), "methods": {m: evaluate(runs, preds, ranks, m, run_filter=lambda r, ids=ids: r["id"] in ids)[0] for m in every}}
     result = {
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "protocol": "Bir deneyi dışarıda bırakma: her deney, o deneyi hiç görmemiş modellerle test edildi.",
         "runs": len(runs), "text_runs": len(text_runs),
-        "models": {k: {"title": t, "group": g, "description": d} for k, (t, g, d) in MODELS.items()},
+        "methods": {k: {"title": t, "description": d} for k, (t, d) in METHODS.items()},
+        "sources": {k: {"title": t, "description": d} for k, (t, d) in SOURCES.items()},
+        "models": {k: {"title": t, "method": m, "source": src, "description": d} for k, (t, m, src, d) in MODELS.items()},
         "pooled": pooled, "text_subset": subset, "per_run": per_run, "conditions": conditions,
-        "existing_check": check, "seconds": round(time.time() - started),
+        "existing_check": check, "thresholds": thresholds, "seconds": round(time.time() - started),
     }
     json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("\nModel                     TP   FP   FN   TN   F1     Recall Prec   YA     Top1   Top3")

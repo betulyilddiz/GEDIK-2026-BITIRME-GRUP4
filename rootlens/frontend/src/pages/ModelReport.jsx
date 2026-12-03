@@ -1,6 +1,9 @@
 import { Fragment } from "react";
-import { percent } from "../lib/format";
-import { aiMethods, methods } from "../lib/labels";
+import HeatGrid from "../charts/HeatGrid";
+import { percent, percentRound } from "../lib/format";
+import { tone as toneOf } from "../lib/grade";
+import { toneIcon } from "../ui/Icon";
+import { aiMethods, methodKeys, methodTitles, modelKey, modelMethod, modelSource, sourceKeys, sourceTitles } from "../lib/labels";
 
 const ratio = (a, b) => (b ? a / b : null);
 
@@ -15,6 +18,35 @@ export function rates(c) {
     f1: c.f1 ?? ratio(2 * tp, 2 * tp + fp + fn),
     false_alarm_rate: c.false_alarm_rate ?? ratio(fp, fp + tn),
   };
+}
+
+const gridMeasures = { f1: "F1", recall: "Recall", precision: "Precision", false_alarm_rate: "Yanlış alarm", top1: "Top-1" };
+
+/** Five methods x four data types at a glance: one number per cell (default F1). */
+export function MethodGrid({ cells, measure = "f1", label, onCell }) {
+  const invert = measure === "false_alarm_rate";
+  const valueOf = (key) => {
+    const c = cells?.[key];
+    return measure === "top1" ? c?.top1 ?? null : rates(c)?.[measure] ?? null;
+  };
+  // The best method on each data type gets a frame (lowest value for false alarms).
+  const best = Object.fromEntries(sourceKeys.map((src) => {
+    const values = methodKeys.map((m) => valueOf(modelKey(m, src))).filter((v) => v != null);
+    return [src, values.length ? (invert ? Math.min(...values) : Math.max(...values)) : null];
+  }));
+  return (
+    <HeatGrid label={label || `Yöntem ve veri türüne göre ${gridMeasures[measure]}`} rowHead="Yöntem" labelWidth="150px"
+      cols={sourceKeys.map((key) => ({ key, label: sourceTitles[key] }))}
+      rows={methodKeys.map((key) => ({ key, label: methodTitles[key] }))}
+      onCell={onCell ? (row, col) => onCell(modelKey(row.key, col.key)) : undefined}
+      cell={(row, col) => {
+        const value = valueOf(modelKey(row.key, col.key));
+        const t = toneOf(value, invert);
+        const top = value != null && value === best[col.key];
+        return { tone: value == null ? "empty" : t, icon: value == null ? null : toneIcon[t], text: value == null ? "—" : percentRound(value), best: top,
+          title: `${row.label} · ${col.label}: ${gridMeasures[measure]} ${value == null ? "yok" : percent(value)}${top ? " · bu veri türünde en iyi" : ""}` };
+      }} />
+  );
 }
 
 /** 2x2 confusion matrix: rows = truth, columns = model decision. Anomaly is the positive class. */
@@ -37,7 +69,7 @@ export function ConfusionMatrix({ c, compact = false }) {
  * {key, label, note, group}; a new `group` value starts a group heading row. `top1` maps key -> share.
  */
 export default function ModelReport({ cells, onOpen, caption, items, top1 }) {
-  const list = items || aiMethods.map((key) => ({ key, label: methods[key] }));
+  const list = items || aiMethods.map((key) => ({ key, label: sourceTitles[modelSource(key)], group: methodTitles[modelMethod(key)] }));
   const rows = list.map((item) => ({ ...item, r: rates(cells?.[item.key]) })).filter((row) => row.r);
   if (!rows.length) return <p className="muted">Model sonucu yok.</p>;
   const head = (name, question) => <>{name}<small className="th-note">{question}</small></>;
@@ -48,7 +80,7 @@ export default function ModelReport({ cells, onOpen, caption, items, top1 }) {
       <table className="table model-report">
         {caption && <caption className="faint">{caption}</caption>}
         <thead><tr>
-          <th>Model</th>
+          <th>Yöntem · veri</th>
           <th className="num">{head("Recall", "arızaların kaçını yakaladı?")}</th>
           <th className="num">{head("Precision", "alarmlarının kaçı gerçekti?")}</th>
           <th className="num">{head("F1", "ikisinin dengesi")}</th>

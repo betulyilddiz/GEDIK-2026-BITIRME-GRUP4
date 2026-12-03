@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { isActive, latestComplete, visibleRuns } from "../lib/derive";
-import { presets } from "../lib/labels";
+import { aiMethods, defaultModel, presets } from "../lib/labels";
 
 export const StudyContext = createContext(null);
 export const useStudy = () => useContext(StudyContext);
@@ -19,7 +19,7 @@ const summaryOf = (run) => ({
 });
 
 function readModel() {
-  try { return localStorage.getItem("rootlens-model-v2") || "Autoencoder"; } catch { return "Autoencoder"; }
+  try { const saved = localStorage.getItem("rootlens-model-v4"); return aiMethods.includes(saved) ? saved : defaultModel; } catch { return defaultModel; }
 }
 
 export function StudyProvider({ children }) {
@@ -94,7 +94,7 @@ export function StudyProvider({ children }) {
   const [model, setModelState] = useState(readModel);
   const setModel = useCallback((value) => {
     setModelState(value);
-    try { localStorage.setItem("rootlens-model", value); } catch { /* private mode */ }
+    try { localStorage.setItem("rootlens-model-v4", value); } catch { /* private mode */ }
   }, []);
   const [windowStart, setWindowStart] = useState("");
   useEffect(() => { setWindowStart(""); }, [resultId]);

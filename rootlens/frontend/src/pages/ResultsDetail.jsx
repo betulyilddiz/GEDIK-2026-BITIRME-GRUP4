@@ -21,9 +21,11 @@ const metricCols = [
 ];
 
 const sections = [
-  ["kaynaklar", "Veri türleri"], ["siralama", "Aday sıralaması"],
+  ["siralama", "Aday sıralaması"],
   ["dogrulama", "Doğrulama"], ["tum-yontemler", "Eşik yöntemleri"], ["ablasyon", "Ablasyon"],
 ];
+
+const thresholdMethods = ["Prometheus", "OpenSearch", "Jaeger", "Prometheus+OpenSearch", "Prometheus+Jaeger", "OpenSearch+Jaeger", "Fused"];
 
 export default function ResultsDetail({ go, runId }) {
   const { resultRun: run, selectRun, selectedId, model, windowStart } = useStudy();
@@ -37,7 +39,6 @@ export default function ResultsDetail({ go, runId }) {
   if (!run) return <><PageHead title="Tüm ayrıntılar" back={back} /><LoadingCard lines={6} /></>;
   if (!run.result) return <><PageHead title="Tüm ayrıntılar" back={back} /><EmptyState title="Henüz sonuç yok" action={<Button onClick={() => go("deney")}>Deneye dön</Button>} /></>;
   const evaluation = run.result.evaluation;
-  const rows = aiMethods.filter((key) => evaluation.methods[key]);
 
   return (
     <>
@@ -47,19 +48,13 @@ export default function ResultsDetail({ go, runId }) {
       <nav className="toc" aria-label="Bölümler">{sections.map(([id, name]) => <a key={id} href={`#/sonuc/${run.id}/ayrinti?${id}`}
         onClick={(event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }}>{name}</a>)}</nav>
 
-      <section id="kaynaklar" className="detail-section card card--flat">
-        <h2>Hangi veri türü hatayı yakaladı?</h2>
-        <p className="note">Satır: model · Sütun: modele verilen veri. Hücre: yakalama oranı ve yanlış alarm oranı (tp/fp/fn/tn).</p>
-        <SourceTable matrix={run.result.model_matrix} />
-      </section>
-
       <section id="siralama" className="detail-section card card--flat"><h2>Aday sıralaması</h2><RankingTable run={run} model={model} windowStart={windowStart} /></section>
       <section id="dogrulama" className="detail-section card card--flat"><h2>Deney doğrulaması</h2><Validation run={run} model={model} /></section>
 
       <section id="tum-yontemler" className="detail-section card card--flat">
         <h2>Yapay zekâsız eşik yöntemleri</h2>
-        <p className="note">Tek kaynaklı eşikler (Metrik, Log, Trace) ve birleşik eşik (M+L+T), modellerle aynı {evaluation.common_windows}/{evaluation.labeled_windows} dakikada. Beş modelin sonucu Sonuç sayfasındaki model raporunda.</p>
-        <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods).filter((key) => !aiMethods.includes(key))} detection={run.detection_seconds} />
+        <p className="note">Tek kaynaklı eşikler (Metrik, Log, Trace) ve birleşik eşik (M+L+T), modellerle aynı {evaluation.common_windows}/{evaluation.labeled_windows} dakikada. Modellerin sonucu Sonuç sayfasındaki model raporunda.</p>
+        <MetricTable methods={evaluation.methods} keys={thresholdMethods.filter((key) => evaluation.methods[key])} detection={run.detection_seconds} />
         <TrainingNote run={run} />
         <div className="row">
           {run.result.timing_ms && <Chip tone="none" icon="clock">Analiz süresi {number(run.result.timing_ms.total_ms)} ms</Chip>}
@@ -233,13 +228,10 @@ export function Validation({ run, model }) {
   );
 }
 
-function TrainingNote({ run }) {
-  const services = Object.values(run.result.model?.services || {});
-  if (!services.length) return null;
-  const minutes = [...new Set(services.map((s) => s.training_windows))].sort((a, b) => a - b);
+function TrainingNote() {
   return (
-    <p className="note">Modeller {services.length} servis için, yalnız normal dakikalarla eğitildi (servis başına {minutes.join("–")} normal dakika; arıza dakikaları eğitime girmez).
-      Top-1: bozulan servisin ilk sıraya girdiği arıza dakikalarının oranı, eşit puan başarı sayılmaz. İlk tespit: arıza bildiriminden ilk alarma kadar geçen süre.</p>
+    <p className="note">5 yöntem (SVM, Random Forest, XGBoost, LSTM, Ensemble) metrik, log, trace ve üçü birlikte verisiyle ayrı ayrı, bu deneyi hiç görmeden, diğer deneylerin normal ve arıza dakikalarıyla eğitildi; alarm eşiği de yalnız o eğitim deneylerinden seçildi.
+      Top-1: bozulan servisin ilk sıraya girdiği arıza dakikalarının oranı, eşit puan başarı sayılmaz.</p>
   );
 }
 

@@ -16,3 +16,6 @@ deneyler/yedek/
 # log files written by the archiver (may be large)
 rootlens/log_kayitlari/
 rootlens/tools/.venv-modeller/
+
+# work files of rootlens/tools/modelleri_guncelle.sh (exported windows, embedding caches)
+rootlens/tools/.modeller_calisma/

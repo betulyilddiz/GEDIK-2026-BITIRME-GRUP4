@@ -4,6 +4,8 @@ Recomputes, from the raw per-minute scores and labels of every counted experimen
 (precision, recall, F1, false-alarm rate, accuracy) and the root-cause Top-1 / Top-3, then compares them with what the
 dashboard shows (/study/sources and /study/report). It does not import any analyzer code on purpose.
 
+Section 4 does the same for the per-data-type models from the minute scores the dashboard serves.
+
 Run (RootLens open on :8002):  python rootlens/tools/hesap_dogrulama.py
 Exit code 0 = every number matches.
 """
@@ -116,6 +118,37 @@ for model in MODELS:
     check(f"{model} / ortak arıza dakikası sayısı", total, pooled["common_root_windows"])
     check(f"{model} / Top-1", first / max(1, total), shown["top1"])
     check(f"{model} / Top-3", third / max(1, total), shown["top3"])
+
+# 4) the five methods on each data type (SVM, RF, XGBoost, LSTM, Ensemble x metric/log/trace/all): recount every model's
+#    TP/FP/FN/TN and Top-1 from the minute scores the dashboard shows for each experiment, and compare with the study file
+studied = get("/study/source-models")
+if studied.get("available"):
+    for model in studied["models"]:
+        tp = fp = fn = tn = first = minutes = 0
+        for run_id in studied["per_run"]:
+            result = runs.get(run_id) or get("/study/runs/" + run_id)["result"]
+            for window in result["windows"]:
+                score = window["scores"].get(model)
+                if window["expected"] not in ("normal", "anomaly") or score is None or any(window["scores"].get(m) is None for m in MODELS):
+                    continue
+                alarm, truth = score > 1, window["expected"] == "anomaly"
+                tp += alarm and truth
+                fn += (not alarm) and truth
+                fp += alarm and not truth
+                tn += (not alarm) and not truth
+            for bucket in result["time_buckets"]:
+                truth = bucket.get("expected_root")
+                ranking = (bucket.get("rankings") or {}).get(model) or []
+                if not truth or not ranking or not all((bucket.get("assessed") or {}).get(m) for m in MODELS):
+                    continue
+                score = next((c["rank_score"] for c in ranking if c["service"] == truth), None)
+                minutes += 1
+                first += score is not None and sum(c["rank_score"] >= score for c in ranking) == 1
+        shown = studied["pooled"][model]
+        for key, mine in (("tp", tp), ("fp", fp), ("fn", fn), ("tn", tn), ("root_minutes", minutes)):
+            check(f"{model} / {key}", mine, shown[key])
+        check(f"{model} / Top-1", first / minutes if minutes else None, shown["top1"])
+        print(f"{model:20s} TP={tp} FP={fp} FN={fn} TN={tn}  Top-1 {first}/{minutes}")
 
 print()
 if bad:
