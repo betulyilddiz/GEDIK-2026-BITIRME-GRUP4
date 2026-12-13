@@ -67,28 +67,22 @@ export const observabilityTools = new Set(["jaeger", "otelcol-contrib", "otel-co
 export const serviceName = (name) => shopNames[name] || name;
 export const serviceTitle = (name) => (shopNames[name] ? `${shopNames[name]} (${name})` : name);
 
-/** Five methods (as the advisor asked), each trained separately on each data type: metric, log, trace and all three.
- *  A model key is "<method>_<source>" (e.g. "xgb_log"). Evaluated leave-one-experiment-out by
- *  rootlens/tools/model_karsilastirma.py. */
-export const methodKeys = ["svm", "rf", "xgb", "lstm", "ens"];
-export const methodTitles = { svm: "SVM", rf: "Random Forest", xgb: "XGBoost", lstm: "LSTM", ens: "Ensemble" };
-export const sourceKeys = ["metric", "log", "trace", "all"];
-export const sourceTitles = { metric: "Metrik", log: "Log", trace: "Trace", all: "Üçü birlikte" };
-export const modelKey = (method, source = "all") => `${method}_${source}`;
-export const modelMethod = (key) => String(key).split("_")[0];
-export const modelSource = (key) => String(key).split("_")[1];
-/** Every model: method by method, each on metric, log, trace and all three. */
-export const aiMethods = methodKeys.flatMap((m) => sourceKeys.map((s) => modelKey(m, s)));
-/** One per method: the method on all three data types. */
-export const mainModels = methodKeys.map((m) => modelKey(m));
-export const defaultModel = "xgb_all";
-export const modelGroup = Object.fromEntries(aiMethods.map((key) => [key, methodTitles[modelMethod(key)]]));
-export const modelGroupTitles = Object.fromEntries(Object.values(methodTitles).map((t) => [t, t]));
-export const sourceColors = { metric: "var(--series-1)", log: "var(--series-2)", trace: "var(--series-3)", all: "var(--series-4)" };
-export const modelColors = Object.fromEntries(aiMethods.map((key) => [key, sourceColors[modelSource(key)]]));
+/** The five AI methods shown everywhere (advisor's list, trained in the model study: src/data/calismaSonuclari.js).
+ * The other method keys (Metrik, Log, Trace, Birleşik) are threshold rules on data sources, not models. */
+export const aiMethods = ["svm", "rf", "xgb", "lstm", "ens"];
+/** The analyzer's own live unsupervised models (still computed by the analyzer, no longer shown as the five methods). */
+export const liveModels = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "IsolationForest", "KNN"];
+/** Threshold rules (no AI): one per data source and the combined one. */
+export const thresholdMethods = ["Prometheus", "OpenSearch", "Jaeger", "Fused", "Prometheus+OpenSearch", "Prometheus+Jaeger", "OpenSearch+Jaeger"];
+export const modelColors = { OneClassSVM: "var(--series-1)", LocalOutlierFactor: "var(--series-2)", Autoencoder: "var(--series-3)", IsolationForest: "var(--series-4)", KNN: "var(--series-5)",
+  svm: "var(--series-1)", rf: "var(--series-2)", xgb: "var(--series-3)", lstm: "var(--series-4)", ens: "var(--series-5)", ens_hib: "var(--series-6)" };
+/** The advisor's methods, trained in the model study (src/data/calismaSonuclari.js); shown on the summary and comparison pages. */
+export const studyMethods = ["svm", "rf", "xgb", "lstm", "ens"];
+/** Same list plus the hybrid Ensemble (supervised models + unsupervised scores); its root-cause ranking was not measured. */
+export const allMethods = [...studyMethods, "ens_hib"];
 export const methods = {
-  ...Object.fromEntries(aiMethods.map((key) => [key, `${methodTitles[modelMethod(key)]} · ${sourceTitles[modelSource(key)]}`])),
-  Fused: "Birleşik (M+L+T)",
+  OneClassSVM: "One-Class SVM", LocalOutlierFactor: "LOF", Autoencoder: "Autoencoder", IsolationForest: "Isolation Forest", KNN: "KNN", Fused: "Birleşik (M+L+T)",
+  svm: "SVM", rf: "Random Forest", xgb: "XGBoost", lstm: "LSTM", ens: "Ensemble", ens_hib: "Hibrit Ensemble",
   Prometheus: "Metrik", OpenSearch: "Log", Jaeger: "Trace",
   "Prometheus+OpenSearch": "Metrik+Log", "Prometheus+Jaeger": "Metrik+Trace", "OpenSearch+Jaeger": "Log+Trace",
 };
@@ -104,7 +98,7 @@ export const sourceByKey = Object.fromEntries(dataSources.map((s) => [s.key, s])
 /** Columns of the "which data caught the fault" matrix. */
 export const matrixColumns = [
   { key: "Metrik", plain: "Metrikler", tech: "Yalnız metrik" },
-  { key: "Log", plain: "Loglar", tech: "Yalnız log" },
+  { key: "Log", plain: "Loglar (BERT)", tech: "Yalnız log (BERT)" },
   { key: "Trace", plain: "Trace", tech: "Yalnız trace" },
   { key: "Hepsi", plain: "Üçü birlikte", tech: "Üçü birlikte" },
 ];

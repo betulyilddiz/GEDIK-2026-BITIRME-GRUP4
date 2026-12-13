@@ -4,7 +4,7 @@ import { useReport } from "../hooks/usePooled";
 import { answerFor, buckets, isNormalRun, stageCounts } from "../lib/derive";
 import { formatClock, formatDateSec, formatTime, number, percent } from "../lib/format";
 import { cellRates, valueClass } from "../lib/grade";
-import { aiMethods, matrixColumns, methodName, runLabel, serviceTitle, sourceByKey } from "../lib/labels";
+import { aiMethods, matrixColumns, methodName, runLabel, serviceTitle, sourceByKey, thresholdMethods } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
 import { Banner, Button, Chip, EmptyState, Fact, LinkButton, LoadingCard, PageHead } from "../ui";
 import Icon from "../ui/Icon";
@@ -21,11 +21,9 @@ const metricCols = [
 ];
 
 const sections = [
-  ["siralama", "Aday sıralaması"],
+  ["kaynaklar", "Veri türleri"], ["siralama", "Aday sıralaması"],
   ["dogrulama", "Doğrulama"], ["tum-yontemler", "Eşik yöntemleri"], ["ablasyon", "Ablasyon"],
 ];
-
-const thresholdMethods = ["Prometheus", "OpenSearch", "Jaeger", "Prometheus+OpenSearch", "Prometheus+Jaeger", "OpenSearch+Jaeger", "Fused"];
 
 export default function ResultsDetail({ go, runId }) {
   const { resultRun: run, selectRun, selectedId, model, windowStart } = useStudy();
@@ -39,6 +37,7 @@ export default function ResultsDetail({ go, runId }) {
   if (!run) return <><PageHead title="Tüm ayrıntılar" back={back} /><LoadingCard lines={6} /></>;
   if (!run.result) return <><PageHead title="Tüm ayrıntılar" back={back} /><EmptyState title="Henüz sonuç yok" action={<Button onClick={() => go("deney")}>Deneye dön</Button>} /></>;
   const evaluation = run.result.evaluation;
+  const rows = aiMethods.filter((key) => evaluation.methods[key]);
 
   return (
     <>
@@ -48,13 +47,19 @@ export default function ResultsDetail({ go, runId }) {
       <nav className="toc" aria-label="Bölümler">{sections.map(([id, name]) => <a key={id} href={`#/sonuc/${run.id}/ayrinti?${id}`}
         onClick={(event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }}>{name}</a>)}</nav>
 
+      <section id="kaynaklar" className="detail-section card card--flat">
+        <h2>Hangi veri türü hatayı yakaladı?</h2>
+        <p className="note">Satır: model · Sütun: modele verilen veri. Hücre: yakalama oranı ve yanlış alarm oranı (tp/fp/fn/tn).</p>
+        <SourceTable matrix={run.result.model_matrix} />
+      </section>
+
       <section id="siralama" className="detail-section card card--flat"><h2>Aday sıralaması</h2><RankingTable run={run} model={model} windowStart={windowStart} /></section>
       <section id="dogrulama" className="detail-section card card--flat"><h2>Deney doğrulaması</h2><Validation run={run} model={model} /></section>
 
       <section id="tum-yontemler" className="detail-section card card--flat">
         <h2>Yapay zekâsız eşik yöntemleri</h2>
-        <p className="note">Tek kaynaklı eşikler (Metrik, Log, Trace) ve birleşik eşik (M+L+T), modellerle aynı {evaluation.common_windows}/{evaluation.labeled_windows} dakikada. Modellerin sonucu Sonuç sayfasındaki model raporunda.</p>
-        <MetricTable methods={evaluation.methods} keys={thresholdMethods.filter((key) => evaluation.methods[key])} detection={run.detection_seconds} />
+        <p className="note">Tek kaynaklı eşikler (Metrik, Log, Trace) ve birleşik eşik (M+L+T), modellerle aynı {evaluation.common_windows}/{evaluation.labeled_windows} dakikada. Beş modelin sonucu Sonuç sayfasındaki model raporunda.</p>
+        <MetricTable methods={evaluation.methods} keys={Object.keys(evaluation.methods).filter((key) => thresholdMethods.includes(key))} detection={run.detection_seconds} />
         <TrainingNote run={run} />
         <div className="row">
           {run.result.timing_ms && <Chip tone="none" icon="clock">Analiz süresi {number(run.result.timing_ms.total_ms)} ms</Chip>}
@@ -137,8 +142,11 @@ export function MetricTable({ methods: rows, keys, detection, extra }) {
   );
 }
 
+const cellF1 = (cell) => (cell && 2 * cell.tp + cell.fp + cell.fn > 0 ? (2 * cell.tp) / (2 * cell.tp + cell.fp + cell.fn) : null);
+
 export function SourceTable({ matrix }) {
   if (!matrix?.rows) return <p className="muted">Veri türü karşılaştırması yok.</p>;
+  const best = Object.fromEntries(matrixColumns.map((c) => [c.key, Math.max(...Object.values(matrix.rows).map((cells) => cellF1(cells[c.key]) ?? -1))]));
   return (
     <div className="table-wrap">
       <table className="table">
@@ -149,7 +157,8 @@ export function SourceTable({ matrix }) {
             const rates = cellRates(cell);
             return (
               <td key={c.key}>
-                <div>Yakaladı <b className={valueClass(rates.recall)}>{percent(rates.recall)}</b></div>
+                {cellF1(cell) != null && <div>Ana ölçüt F1 <b className={cellF1(cell) === best[c.key] ? "v-good" : undefined}>{percent(cellF1(cell))}</b>{cellF1(cell) === best[c.key] && Object.keys(matrix.rows).length > 1 ? <span className="note"> · en yüksek</span> : null}</div>}
+                <div className="note">Arızayı yakaladı (duyarlılık) <b className={valueClass(rates.recall)}>{percent(rates.recall)}</b></div>
                 <div className="note">Yanlış alarm <span className={valueClass(rates.false_alarm_rate, true)}>{percent(rates.false_alarm_rate)}</span></div>
                 {cell && <div className="note num">TP {cell.tp} · FP {cell.fp} · FN {cell.fn} · TN {cell.tn}</div>}
               </td>
@@ -228,10 +237,13 @@ export function Validation({ run, model }) {
   );
 }
 
-function TrainingNote() {
+function TrainingNote({ run }) {
+  const services = Object.values(run.result.model?.services || {});
+  if (!services.length) return null;
+  const minutes = [...new Set(services.map((s) => s.training_windows))].sort((a, b) => a - b);
   return (
-    <p className="note">5 yöntem (SVM, Random Forest, XGBoost, LSTM, Ensemble) metrik, log, trace ve üçü birlikte verisiyle ayrı ayrı, bu deneyi hiç görmeden, diğer deneylerin normal ve arıza dakikalarıyla eğitildi; alarm eşiği de yalnız o eğitim deneylerinden seçildi.
-      Top-1: bozulan servisin ilk sıraya girdiği arıza dakikalarının oranı, eşit puan başarı sayılmaz.</p>
+    <p className="note">Modeller {services.length} servis için, yalnız normal dakikalarla eğitildi (servis başına {minutes.join("–")} normal dakika; arıza dakikaları eğitime girmez).
+      Top-1: bozulan servisin ilk sıraya girdiği arıza dakikalarının oranı, eşit puan başarı sayılmaz. İlk tespit: arıza bildiriminden ilk alarma kadar geçen süre.</p>
   );
 }
 

@@ -61,8 +61,9 @@ export function ResultBody({ run, go, lab = false }) {
           : <p className="muted">Bu dakikada çizilecek çağrı ilişkisi yok.</p>}
       </Card>
 
-      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · bu deneyi hiç görmemiş, diğer deneylerle eğitilmiş modeller · satıra tıkla</span>}>
-        <RunModels run={run} onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
+      <Card title="Model raporu" icon="brain" delay={5} headExtra={<span className="faint">bu deneyin dakikaları · satıra tıkla, ayrıntısını gör</span>}>
+        <ModelReport cells={run.result.evaluation.methods}
+          onOpen={(key) => openModal({ title: methods[key], icon: "brain", content: <ModelModal modelKey={key} /> })} />
       </Card>
 
       <Card title="Zaman çizelgesi" icon="grid" delay={6}
@@ -132,7 +133,6 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
         {verdict === "wrong" && <span className="faint">Bozulan servis: {serviceName(answer.expected)}</span>}
         {normal && <span className="faint">Bu deneyde hiçbir servis bozulmadı.</span>}
       </div>
-      {!normal && <MinuteScore run={run} model={model} />}
       {!normal && (
         <div className="stack-sm">
           <p className="kicker">Destekleyen gerçek ölçüm</p>
@@ -145,26 +145,6 @@ function Answer({ run, answer, normal, model, onService, go, lab }) {
       </div>
     </div>
   );
-}
-
-/** The models on this experiment's minutes (each trained without this experiment). */
-function RunModels({ run, onOpen }) {
-  const cells = run.result.evaluation.methods;
-  const present = aiMethods.filter((key) => cells?.[key]?.windows);
-  if (!present.length) return <p className="muted">Bu deney model çalışmasında yok; modeller yalnız hesaba giren arıza deneylerinde ölçüldü.</p>;
-  return (
-    <>
-      <ModelReport cells={cells} onOpen={onOpen} top1={isNormalRun(run) ? undefined : Object.fromEntries(present.map((key) => [key, cells[key]?.top1]))} />
-      {!cells.xgb_log?.windows && <p className="faint">Bu deneyde log metni saklanmadığı için yöntemler log verisiyle ölçülemedi (Log satırları boş).</p>}
-    </>
-  );
-}
-
-/** Over all fault minutes of this experiment: how often the chosen model put the faulty service first. */
-function MinuteScore({ run, model }) {
-  const r = run.result.evaluation.methods?.[model];
-  if (!r?.root_minutes) return null;
-  return <p className="faint">{methods[model]}: arıza dakikalarının {r.top1_hits}/{r.root_minutes} tanesinde bozulan servisi ilk sıraya koydu.</p>;
 }
 
 function ModelCard({ run, modelKey, selected, onOpen }) {

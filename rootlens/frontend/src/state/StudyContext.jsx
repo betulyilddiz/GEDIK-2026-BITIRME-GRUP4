@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
+import { withStudy } from "../lib/studyMerge";
 import { isActive, latestComplete, visibleRuns } from "../lib/derive";
-import { aiMethods, defaultModel, presets } from "../lib/labels";
+import { presets } from "../lib/labels";
 
 export const StudyContext = createContext(null);
 export const useStudy = () => useContext(StudyContext);
@@ -19,7 +20,7 @@ const summaryOf = (run) => ({
 });
 
 function readModel() {
-  try { const saved = localStorage.getItem("rootlens-model-v4"); return aiMethods.includes(saved) ? saved : defaultModel; } catch { return defaultModel; }
+  try { return localStorage.getItem("rootlens-model-v3") || "ens"; } catch { return "ens"; }
 }
 
 export function StudyProvider({ children }) {
@@ -69,7 +70,7 @@ export function StudyProvider({ children }) {
         const auto = selectedId || latestComplete(entries)?.id || visibleRuns(entries)[0]?.id;
         const wanted = [...new Set([live, auto, lastLiveId].filter(Boolean))]
           .filter((id) => !stable(detailsRef.current[id]));
-        const fetched = await Promise.all(wanted.map((id) => api.run(id, controller.signal).catch(() => null)));
+        const fetched = await Promise.all(wanted.map((id) => api.run(id, controller.signal).then(withStudy).catch(() => null)));
         if (controller.signal.aborted || version !== mutation.current) return;
         setRuns(entries);
         setDetails((current) => {
@@ -94,7 +95,7 @@ export function StudyProvider({ children }) {
   const [model, setModelState] = useState(readModel);
   const setModel = useCallback((value) => {
     setModelState(value);
-    try { localStorage.setItem("rootlens-model-v4", value); } catch { /* private mode */ }
+    try { localStorage.setItem("rootlens-model-v3", value); } catch { /* private mode */ }
   }, []);
   const [windowStart, setWindowStart] = useState("");
   useEffect(() => { setWindowStart(""); }, [resultId]);

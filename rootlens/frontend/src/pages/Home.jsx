@@ -1,12 +1,14 @@
-import Bars, { GroupedBars } from "../charts/Bars";
+import Bars from "../charts/Bars";
 import Donut from "../charts/Donut";
 import Ring from "../charts/Ring";
-import { useReport, useSourceModels, useSources } from "../hooks/usePooled";
+import { useSources } from "../hooks/usePooled";
 import { answerFor, isNormalRun, stageCounts, visibleRuns } from "../lib/derive";
 import { formatDate, percent } from "../lib/format";
 import { measures, winners } from "../lib/grade";
 import { useEffect, useState } from "react";
-import { dataSources, methodKeys, methodTitles, methods, modelKey, runLabel, serviceColors, serviceName, services, sourceColors, sourceKeys, sourceTitles } from "../lib/labels";
+import { dataSources, methods, modelColors, runLabel, serviceColors, serviceName, services, allMethods } from "../lib/labels";
+import { studyRunCount } from "../data/calismaSonuclari";
+import { overallAll } from "../data/calismaTum";
 import { useStudy } from "../state/StudyContext";
 import { Button, Card, Chip, EmptyState, LoadingCard, PageHead, Points } from "../ui";
 import Icon from "../ui/Icon";
@@ -22,7 +24,7 @@ export default function Home({ go }) {
     : <Button variant="primary" iconRight="arrow-right" onClick={() => go("deney")}>Yeni deney başlat</Button>;
   return (
     <>
-      <PageHead title="Proje özeti" text="Mikroservislerde arıza tespiti: servisleri bilerek bozduk; metrik, log ve trace için yapay zekâ modelleri arızayı ve kaynağını bulmaya çalıştı." actions={action} />
+      <PageHead title="Proje özeti" text="Mikroservislerde arıza tespiti: servisleri bilerek bozduk, 5 yapay zekâ modeli arızayı ve kaynağını bulmaya çalıştı." actions={action} />
       {loadingRuns ? <LoadingCard lines={3} /> : !visible.length ? (
         <Card><EmptyState icon="flask" title="Henüz deney yok" text="İlk deneyi başlat; sonuçlar burada belirsin." /></Card>
       ) : (
@@ -40,8 +42,7 @@ export default function Home({ go }) {
 
 function LastRunCard({ go }) {
   const { resultRun: run, model, selectedId, selectRun, runs, completedCount } = useStudy();
-  const sources = useSources(completedCount || null);
-  const valid = new Set((sources.data?.by_run || []).map((r) => r.id));
+  const valid = new Set((useSources(completedCount || null).data?.by_run || []).map((r) => r.id));
   const [auto, setAuto] = useState(false);
   // Nobody picked an experiment: open on the newest experiment that entered the results, not on an excluded one.
   useEffect(() => {
@@ -51,10 +52,7 @@ function LastRunCard({ go }) {
   }, [valid.size, run?.id, selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = auto || !selectedId ? "Son geçerli deney" : "Seçili deney";
   const excluded = run && valid.size > 0 && !valid.has(run.id) && run.service !== "normal";
-  // Until the list of valid experiments is in and the switch above has happened, the newest run may be an
-  // excluded one: show nothing to click rather than a wrong "Son geçerli deney".
-  const switching = !selectedId && run && ((sources.loading && !sources.data) || (!valid.has(run.id) && (runs || []).some((r) => valid.has(r.id))));
-  if (!run || switching) return <LoadingCard lines={2} />;
+  if (!run) return <LoadingCard lines={2} />;
   if (!run.result) return <Card title={title} icon="target" onOpen={() => go(`sonuc/${run.id}`)}><p className="muted">{runLabel(run, true)} · sonuç hazırlanıyor.</p></Card>;
   const answer = answerFor(run, model, "");
   const normal = isNormalRun(run);
@@ -81,36 +79,31 @@ function LastRunCard({ go }) {
 }
 
 /** The whole project at a glance: every valid experiment pooled; one chart per measure, the five models side by side. */
-
 function ModelsOverview({ go, total }) {
-  const { completedCount } = useStudy();
-  const sources = useSources(completedCount || null);
   const charts = [
     { key: "recall", title: "Arızayı yakalama", tech: "Recall", note: "Gerçek arıza dakikalarının ne kadarında alarm verdi?" },
     { key: "f1", title: "Denge puanı", tech: "F1", note: "Yakalama ile alarm doğruluğunun dengesi" },
     { key: "top1", title: "Bozuk servisi ilk tahminde bulma", tech: "Top-1", note: "Kaynak olarak ilk sıraya doğru servisi koydu mu?" },
     { key: "false_alarm_rate", title: "Yanlış alarm", tech: "düşük iyi", note: "Arıza yokken ne kadar sık alarm verdi?", invert: true },
   ];
-  const studied = useSourceModels().data;
-  const groups = methodKeys.map((key) => ({ key, label: methodTitles[key] }));
-  const series = sourceKeys.map((key) => ({ key, label: sourceTitles[key] + (key === "log" ? " *" : ""), color: sourceColors[key] }));
+  const value = (model, key) => overallAll[model]?.[key] ?? null;
   return (
-    <Card title="Tüm deneylerde 5 yöntemin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
-      headExtra={<span className="faint">{studied?.runs ?? sources.data?.runs ?? "…"} geçerli deneyin toplamı · her yöntem metrik, log, trace ve üçü birlikte</span>}>
-      {!studied?.available ? <p className="muted">Hesaplanıyor…</p> : (
-        <>
+    <Card title="Tüm deneylerde yöntemlerin başarısı" icon="bars" onOpen={() => go("karsilastirma")} hint="Model raporu"
+      headExtra={<span className="faint">{studyRunCount} geçerli deneyin toplamı · metrik + log + trace birlikte</span>}>
+      {(
         <div className="overview-charts">
-          {charts.map((c) => (
-            <section key={c.key} className="overview-chart" aria-label={c.title}>
-              <h3>{c.title} <small>({c.tech})</small></h3>
-              <p className="faint">{c.note}</p>
-              <GroupedBars groups={groups} series={series} label={c.title}
-                value={(g, sr) => studied.pooled[modelKey(g.key, sr.key)]?.[c.key] ?? null} />
-            </section>
-          ))}
+          {charts.map((c) => {
+            const list = allMethods.map((m) => ({ key: m, label: methods[m], value: value(m, c.key), color: modelColors[m] }))
+              .sort((a, b) => ((c.invert ? 1 : -1) * ((a.value ?? (c.invert ? 9 : -1)) - (b.value ?? (c.invert ? 9 : -1)))));
+            return (
+              <section key={c.key} className="overview-chart" aria-label={c.title}>
+                <h3>{c.title} <small>({c.tech})</small></h3>
+                <p className="faint">{c.note}</p>
+                <Bars rows={list} label={c.title} />
+              </section>
+            );
+          })}
         </div>
-        {studied?.available && <p className="faint">Her deney, o deneyi hiç görmemiş modelle test edildi. * Log verisi (BERT ile anlam vektörü) log metni saklanan {studied.text_runs} deneyde ölçüldü.</p>}
-        </>
       )}
     </Card>
   );

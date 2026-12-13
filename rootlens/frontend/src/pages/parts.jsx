@@ -1,24 +1,16 @@
 import { visibleRuns } from "../lib/derive";
 import { formatDate } from "../lib/format";
-import { aiMethods, defaultModel, methodKeys, methodTitles, modelKey, phases, runLabel, serviceColors, serviceIcons, serviceName, services, sourceKeys, sourceTitles } from "../lib/labels";
+import { aiMethods, methods, phases, runLabel, serviceColors, serviceIcons, serviceName, services } from "../lib/labels";
 import { useStudy } from "../state/StudyContext";
-import { Banner, Chip } from "../ui";
+import { Banner, Chip, Segmented } from "../ui";
 import Icon from "../ui/Icon";
 import { useModal } from "../ui/Modal";
 
 export function ModelPicker() {
   const { model, setModel } = useStudy();
   return (
-    <label className="model-picker">
-      <span className="faint">Yöntem · veri</span>
-      <select className="select" aria-label="Model" value={aiMethods.includes(model) ? model : defaultModel} onChange={(e) => setModel(e.target.value)}>
-        {methodKeys.map((m) => (
-          <optgroup key={m} label={methodTitles[m]}>
-            {sourceKeys.map((src) => <option key={src} value={modelKey(m, src)}>{methodTitles[m]} · {sourceTitles[src]}</option>)}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+    <Segmented label="Model" value={aiMethods.includes(model) ? model : "ens"} onChange={setModel}
+      options={aiMethods.map((key) => ({ value: key, label: methods[key] }))} />
   );
 }
 
@@ -102,8 +94,11 @@ export function RunNotices({ run }) {
   const scored = (run.result?.windows || []).some((w) => aiMethods.some((key) => w.scores?.[key] != null));
   return (
     <>
-      {run.result && !scored && (
-        <Banner tone="mid">Bu deney model çalışmasında yok: modeller yalnız hesaba giren arıza deneylerinde, o deneyi hiç görmemiş modellerle ölçüldü. Yeni bir deneyin model sonucunu görmek için model çalışması yeniden çalıştırılır (rootlens/tools/modelleri_guncelle.sh).</Banner>
+      {run.result && run.inStudy === false && (
+        <Banner tone="mid">Bu deney model çalışmasına girmedi ({run.service === "normal" ? "normal çalışma: arıza yok" : "geçerli arıza deneyi değil"}). SVM, Random Forest, XGBoost, LSTM ve Ensemble yalnız geçerli arıza deneyleriyle eğitilip test edildi; bu yüzden yöntem değerleri “—” görünür.</Banner>
+      )}
+      {run.result && run.inStudy && !scored && (
+        <Banner tone="mid">Modeller bu deneyde puan üretemedi: her servis için en az {run.result.model?.minimum_reference_windows ?? run.result.minimum_reference_windows ?? 6} normal dakika ve en az iki veri türü gerekir. Bu yüzden değerler “—” görünür.</Banner>
       )}
       {!run.fault_marked_at && run.service !== "normal" && (
         <Banner tone="mid">Bu deneyde henüz arıza ölçülmedi. Gördüğün sonuç yalnız normal kontrol dakikalarına ait; kaynağı bulma başarısını göstermez.</Banner>
