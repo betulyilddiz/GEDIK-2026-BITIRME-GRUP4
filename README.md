@@ -6,9 +6,11 @@ MFK420 Mezuniyet Projesi · İstanbul Gedik Üniversitesi · Bilgisayar Mühendi
 
 ## Tanıtım videosu
 
-[![RootLens tanıtım videosu](gorseller/video_onizleme.gif)](tanitim/rootlens_demo.mp4)
+[![RootLens tanıtım videosu](gorseller/video_onizleme.gif)](../../raw/main/tanitim/rootlens_demo.mp4)
 
-▶ **[Videonun tamamını izle (2 dakika, sesli)](tanitim/rootlens_demo.mp4)**
+▶ **[Videonun tamamını indir ve izle (2 dakika, sesli, 8 MB)](../../raw/main/tanitim/rootlens_demo.mp4)**
+
+**İçindekiler:** [Problem ve çözüm](#problem-ve-çözüm) · [Ekran görüntüleri](#ekran-görüntüleri) · [Sistem mimarisi](#sistem-mimarisi) · [Sonuçlar](#deneyler-ve-sonuçlar) · [Kurulum](#kurulum) · [Ekip](#ekip)
 
 ## Problem ve çözüm
 
@@ -37,7 +39,21 @@ Aynı arıza üç veri kaynağında da görünür.
 
 ## Sistem mimarisi
 
-![Sistem mimarisi](gorseller/mimari.png)
+```mermaid
+flowchart LR
+    LG["Yük üreteci<br/>(sürekli trafik)"] --> AS["Astronomy Shop<br/>19 servis"]
+    FL["flagd<br/>kontrollü arıza"] --> AS
+    AS --> OT["OpenTelemetry<br/>Collector"]
+    OT -->|metrik| PR[("Prometheus")]
+    OT -->|log| OS[("OpenSearch")]
+    OT -->|trace| JG[("Jaeger")]
+    PR --> AN
+    OS --> AN
+    JG --> AN
+    AN["RootLens Analyzer<br/>Python / FastAPI<br/>anomali + kök neden"] --> UI["Web paneli<br/>React"]
+    AN --> AI["Yapay zekâ asistanı<br/>(Gemini, yalnız açıklar)"]
+    AI --> UI
+```
 
 1. **Veri toplama:** OpenTelemetry; metrikler Prometheus'ta, loglar OpenSearch'te, trace'ler Jaeger'da.
 2. **Pencereleme:** her servisin her dakikası bir örnek.
@@ -63,11 +79,41 @@ Değerler yüzdedir. Ensemble'da bozuk servis arıza dakikalarının %96,4'ünde
 
 **Sınırlılıklar:** tek test uygulaması ve tek eğitim çalıştırması; sepet arızaları yakalanamadı; log metni yalnız 20 deneyde saklandı; Hibrit Ensemble'ın üstünlüğü istatistiksel olarak kesin değil.
 
-## Çalıştırma
+## Kurulum
 
-1. **Docker Desktop**'ı açın ve hazır olmasını bekleyin.
-2. Depoyu indirin, ana klasörde `BASLAT.cmd` dosyasını çalıştırın (Windows).
-3. Tarayıcıda **http://localhost:5173** adresini açın.
+### Gereksinimler
+
+| Gerekli | Açıklama |
+|---|---|
+| Windows 10 / 11 | Başlatma dosyaları (`.cmd`) Windows içindir |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Compose ile birlikte gelir; bütün servisler Docker'da çalışır |
+| [Git](https://git-scm.com/downloads) | Depoyu indirmek için (ZIP olarak da indirilebilir) |
+| Bellek ve disk | En az 16 GB RAM ve yaklaşık 20 GB boş disk önerilir |
+| İnternet | İlk açılışta Docker imajları indirilir |
+| Gemini API anahtarı | **İsteğe bağlı**; yalnız yapay zekâ asistanı için |
+
+Python ya da Node.js kurmanız gerekmez; her şey Docker içinde çalışır.
+
+### 1. Projeyi indirin
+
+```bash
+git clone https://github.com/betulyilddiz/GEDIK-2026-BITIRME-GRUP4.git
+cd GEDIK-2026-BITIRME-GRUP4
+```
+
+Git kullanmıyorsanız: sayfanın üstündeki yeşil **Code → Download ZIP** ile indirip bir klasöre çıkarın.
+
+### 2. Docker Desktop'ı açın
+
+Docker'ın tamamen hazır olmasını bekleyin.
+
+### 3. Sistemi başlatın
+
+Ana klasördeki **`BASLAT.cmd`** dosyasına çift tıklayın. İlk açılış, indirme ve derleme nedeniyle uzun sürer. Adresler ekrana yazılana kadar pencereyi kapatmayın.
+
+Yapay zekâ asistanını da kullanmak isterseniz `GEMINI-BASLAT.cmd` dosyasını çalıştırın; anahtarı gizli olarak sorar.
+
+### 4. Paneli açın
 
 | Adres | Ne var? |
 |---|---|
@@ -75,9 +121,32 @@ Değerler yüzdedir. Ensemble'da bozuk servis arıza dakikalarının %96,4'ünde
 | http://localhost:8080 | Astronomy Shop mağazası |
 | http://localhost:8080/feature | Arıza ayarları (flagd) |
 
-Gemini açıklaması isteğe bağlıdır; `GEMINI-BASLAT.cmd` anahtarı gizli olarak sorar. Anahtar olmadan analiz çalışır.
+### 5. İlk deneyi yapın
 
-Ayrıntılı kullanım: [BASLA.md](BASLA.md) · [Kullanma kılavuzu (PDF)](RootLens_Kullanma_Kilavuzu.pdf) · [Sonuçları yeniden üretme](rootlens/tools/REPRODUCE.md)
+1. Panelde **Deney** sayfasını açın, **Ödeme** servisini ve arıza türünü seçin.
+2. **Kontrol et** ile metrik, log ve trace verisinin geldiğini doğrulayın.
+3. **Deneyi başlat** deyin; yaklaşık 7–9 dakika normal ölçüm alınır.
+4. **Arızayı aç** deyin.
+5. Ölçüm bitince **Sonuç** sayfasında bozuk servisi ve kanıtları görün.
+
+### Durdurma
+
+```bash
+cd astronomy-shop
+docker compose -f compose.rootlens.yaml stop
+docker compose --env-file compose.demo.env -f compose.yaml -f compose.full.yaml -f compose.observability.yaml stop
+```
+
+### Sorun yaşarsanız
+
+| Sorun | Ne yapmalı |
+|---|---|
+| "Docker Desktop'u acin" yazıyor | Docker Desktop'ı açın, hazır olunca yeniden deneyin |
+| Panel açılmıyor | `KONTROL.cmd` ile servislerin durumuna bakın |
+| `5173` ya da `8080` portu dolu | O portu kullanan programı kapatın |
+| Asistan yanıt vermiyor | `AI-KONTROL.cmd` ile Gemini bağlantısını sınayın |
+
+Daha fazlası: [BASLA.md](BASLA.md) · [Kullanma kılavuzu (PDF)](RootLens_Kullanma_Kilavuzu.pdf) · [Sonuçları yeniden üretme](rootlens/tools/REPRODUCE.md)
 
 ## Klasörler
 
