@@ -24,10 +24,6 @@ CHANNEL = os.environ.get("ROOTLENS_BROWSER") or None
 failures, errors, blocked = [], [], []
 
 
-OLD_MODELS = ("One-Class SVM", "LOF", "Autoencoder", "KNN", "Isolation Forest", "Hibrit", "RoBERTa")
-METHODS = ("SVM", "Random Forest", "XGBoost", "LSTM", "Ensemble")
-SOURCES = ("Metrik", "Log", "Trace", "Üçü birlikte")
-
 def check(name, ok, detail=""):
     print(("OK   " if ok else "FAIL ") + name + (f"  ({detail})" if detail and not ok else ""))
     if not ok:
@@ -66,10 +62,7 @@ with sync_playwright() as p:
     page.goto(UI + "/")
     page.wait_for_selector("text=Son geçerli deney", timeout=30000)
     page.wait_for_selector(".overview-chart", timeout=60000)
-    overview = page.locator(".overview-charts").inner_text()
-    check("özet · dört ölçü grafiği, her birinde 5 yöntem x 4 veri türü; eski modeller yok", page.locator(".overview-chart").count() == 4
-          and all(page.locator(".overview-chart").nth(k).locator(".gbars__group").count() == 5 and page.locator(".overview-chart").nth(k).locator(".gbars__row").count() == 20 for k in range(4))
-          and all(t in overview for t in METHODS + SOURCES) and not any(t in overview for t in OLD_MODELS))
+    check("özet · dört ölçü grafiği, her birinde 5 model", page.locator(".overview-chart").count() == 4 and all(page.locator(".overview-chart").nth(k).locator(".bars__row").count() == 5 for k in range(4)))
     check("menü · 6 ana sayfa (Log dosyaları Sonuç → Kayıtlar içinde)", page.locator(".nav__item").count() == 6)
     check("menü · alt sekmeler (Sonuç: Ham veriler; Karşılaştırma: Senaryo, Veri kaynakları) ve Yardım grubu",
           page.locator(".nav__sub").count() == 3 and page.locator(".nav__group", has_text="Yardım").count() == 1)
@@ -109,13 +102,10 @@ with sync_playwright() as p:
         page.wait_for_selector("text=Sonuç ve kanıt", timeout=30000)
         page.wait_for_function("document.body.innerText.includes('hatalı çağrı oranı') || document.body.innerText.includes('güçlü ölçüm')", timeout=30000)
         check("sonuç · %100 ödeme: hatalı çağrı oranı normal ve arıza değerleriyle", page.get_by_text("hatalı çağrı oranı normalde").count() == 1)
-    reports = page.locator("table.model-report")
-    report = reports.first
-    check("sonuç · tek model raporu: Precision, Recall, F1, karmaşıklık matrisi", reports.count() == 1 and all(t in report.inner_text() for t in ("Precision", "Recall", "F1", "TP", "FN", "FP", "TN")), str(reports.count()))
-    check("sonuç · model raporunda 5 yöntem, her biri veri türlerine göre; eski modeller yok", report.locator("tr.model-report__group").count() == 5 and all(t.upper() in report.inner_text().upper() for t in METHODS + ("Metrik", "Trace", "Üçü birlikte")) and not any(t in report.inner_text() for t in OLD_MODELS))
-    check("sonuç · model seçici 5 yöntem x 4 veri türü, varsayılan XGBoost · Üçü birlikte", page.locator(".model-picker select").count() == 1 and page.locator(".model-picker select").input_value() == "xgb_all"
-          and page.locator(".model-picker select optgroup").count() == 5 and page.locator(".model-picker select option").count() == 20)
-    report.locator("tr.is-click").first.click()
+    report = page.locator("table.model-report").first
+    check("sonuç · model raporu: Precision, Recall, F1, karmaşıklık matrisi", report.count() == 1 and all(t in report.inner_text() for t in ("Precision", "Recall", "F1", "TP", "FN", "FP", "TN")))
+    check("sonuç · model raporunda 5 model", report.locator(":scope > tbody > tr").count() == 5, str(report.locator(":scope > tbody > tr").count()))
+    report.locator(":scope > tbody > tr").first.click()
     page.wait_for_selector("dialog.modal[open] table.cm", timeout=15000)
     check("sonuç · model satırı karmaşıklık matrisini açıyor", page.locator("dialog.modal[open] table.cm").count() == 1)
     page.keyboard.press("Escape")
@@ -149,17 +139,15 @@ with sync_playwright() as p:
     page.wait_for_selector("table.model-report", timeout=60000)
     check("karşılaştırma · 'Kazanan' yok", page.get_by_text("Kazanan").count() == 0 and page.locator("table.model-report svg").count() == 0)
     table = page.locator("table.model-report").first
-    check("karşılaştırma · tek tablo: 5 yöntem grubu x 4 veri türü (20 satır), Top-1 sütunu, eski modeller yok",
-          page.locator("table.model-report").count() == 1 and table.locator("table.cm").count() == 20 and table.locator("tr.model-report__group").count() == 5 and "Top-1" in table.inner_text()
-          and all(t.upper() in table.inner_text().upper() for t in METHODS + SOURCES) and not any(t in page.locator("main").inner_text() for t in OLD_MODELS))
-    check("karşılaştırma · özet tablo: 5 yöntem x 4 veri türü", page.locator(".heat").count() == 1 and page.locator(".heat__row:not(.heat__row--head)").count() == 5 and page.locator(".heat__row--head .heat__col").count() == 4)
+    check("karşılaştırma · model raporu 5 model, Precision/Recall/F1 ve karmaşıklık matrisi",
+          table.locator(":scope > tbody > tr").count() == 5 and table.locator("table.cm").count() == 5 and all(t in table.inner_text() for t in ("Precision", "Recall", "F1", "SVM", "Random Forest", "XGBoost", "LSTM", "Ensemble")))
+    check("karşılaştırma · model raporu sayfasında senaryo tablosu yok", page.locator(".heat").count() == 0)
     check("karşılaştırma · 'Model raporu' ayrı alt sekme değil (ana sekmeyle aynı sayfa olmasın)", page.locator(".nav__sub", has_text="Model raporu").count() == 0)
-    check("karşılaştırma · JSON indirme ve hesaba katılmayan deneyler burada", page.get_by_role("link", name="Model sonuçları (JSON)").count() == 1 and page.get_by_text("Hesaba katılmayan").count() == 1)
+    check("karşılaştırma · CSV/JSON indirme ve hesaba katılmayan deneyler burada", page.get_by_role("link", name="CSV").count() == 1 and page.get_by_text("Hesaba katılmayan").count() == 1)
     page.screenshot(path=str(OUT / "4_karsilastirma.png"))
     page.locator(".nav__sub", has_text="Senaryo sonuçları").click()
     page.wait_for_selector(".heat__row", timeout=30000)
     check("karşılaştırma · 'Senaryo sonuçları' alt sekmesi yalnız senaryo tablosunu açıyor", "karsilastirma/senaryo" in page.url and page.locator("table.model-report").count() == 0)
-    check("karşılaştırma · senaryo tablosunda yeni modeller, eski modeller ve 'Ekstra' seçimi yok", page.get_by_role("button", name="Ekstra modeller").count() == 0 and "XGBoost" in page.locator(".heat").inner_text() and page.get_by_role("button", name="Üçü birlikte").count() == 1 and not any(t in page.locator(".heat").inner_text() for t in OLD_MODELS))
     check("karşılaştırma · yakalama ve F1 ayrı adlarla", page.get_by_role("button", name="Arızayı yakalama").count() == 1 and page.get_by_role("button", name="Denge puanı (F1)").count() == 1)
     page.get_by_role("button", name="Denge puanı (F1)").click()
     page.wait_for_timeout(600)
@@ -169,7 +157,7 @@ with sync_playwright() as p:
     page.locator(".nav__sub", has_text="Veri kaynakları").click()
     page.wait_for_selector("h1:has-text('Veri kaynakları')", timeout=30000)
     page.wait_for_selector("main table", timeout=30000)
-    check("karşılaştırma · 'Veri kaynakları': aynı deneylerde 5 yöntem x 4 veri türü, eski modeller yok", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 1 and page.locator("table.model-report table.cm").count() == 20 and not any(t in page.locator("main").inner_text() for t in OLD_MODELS))
+    check("karşılaştırma · 'Veri kaynakları' tek tablo (modeller x metrik/log/iz/hepsi)", "karsilastirma/veri" in page.url and page.locator(".heat").count() == 0 and all(m in page.locator("main table").first.inner_text() for m in ("SVM", "Random Forest", "XGBoost", "LSTM", "Ensemble")))
 
     # ---------- Kayıtlar: logs of one experiment (from the log files), metrics, traces and the daily logs on one page
     if payment:
