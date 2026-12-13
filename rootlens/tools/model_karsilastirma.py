@@ -1,4 +1,10 @@
-"""Model study: five methods (SVM, Random Forest, XGBoost, LSTM, Ensemble), each on metric, log, trace and all three.
+"""Model study, grouped by data type as the advisor asked: every data type gets the methods that suit it.
+
+  Metrik (numeric)      : SVM, Random Forest, XGBoost, LSTM
+  Log (text)            : BERT and RoBERTa language models, each followed by SVM, Random Forest, XGBoost, LSTM, Ensemble
+  Trace (call paths)    : SVM, Random Forest, XGBoost, LSTM on trace deviations + call-graph features
+  Üçü birlikte          : the same methods on every feature together
+Ensemble = mean of the SVM, Random Forest, XGBoost and LSTM scores on the same data. Every model is reported.
 
 Input : model_veri.json written by model_veri_aktar.py (the analyzer's own windows and labels).
 Output: model_sonuclari.json (pooled + per-run results) for the dashboard and the report.
@@ -37,7 +43,9 @@ SIGNALS = {  # name -> (source, floor) ; same names and floors as analysis.signa
     "Hatalı span oranı": ("Jaeger", 0.05),
 }
 BY_SOURCE = {src: [n for n, (s, _) in SIGNALS.items() if s == src] for src in ("Prometheus", "OpenSearch", "Jaeger")}
-EXISTING = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "KNN", "IsolationForest"]
+# The analyzer's own models. Isolation Forest was removed from the analyzer (it no longer scores windows); the
+# common windows are the same 632 minutes without it (111 fault, 521 normal), so it is not required here.
+EXISTING = ["OneClassSVM", "LocalOutlierFactor", "Autoencoder", "KNN"]
 
 # Five methods, each trained separately on each data type (as the advisor asked): metric, log, trace and all three.
 METHODS = {  # key -> (title, description)
@@ -45,17 +53,30 @@ METHODS = {  # key -> (title, description)
     "rf": ("Random Forest", "300 karar ağacı"),
     "xgb": ("XGBoost", "Gradyan artırmalı ağaçlar"),
     "lstm": ("LSTM", "Son 4 dakikanın dizisi, LSTM sinir ağı"),
+    "lgbm": ("LightGBM", "Yaprak yönlü gradyan artırmalı ağaçlar (LightGBM)"),
+    "cat": ("CatBoost", "Sıralı gradyan artırmalı ağaçlar (CatBoost)"),
     "ens": ("Ensemble", "SVM, Random Forest, XGBoost ve LSTM alarm puanlarının ortalaması"),
+    "ens6": ("Ensemble (6 yöntem)", "SVM, Random Forest, XGBoost, LSTM, LightGBM ve CatBoost alarm puanlarının ortalaması"),
 }
 SOURCES = {  # key -> (title, what the method sees)
     "metric": ("Metrik", "metrik sapmaları (Prometheus)"),
-    "log": ("Log", "log mesajlarının BERT anlam vektörüyle yenilik ölçüleri ve log sayıları (OpenSearch)"),
+    "log": ("Log · BERT", "log mesajlarının BERT anlam vektörüyle yenilik ölçüleri ve log sayıları (OpenSearch)"),
+    "logr": ("Log · RoBERTa", "log mesajlarının RoBERTa anlam vektörüyle yenilik ölçüleri ve log sayıları (OpenSearch)"),
     "trace": ("Trace", "trace süre/hata sapmaları ve çağrı grafiği (Jaeger)"),
     "all": ("Üçü birlikte", "metrik + log + trace özelliklerinin hepsi"),
 }
-TRAINED = ("svm", "rf", "xgb", "lstm")
+TRAINED = ("svm", "rf", "xgb", "lstm", "lgbm", "cat")
+ENSEMBLES = {"ens": ("svm", "rf", "xgb", "lstm"), "ens6": TRAINED}
 MODELS = {f"{m}_{s}": (f"{METHODS[m][0]} · {SOURCES[s][0]}", m, s, f"{METHODS[m][1]}; {SOURCES[s][1]}")
           for m in METHODS for s in SOURCES}
+
+# What the report shows: data type -> its models (the five methods; log through BERT and through RoBERTa).
+GROUPS = [
+    {"key": "metric", "title": "Metrik", "models": [[f"{m}_metric", METHODS[m][0]] for m in METHODS]},
+    {"key": "log", "title": "Log", "models": [[f"{m}_{s}", f"{enc} + {METHODS[m][0]}"] for s, enc in (("log", "BERT"), ("logr", "RoBERTa")) for m in METHODS]},
+    {"key": "trace", "title": "Trace", "models": [[f"{m}_trace", METHODS[m][0]] for m in METHODS]},
+    {"key": "all", "title": "Üçü birlikte", "models": [[f"{m}_all", METHODS[m][0]] for m in METHODS]},
+]
 
 
 # ---------------------------------------------------------------- features
@@ -220,6 +241,15 @@ def make(kind, pos, neg):
         return make_pipeline(StandardScaler(), SVC(C=1.0, kernel="rbf", class_weight="balanced", random_state=SEED))
     if kind == "rf":
         return RandomForestClassifier(n_estimators=300, min_samples_leaf=2, class_weight="balanced_subsample", random_state=SEED, n_jobs=-1)
+    if kind == "lgbm":
+        from lightgbm import LGBMClassifier
+        return LGBMClassifier(n_estimators=300, num_leaves=15, learning_rate=0.05, subsample=0.8, subsample_freq=1,
+                              colsample_bytree=0.8, min_child_samples=10, class_weight="balanced", random_state=SEED,
+                              n_jobs=4, verbose=-1)
+    if kind == "cat":
+        from catboost import CatBoostClassifier
+        return CatBoostClassifier(iterations=300, depth=4, learning_rate=0.05, auto_class_weights="Balanced",
+                                  random_seed=SEED, thread_count=4, verbose=False, allow_writing_files=False)
     if kind == "xgb":
         return XGBClassifier(n_estimators=300, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
                              scale_pos_weight=max(1.0, neg / max(pos, 1)), random_state=SEED, n_jobs=4, eval_metric="logloss")
@@ -255,7 +285,7 @@ def fit_predict(kind, cols, train, test_windows, symptoms):
     x = matrix([w for w, _ in rows], cols)
     y = np.array([label for _, label in rows])
     tx = matrix(test_windows, cols)
-    if kind != "xgb":
+    if kind not in ("xgb", "lgbm", "cat"):  # these three learn a branch for missing values themselves
         x, tx = fill(x, cols), fill(tx, cols)
     clf = make(kind, int(y.sum()), int(len(y) - y.sum())).fit(x, y)
     if kind == "svm":
@@ -382,7 +412,7 @@ def available(w, model):
         return any(n + "|z" in f and (w["signals"].get(n) or f[n + "|gone"]) for n in BY_SOURCE["Prometheus"]) or f["absent|Prometheus"]
     if source == "trace":
         return any(w["signals"].get(n) or f[n + "|gone"] for n in BY_SOURCE["Jaeger"]) or f["absent|Jaeger"]
-    if source == "log":
+    if source in ("log", "logr"):
         return w["_has_ref_text"] or bool(w["logs"])
     return True
 
@@ -474,6 +504,7 @@ def main(src, out, cache):
     data = {  # source -> (feature columns, experiments it can run on)
         "metric": (metric_cols, runs),
         "log": (text_columns("bert") + log_struct, text_runs),
+        "logr": (text_columns("roberta") + log_struct, text_runs),
         "trace": (trace_cols, runs),
         "all": (metric_cols + trace_cols + log_struct + text_columns("bert"), runs),
     }
@@ -497,8 +528,9 @@ def main(src, out, cache):
             thresholds[model][test["id"]] = round(t, 4)
             preds[test["id"]][model] = {id(w): float(p) for w, p in zip(keep, alarm)}
             ranks[test["id"]][model] = {id(w): float(p) for w, p in zip(keep, rank)}
-        for src in SOURCES:  # ensemble of the four methods on the same data
-            members = [f"{m}_{src}" for m in TRAINED]
+        for src in SOURCES:
+          for ens_key, ens_members in ENSEMBLES.items():  # mean of the members' scores on the same data
+            members = [f"{m}_{src}" for m in ens_members]
             ens, ens_rank = {}, {}
             for w in test["observed"]:
                 parts = [preds[test["id"]][m][id(w)] for m in members if id(w) in preds[test["id"]].get(m, {})]
@@ -506,7 +538,7 @@ def main(src, out, cache):
                     ens[id(w)] = sum(parts) / len(parts)
                     ens_rank[id(w)] = sum(ranks[test["id"]][m][id(w)] for m in members if id(w) in ranks[test["id"]].get(m, {})) / len(parts)
             if ens:
-                preds[test["id"]][f"ens_{src}"], ranks[test["id"]][f"ens_{src}"] = ens, ens_rank
+                preds[test["id"]][f"{ens_key}_{src}"], ranks[test["id"]][f"{ens_key}_{src}"] = ens, ens_rank
         for m in EXISTING:
             preds[test["id"]][m] = {id(w): (w["scores"][m] / 2 if w["scores"].get(m) is not None else None)
                                     for w in test["observed"] if w["scores"].get(m) is not None}
@@ -540,6 +572,7 @@ def main(src, out, cache):
         "methods": {k: {"title": t, "description": d} for k, (t, d) in METHODS.items()},
         "sources": {k: {"title": t, "description": d} for k, (t, d) in SOURCES.items()},
         "models": {k: {"title": t, "method": m, "source": src, "description": d} for k, (t, m, src, d) in MODELS.items()},
+        "groups": GROUPS,
         "pooled": pooled, "text_subset": subset, "per_run": per_run, "conditions": conditions,
         "existing_check": check, "thresholds": thresholds, "seconds": round(time.time() - started),
     }
