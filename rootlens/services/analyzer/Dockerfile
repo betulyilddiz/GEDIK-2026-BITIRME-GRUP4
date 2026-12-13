@@ -20,7 +20,8 @@ COPY fault_control.py .
 COPY diagnostics.py .
 COPY report_studies.py .
 COPY check_runtime.py .
-COPY kaynak_modelleri.json .
+COPY study_methods.py .
+COPY calisma_deneyler.json .
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8002"]
 
 FROM app AS test

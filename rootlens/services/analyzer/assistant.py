@@ -8,6 +8,7 @@ from typing import Literal
 import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
+from study_methods import DESCRIPTIONS as STUDY_DESCRIPTIONS, ROOT_CAUSE_TEXT as STUDY_ROOT_CAUSE_TEXT, STUDY_METHODS
 
 
 MODEL = "gpt-5-mini"
@@ -97,10 +98,8 @@ class AssistantQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     purpose: Literal["explain", "connection"] = "explain"
     model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
-    method: Literal["svm_metric", "svm_log", "svm_trace", "svm_all", "rf_metric", "rf_log", "rf_trace", "rf_all",
-                    "xgb_metric", "xgb_log", "xgb_trace", "xgb_all", "lstm_metric", "lstm_log", "lstm_trace", "lstm_all",
-                    "ens_metric", "ens_log", "ens_trace", "ens_all",
-                    "OneClassSVM", "Autoencoder", "LocalOutlierFactor", "KNN", "Fused", "Prometheus", "OpenSearch", "Jaeger"] = "xgb_all"
+    method: Literal["svm", "rf", "xgb", "lstm", "ens", "OneClassSVM", "LocalOutlierFactor", "Autoencoder", "IsolationForest", "KNN",
+                    "Fused", "Prometheus", "OpenSearch", "Jaeger"] = "OneClassSVM"
     study_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     analysis: AnalysisContext | None = None
     window_start: str | None = Field(default=None, max_length=64)
@@ -129,23 +128,6 @@ def selected_model(question):
 def configured_key():
     variable = "GEMINI_API_KEY" if provider_name() == "Gemini" else "OPENAI_API_KEY"
     return os.getenv(variable, "").strip()
-
-
-_METHOD_NOTES = {
-    "svm": "SVM (RBF çekirdekli destek vektör makinesi)",
-    "rf": "Random Forest (300 karar ağacı)",
-    "xgb": "XGBoost (gradyan artırmalı ağaçlar)",
-    "lstm": "LSTM (son 4 dakikanın dizisinden öğrenen sinir ağı)",
-    "ens": "Ensemble (aynı veride SVM, Random Forest, XGBoost ve LSTM puanlarının ortalaması)",
-}
-_SOURCE_NOTES = {
-    "metric": "yalnız metrik sapmaları",
-    "log": "yalnız log: mesajların BERT anlam vektörüyle normalde görülmeyen mesajlar ve log sayıları",
-    "trace": "yalnız trace: süre/hata sapmaları ve çağrı grafiği",
-    "all": "metrik + log + trace birlikte",
-}
-SOURCE_MODEL_NOTES = {f"{m}_{s}": f"{mn}; veri: {sn}; diğer deneylerle eğitildi, bu deneyi hiç görmedi"
-                      for m, mn in _METHOD_NOTES.items() for s, sn in _SOURCE_NOTES.items()}
 
 
 def summarize_analysis(result, method, window_start):
@@ -180,14 +162,16 @@ def summarize_analysis(result, method, window_start):
     return {
         "method": method,
         "pipeline": {
-            "anomaly_detection": {**SOURCE_MODEL_NOTES, "OneClassSVM": "One-Class SVM (RBF) normal pencerelerden öğrenir",
+            "anomaly_detection": {"OneClassSVM": "One-Class SVM (RBF) normal pencerelerden öğrenir",
                                   "Autoencoder": "Autoencoder: yalnız normal dakikalardan öğrenir; normalden sapma (yeniden kurma hatası) arttıkça skor yükselir, skor > 1 alarmdır",
                                   "LocalOutlierFactor": "LOF: normal dakikaların yoğunluğuna göre uzak kalan dakikayı olağandışı sayar",
+                                  "IsolationForest": "Isolation Forest: rastgele bölmelerle az adımda yalıtılabilen dakikayı olağandışı sayar",
                                   "KNN": "KNN: en yakın normal dakikalara ortalama uzaklığı büyük olan dakikayı olağandışı sayar",
                                   "Fused": "Metrik+log+trace eşik skorlarının ortalaması",
                                   "Prometheus": "Yalnız metrik eşikleri", "OpenSearch": "Yalnız log eşikleri",
-                                  "Jaeger": "Yalnız trace eşikleri"}.get(method, method),
-            "root_cause_ranking": "Kök neden puanı = anomali skoru + çağrı zinciri düzeltmesi. Anomali skoru servisin kendi normalinden sapmasıdır; "
+                                  "Jaeger": "Yalnız trace eşikleri", **STUDY_DESCRIPTIONS}.get(method, method),
+            "root_cause_ranking": STUDY_ROOT_CAUSE_TEXT if method in STUDY_METHODS else
+                                  "Kök neden puanı = anomali skoru + çağrı zinciri düzeltmesi. Anomali skoru servisin kendi normalinden sapmasıdır; "
                                   "kök neden puanı ise trace çağrı grafiğine göre çağrılan (alt) servisi öne alır, onu çağıran anormal servis etkilenen sayılır.",
             "ai": "Yalnız açıklama; skor ve sıralamayı değiştirmez.",
         },
