@@ -16,8 +16,6 @@ Mikroservislerde anomali tespiti ve kök neden analizi. Test sistemi: OpenTeleme
 | Kök nedeni ilk sırada bulma (Top-1) | %63,1 (70 / 111) |
 | Kök nedeni ilk üçte bulma (Top-3) | %70,3 |
 | Alarm gecikmesi (ortanca) | 229 sn (arıza onayından alarma) |
-| **Veri türüne göre modeller (bölüm 6.5)** | 5 yöntem × 4 veri türü. En iyi: Ensemble · Üçü birlikte F1 %84,5, Top-1 %85,6, Top-3 %96,4 (37 deney); log metni olan 20 deneyde Random Forest · Log F1 %87,3 |
-| Log verisiyle 5 yöntem (BERT özellikleri, 20 deney) | F1 %79,0–%87,3 (en yüksek Random Forest); yanlış alarm %0,8–%6,0 |
 
 **Önemli bulgu (dürüst yorum):** Yapay zekâsız basit eşik kuralı, üç veri kaynağı birlikte kullanıldığında F1 = %70,5 verir. Bu, Autoencoder'ın %72,0'sinden yalnız 1,5 puan düşüktür. Bu veriyle yapay zekânın belirgin bir üstünlüğü kanıtlanmış değildir. Üç veri kaynağını birlikte kullanmanın tek başına metrik veya trace kullanmaktan açıkça daha iyi olduğu ise görülmüştür.
 
@@ -161,64 +159,7 @@ Karşılaştırma için iki alternatif anomali modeli eklendi: **Isolation Fores
 
 Yorum: Autoencoder en yüksek F1'i korur. KNN arızaları en çok yakalayan modeldir (Recall %86,5) ve Top-3'te Autoencoder'la eşittir, ancak yanlış alarmı iki kat fazladır. Isolation Forest bu küçük eğitim kümelerinde (servis başına 6–256 normal dakika) zayıf kalmıştır. Eklenen modeller önceki üç modelin sonuçlarını değiştirmemiştir (bağımsız doğrulamayla birebir aynı).
 
-### 6.5 Veri türüne göre modeller (danışman önerisi)
-
-Danışmanın önerisiyle **5 yöntem** (SVM, Random Forest, XGBoost, LSTM ve bu dördünün alarm puanlarının ortalaması olan **Ensemble**) her veri türüyle ayrı ayrı eğitildi: **Metrik**, **Log** (BERT ile anlam vektörüne çevrilen log mesajları + log yapı özellikleri), **Trace** (sapmalar + çağrı grafiği) ve **Üçü birlikte**. Böylece 20 model oluşur; arayüz yalnız bunları gösterir. Önceki modellerin (One-Class SVM, LOF, Autoencoder, KNN, Isolation Forest) sonuçları bölüm 6.1–6.4'te, BERT/RoBERTa ön denemesi (RoBERTa F1 %84,5, BERT %84,7) aşağıda kayıtlıdır.
-
-**Fark:** Eski modeller yalnız normal dakikalardan öğrenir (etiket kullanmaz). Bu modeller ise arıza örneklerinden öğrenir (denetimli). Sızıntıyı önlemek için **bir deneyi dışarıda bırakma** uygulandı: her deney, o deneyi hiç görmemiş, diğer 36 deneyle eğitilmiş modelle test edildi. Her ölçüm o deneyin kendi normal dönemine göre sapma olarak verilir; böylece model servis adını ezberlemez.
-
-**Alarm ve kök neden ayrı öğrenilir.** Alarm modeli yalnız etiketi kesin dakikalarla eğitilir (arıza sırasında diğer servislerin belirti dakikaları alarm eğitimine girmez). Kök neden sıralaması için ayrı bir model, belirti dakikalarını "kaynak değil" örneği olarak görür. **Alarm eşiği** her test deneyi için yalnız eğitim deneylerinden seçilir: eğitim deneyleri 4 gruba bölünür, her grup diğer üçüyle eğitilen modelle puanlanır ve F1'i en yüksek eşik alınır; test deneyi bu seçime hiç katılmaz.
-
-**Özellikler.**
-- Metrik: istek hızı, hata hızı, başarılı ödeme hızı, yanıt süresi, HTTP hata oranı, erişilemeyen hedef; her biri normal döneme göre sapma (z) ve "veri kesildi" bilgisi. LSTM son 4 dakikanın dizisini kullanır (çağrı grafiği sütunları yalnız o anki dakikada).
-- Log: log mesajları kalıba indirgenir (zaman, kimlik, sayı maskelenir; HTTP durum sınıfı korunur; 105 farklı kalıp). BERT ile her kalıbın anlam vektörü çıkarılır; dakikadaki mesajların normal dönemdekilere ne kadar benzemediği (yenilik) ve log seviyesi oranları sınıflandırıcıya verilir.
-- Trace: gelen istek süresi, çağıranın gördüğü süre, hatalı span oranı sapmaları ve çağrı grafiği (servisi çağıranların ve servisin çağırdıklarının ne kadar bozuk olduğu).
-
-**Sonuçlar** (37 geçerli deney; eski modellerle aynı etiketli dakikalar; Log satırları log metni saklanan 20 deneyde, Trace satırları trace verisi olan dakikalarda):
-
-| Yöntem | Veri | TP | FP | FN | TN | Precision | Recall | F1 | Yanlış alarm | Top-1 | Top-3 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| SVM | Metrik | 73 | 44 | 38 | 477 | %62,4 | %65,8 | %64,0 | %8,4 | %45,0 | %75,7 |
-| SVM | Log | 49 | 15 | 11 | 237 | %76,6 | %81,7 | %79,0 | %6,0 | %46,7 | %78,3 |
-| SVM | Trace | 80 | 140 | 31 | 208 | %36,4 | %72,1 | %48,3 | %40,2 | %28,8 | %72,1 |
-| SVM | Üçü birlikte | 97 | 71 | 14 | 450 | %57,7 | %87,4 | %69,5 | %13,6 | %60,4 | %90,1 |
-| Random Forest | Metrik | 61 | 16 | 50 | 505 | %79,2 | %55,0 | %64,9 | %3,1 | %59,5 | %74,8 |
-| Random Forest | Log | 48 | 2 | 12 | 250 | %96,0 | %80,0 | %87,3 | %0,8 | %66,7 | %73,3 |
-| Random Forest | Trace | 71 | 20 | 40 | 328 | %78,0 | %64,0 | %70,3 | %5,7 | %46,8 | %85,6 |
-| Random Forest | Üçü birlikte | 84 | 8 | 27 | 513 | %91,3 | %75,7 | %82,8 | %1,5 | %83,8 | %95,5 |
-| XGBoost | Metrik | 66 | 15 | 45 | 506 | %81,5 | %59,5 | %68,8 | %2,9 | %63,1 | %74,8 |
-| XGBoost | Log | 47 | 4 | 13 | 248 | %92,2 | %78,3 | %84,7 | %1,6 | %73,3 | %83,3 |
-| XGBoost | Trace | 66 | 10 | 45 | 338 | %86,8 | %59,5 | %70,6 | %2,9 | %56,8 | %87,4 |
-| XGBoost | Üçü birlikte | 83 | 15 | 28 | 506 | %84,7 | %74,8 | %79,4 | %2,9 | %82,9 | %96,4 |
-| LSTM | Metrik | 64 | 21 | 47 | 500 | %75,3 | %57,7 | %65,3 | %4,0 | %51,4 | %76,6 |
-| LSTM | Log | 45 | 5 | 15 | 247 | %90,0 | %75,0 | %81,8 | %2,0 | %71,7 | %85,0 |
-| LSTM | Trace | 67 | 29 | 44 | 319 | %69,8 | %60,4 | %64,7 | %8,3 | %61,3 | %82,9 |
-| LSTM | Üçü birlikte | 87 | 26 | 24 | 495 | %77,0 | %78,4 | %77,7 | %5,0 | %78,4 | %92,8 |
-| Ensemble | Metrik | 68 | 15 | 43 | 506 | %81,9 | %61,3 | %70,1 | %2,9 | %64,9 | %77,5 |
-| Ensemble | Log | 47 | 2 | 13 | 250 | %95,9 | %78,3 | %86,2 | %0,8 | %85,0 | %90,0 |
-| Ensemble | Trace | 75 | 23 | 36 | 325 | %76,5 | %67,6 | %71,8 | %6,6 | %68,5 | %85,6 |
-| Ensemble | Üçü birlikte | 90 | 12 | 21 | 509 | %88,2 | %81,1 | %84,5 | %2,3 | %85,6 | %96,4 |
-| Autoencoder (eski ana model, karşılaştırma) | Üçü birlikte | 94 | 56 | 17 | 465 | %62,7 | %84,7 | %72,0 | %10,7 | %63,1 | %70,3 |
-
-**Aynı 20 deneyde F1** (log metni olan deneyler; her satırda en yüksek değer log verisinde):
-
-| Yöntem | Metrik | Log | Trace | Üçü birlikte |
-|---|---:|---:|---:|---:|
-| SVM | %62,8 | **%79,0** | %46,4 | %69,7 |
-| Random Forest | %63,4 | **%87,3** | %65,4 | %84,4 |
-| XGBoost | %66,7 | **%84,7** | %63,9 | %82,6 |
-| LSTM | %60,2 | **%81,8** | %57,7 | %74,2 |
-| Ensemble | %66,7 | **%86,2** | %64,9 | %83,9 |
-
-Yorum: Beş yöntemin her biri en yüksek F1'i log verisiyle alır; log, aynı yöntemin metrik halini 16,2–23,9 puan geçer. Tüm 37 deneyde en iyi model **Ensemble · Üçü birlikte**: F1 %84,5, Top-1 %85,6, Top-3 %96,4. En az yanlış alarm (37 deneyde) Random Forest · Üçü birlikte (%1,5); log metni olan deneylerde Random Forest · Log ve Ensemble · Log (%0,8). Tek veri türüyle en iyi F1 metrikte %70,1, trace'te %71,8 (ikisi de Ensemble). Sepet %50 arızasını Ensemble hiçbir veri türünde yakalayamaz (logda iz yok); bir kısmını yakalayan tek yöntem çok yanlış alarm veren SVM'dir (trace ile 6 pencerenin 4'ü, yanlış alarm %40,2). Sınırlılık: denetimli modeller bu 11 senaryonun arıza örnekleriyle eğitildi; hiç görülmemiş bir arıza türünde başarı düşebilir. Log metni yalnız 30 Kasım sonrası deneylerde saklandığı için Log satırları 20 deneyle ölçüldü.
-
-**LSTM'de zaman sızıntısı (düzeltildi).** İlk çalıştırmada LSTM · Trace %100 F1 aldı. Neden: çağrı grafiği özellikleri normal dönem dakikalarında hesaplanamaz (0), kontrol ve arıza dakikalarında doludur; LSTM son 4 dakikaya baktığı için deneyin hangi aşamasında olduğunu (dolayısıyla etiketi) bu farktan öğreniyordu. Düzeltme: geçmiş dakikalarda çağrı grafiği sütunları herkes için 0, yalnız o anki dakikada kullanılır (`sequences` fonksiyonu). Sonuç LSTM · Trace %64,7, LSTM · Üçü birlikte %77,7; diğer modeller değişmedi.
-
-**Eşik seçiminin etkisi.** İlk sürümde alarm eşiği 0,5'e sabitti ve alarm modeli belirti dakikalarını da "normal" örneği olarak görüyordu. Yukarıdaki sonuçlar son sürümündür. İlk sürümde de bulunan yedi modelin F1'i (ilk sürüm → son sürüm): SVM · Metrik %61,6 → %64,0, Random Forest · Metrik %66,3 → %64,9, XGBoost · Metrik %66,0 → %68,8, LSTM · Metrik %56,5 → %65,3, XGBoost · Log %85,5 → %84,7, XGBoost · Trace %69,5 → %70,6, XGBoost · Üçü birlikte %80,2 → %79,4; ortalama %69,4 → %71,1. İki değişiklik birlikte yapıldığı için ayrı etkileri ölçülmedi. Kök neden sıralaması aynı kaldığından Top-1 / Top-3 değişmedi.
-
-Yeniden üretme: `bash rootlens/tools/modelleri_guncelle.sh` (dışa aktarma, eğitim/test ve sonucu panele yükleme; yaklaşık 50 dakika). Adımlar: `rootlens/tools/model_veri_aktar.py` (analiz servisinin pencerelerini ve etiketlerini dışa aktarır; mevcut modellerin TP/FP/FN/TN sayıları ekrandakiyle birebir aynı çıkar) ve `rootlens/tools/model_karsilastirma.py` (eğitim ve test; sonuç `rootlens/services/analyzer/kaynak_modelleri.json`). Arayüzde Karşılaştırma → Model raporu ve Özet.
-
-### 6.6 Alarm gecikmesi
+### 6.5 Alarm gecikmesi
 
 Autoencoder: ortanca 229 sn, en kısa 203 sn, en uzun 354 sn. 54 arıza deneyinin 44'ünde alarm üretildi. Süre, bir pencerenin tamamlanması ve veri alım payının (20 sn) toplamıyla belirlenir; bu yüzden tüm yöntemlerde birbirine yakındır.
 
