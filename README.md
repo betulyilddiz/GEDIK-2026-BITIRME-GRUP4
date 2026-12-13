@@ -2,7 +2,7 @@
 
 **Mikroservis sistemlerinde arızayı fark eden ve ilk bakılması gereken servisi gösteren bir sistem.**
 
-MFK420 Mezuniyet Projesi · İstanbul Gedik Üniversitesi · Bilgisayar Mühendisliği · Grup 4
+MFK420 Mezuniyet Projesi · İstanbul Gedik Üniversitesi · Bilgisayar Mühendisliği
 
 ## Tanıtım videosu
 
